@@ -514,6 +514,15 @@ THREADS = {
     "so the link can be waited for with a timeout; ends when the child's pipe closes",
     ("remote/transport.py", "self._drain"): "keeps the last lines of the ssh child's stderr, so a "
     "full pipe never stalls the child and a failure can say why",
+    (
+        "remote/transport.py",
+        "_drain",
+    ): "reads `run`'s ssh stdout up to RUN_OUT_CAP (ending ssh past "
+    "it) and keeps the tail of its stderr, so no reply grows without bound",
+    ("remote/transport.py", "_feed"): "writes `run`'s stdin payload off the main thread so a full "
+    "pipe cannot stall the wall clock",
+    ("app/server/lifecycle.py", "_stop_at_eof"): "`keepfold app --exit-with-stdin`: ends the "
+    "server when stdin reaches EOF, which is the ssh session of `remote app` ending",
 }
 
 

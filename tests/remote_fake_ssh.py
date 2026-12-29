@@ -135,7 +135,10 @@ def main() -> int:
         port = tokens[tokens.index("--port") + 1] if "--port" in tokens else "0"
         print("Keepfold app: " + link.replace("{port}", port), flush=True)
         if kind == "applink":
-            time.sleep(60)
+            if "--exit-with-stdin" in tokens:  # the real server's app ends when ssh's stdin does
+                sys.stdin.buffer.read()
+            else:
+                time.sleep(60)
         return 0
     if mode == "hang":
         time.sleep(60)

@@ -441,11 +441,29 @@ def finish(srv: ThreadingHTTPServer, app: App) -> None:
     srv.server_close()
 
 
+def _stop_at_eof(srv: ThreadingHTTPServer) -> None:
+    with contextlib.suppress(OSError, ValueError):
+        while sys.stdin.buffer.read(4096):
+            pass  # nothing is expected; only the end matters
+    srv.shutdown()
+
+
 def run(
-    root: Path | None, *, open_browser: bool = True, port: int = 0, echo=print, safe: bool = False
+    root: Path | None,
+    *,
+    open_browser: bool = True,
+    port: int = 0,
+    echo=print,
+    safe: bool = False,
+    exit_with_stdin: bool = False,
 ) -> None:
-    """Serve until Quit, Ctrl+C or 30 minutes with no request and no job."""
+    """Serve until Quit, Ctrl+C, 30 minutes with no request and no job, or (`exit_with_stdin`,
+    for `keepfold remote app`) stdin reaching EOF, which is the ssh session ending."""
     srv, app, url = start(root, port=port, echo=echo, safe=safe)
+    if exit_with_stdin:
+        threading.Thread(
+            target=_stop_at_eof, args=(srv,), daemon=True, name="keepfold-app-stdin"
+        ).start()
     if safe:
         echo(vault_format.SAFE_TEXT)
     # the key (?t=) only when the link is the output (--no-open): logs get shared

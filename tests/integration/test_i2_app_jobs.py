@@ -4,6 +4,7 @@ GET changes nothing, the upload lifecycle (upload, preview counts only, run, upl
 one job at a time, cancel and Quit leave no upload, and no response carries a title or URL."""
 
 import json
+import sys
 import threading
 import time
 import urllib.error
@@ -268,3 +269,32 @@ def test_quit_deletes_uploads_never_imported(vault, home, monkeypatch):
     assert c.call("POST", "/api/quit", {})[0] == 200
     assert done.wait(15)
     assert not _uploads(home)
+
+
+def test_exit_with_stdin_stops_the_server_when_stdin_ends(vault, home, monkeypatch):
+    """`keepfold remote app` runs the server's app with this flag: ssh ending closes its stdin."""
+    from test_app import daytime
+
+    daytime(monkeypatch)
+    eof, done, lines = threading.Event(), threading.Event(), []
+
+    class Pipe:  # sys.stdin.buffer: blocks like an open pipe until the other end closes
+        def read(self, n):
+            eof.wait(60)
+            return b""
+
+    monkeypatch.setattr(sys, "stdin", type("In", (), {"buffer": Pipe()})())
+
+    def serve():
+        try:
+            server.run(vault, open_browser=False, echo=lines.append, exit_with_stdin=True)
+        finally:
+            done.set()
+
+    threading.Thread(target=serve, daemon=True).start()
+    t0 = time.monotonic()
+    while not lines and not done.is_set() and time.monotonic() - t0 < 60:
+        time.sleep(0.05)
+    assert lines and not done.is_set()  # serving while stdin is open
+    eof.set()
+    assert done.wait(15)  # and gone once it ends

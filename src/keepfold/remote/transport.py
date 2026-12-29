@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 TOKEN_RE = re.compile(r"[A-Za-z0-9._~/:,=+-]+")
 # the only remote tokens that may start with "-": Keepfold's own flags
 FIXED_FLAGS = frozenset(
-    {"--vault", "--client", "--json", "--no-open", "--port"}
+    {"--vault", "--client", "--json", "--no-open", "--port", "--exit-with-stdin"}
     | {"--remote-protocol", "--remote-label", "--remote-excluded"}
 )
 CONNECT_MAX_S = 10  # ConnectTimeout for streams and probes; a shorter cap (a hook's) lowers it
@@ -48,6 +48,8 @@ CONTROL_PERSIST_S = 120
 TAIL_LINES, LINE_CUT = 20, 300  # what is kept of ssh's stderr
 TIMED_OUT = -1000  # RunResult.code: our wall clock expired and ssh was killed
 NOT_STARTED = -1001  # RunResult.code: ssh itself could not be started
+TOO_BIG = -1002  # RunResult.code: stdout passed RUN_OUT_CAP and ssh was ended
+RUN_OUT_CAP = 1 << 20  # most stdout bytes `run` keeps (version and status JSON are far smaller)
 TUNNEL_PORTS = range(1024, 65536)
 
 # class -> text for a person. Placeholders: {line} (last stderr line), {code}, {path}
@@ -67,6 +69,7 @@ MESSAGES = {
     "noise": "the server's shell prints text for non-interactive logins, which breaks MCP; make "
     "your shell start-up files quiet when not interactive (docs/REMOTE.md).",
     "timeout": "the server did not answer in {n} s.",
+    "too_big": "the server sent far more text than a reply should hold; it was cut off.",
     "other": "ssh failed (exit {code}): {line}",
 }
 # class -> lower-case stderr phrases, checked in this order (the first class that matches wins)
@@ -88,6 +91,7 @@ _SIGNALS = (
         ),
     ),
 )
+_OURS = {TIMED_OUT: "timeout", TOO_BIG: "too_big"}  # our own codes, not ssh's
 _NOT_FOUND = ("command not found", "no such file")
 
 
@@ -222,14 +226,45 @@ def run(cfg: Remote, tokens: Sequence[str], stdin_bytes: bytes | None, cap_s: fl
         )
     except OSError as e:
         return RunResult(NOT_STARTED, b"", [_clean(f"could not start ssh: {type(e).__name__}")])
+    out, err, over = bytearray(), bytearray(), threading.Event()
+    threads = [
+        threading.Thread(target=_drain, args=(proc.stdout, out, over, proc), daemon=True),
+        threading.Thread(target=_drain, args=(proc.stderr, err, None, proc), daemon=True),
+    ]
+    if stdin_bytes is not None:
+        threads.append(threading.Thread(target=_feed, args=(proc.stdin, stdin_bytes), daemon=True))
+    for t in threads:
+        t.start()
     try:
-        out, err = proc.communicate(stdin_bytes, timeout=cap_s)
+        proc.wait(cap_s)
     except subprocess.TimeoutExpired:
         proc.kill()
         with contextlib.suppress(subprocess.TimeoutExpired):
             proc.wait(1)
         return RunResult(TIMED_OUT, b"", [])
-    return RunResult(proc.returncode, out, _tail(err))
+    for t in threads:
+        t.join(1)  # the pipes are at EOF once ssh is gone
+    if over.is_set():
+        return RunResult(TOO_BIG, b"", _tail(bytes(err)))
+    return RunResult(proc.returncode, bytes(out), _tail(bytes(err)))
+
+
+def _drain(pipe, sink: bytearray, over: threading.Event | None, proc) -> None:
+    """Read `pipe` to its end. stdout (`over` given) keeps at most RUN_OUT_CAP bytes and, past
+    that, ends ssh; stderr keeps only its last RUN_OUT_CAP bytes."""
+    with contextlib.suppress(OSError, ValueError):
+        while (chunk := pipe.read1(65536)) and not (over and over.is_set()):
+            sink += chunk
+            if over is None:
+                del sink[:-RUN_OUT_CAP]
+            elif len(sink) > RUN_OUT_CAP:
+                over.set()
+                proc.kill()
+
+
+def _feed(pipe, data: bytes) -> None:
+    with contextlib.suppress(OSError, ValueError), pipe:
+        pipe.write(data)
 
 
 @functools.cache
@@ -291,13 +326,14 @@ def tunnel(
     cfg: Remote, local_port: int, remote_port: int, tokens: Sequence[str]
 ) -> subprocess.Popen:
     """Run `tokens` on the server and forward 127.0.0.1:local_port to its 127.0.0.1:remote_port
-    for as long as the process lives (`remote app`). stdin is DEVNULL; read stdout and stderr
-    from the returned process. ssh exits when the forward cannot be made."""
+    for as long as the process lives (`remote app`). stdin is a pipe nothing is written to: the
+    server's command sees EOF when ssh ends (`--exit-with-stdin`); read stdout and stderr from
+    the returned process. ssh exits when the forward cannot be made."""
     argv = SshTransport(cfg).argv(tokens, forward=(local_port, remote_port))
     _ensure_state(cfg)
     return subprocess.Popen(
         argv,
-        stdin=subprocess.DEVNULL,
+        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         close_fds=True,
@@ -329,8 +365,8 @@ def classify(
     """Which MESSAGES class a finished ssh belongs to, from its exit code, the tail of its
     stderr (matched case-insensitively, first matching class wins) and, for join's probes only,
     the start of its stdout (text before the JSON is `noise`). "ok" for a clean exit 0."""
-    if returncode == TIMED_OUT:
-        return "timeout"
+    if returncode in _OURS:
+        return _OURS[returncode]
     lines = [stderr_tail] if isinstance(stderr_tail, str) else list(stderr_tail)
     text = "\n".join(lines).lower()
     for name, phrases in _SIGNALS:

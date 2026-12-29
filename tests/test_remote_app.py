@@ -61,7 +61,15 @@ def test_the_server_link_is_parsed_and_opened_locally_with_its_token(env):
     assert forward == f"127.0.0.1:{port}:127.0.0.1:{port}"
     assert "ClearAllForwardings=yes" not in argv and "ExitOnForwardFailure=yes" in argv
     tokens = argv[argv.index("--") + 2 :]
-    assert tokens[1:] == ["app", "--no-open", "--port", str(port), "--vault", "/srv/vault"]
+    assert tokens[1:] == [
+        "app",
+        "--no-open",
+        "--exit-with-stdin",
+        "--port",
+        str(port),
+        "--vault",
+        "/srv/vault",
+    ]
 
 
 def test_no_open_prints_the_link_and_opens_nothing(env):
@@ -128,6 +136,17 @@ def test_ctrl_c_stops_the_tunnel_process(env, monkeypatch):
     run()
     (proc,) = env.procs
     assert proc.poll() is not None  # terminated, not left sleeping for its 60 s
+
+
+def test_ending_the_tunnel_ends_the_server_app(env, monkeypatch):
+    """The server's app gets EOF on stdin (the flag) and exits; no wait for its idle rule."""
+    env.fake.mode("applink:" + LINK)
+    monkeypatch.setattr(opener, "_open", lambda url: (_ for _ in ()).throw(KeyboardInterrupt))
+    monkeypatch.setattr(transport.subprocess.Popen, "terminate", lambda self: None)  # EOF only
+    run()
+    (proc,) = env.procs
+    assert proc.stdin.closed
+    assert proc.wait(15) == 0  # the fake app saw EOF and stopped by itself
 
 
 def test_the_link_is_never_in_the_log(env, caplog):

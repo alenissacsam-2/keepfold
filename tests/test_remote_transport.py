@@ -319,6 +319,22 @@ def test_run_kills_ssh_at_the_wall_clock_and_says_timed_out(fake_ssh):
     assert transport.classify(got.code, got.stderr_tail) == "timeout"
 
 
+def test_run_stops_reading_and_ends_ssh_when_stdout_passes_the_cap(fake_ssh):
+    fake_ssh("import sys\nwhile True: sys.stdout.buffer.write(b'x' * 65536)")  # never ends alone
+    start = time.monotonic()
+    got = transport.run(make_cfg(), ["x"], None, 30)
+    assert got.code == transport.TOO_BIG and got.stdout == b""
+    assert time.monotonic() - start < 15  # ended at the cap, not at the 30 s wall clock
+    assert transport.classify(got.code, got.stderr_tail) == "too_big"
+    assert "too_big" in transport.MESSAGES
+
+
+def test_run_keeps_a_reply_just_under_the_cap(fake_ssh):
+    fake_ssh(f"import sys; sys.stdout.buffer.write(b'y' * {transport.RUN_OUT_CAP})")
+    got = transport.run(make_cfg(), ["x"], None, 30)
+    assert got.code == 0 and len(got.stdout) == transport.RUN_OUT_CAP
+
+
 def test_run_reports_an_ssh_that_cannot_start_instead_of_raising(monkeypatch, tmp_path):
     monkeypatch.setattr(transport, "ssh_cmd", lambda cfg: [str(tmp_path / "nope" / "ssh")])
     got = transport.run(make_cfg(), ["x"], None, 5)
@@ -381,7 +397,7 @@ def test_the_stderr_tail_keeps_20_clean_lines_cut_to_300(fake_ssh, capsys):
         stream.close()
 
 
-def test_tunnel_has_no_stdin_and_forwards_the_ports(fake_ssh):
+def test_tunnel_stdin_is_an_unwritten_pipe_and_it_forwards_the_ports(fake_ssh):
     fake_ssh(ECHO)
     p = transport.tunnel(make_cfg(), 5000, 5000, ["keepfold", "app", "--no-open"])
     out, _ = p.communicate(timeout=30)
