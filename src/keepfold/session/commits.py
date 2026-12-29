@@ -147,7 +147,7 @@ def _withhold_secrets(top: str, paths: list[str], withheld: list[str]) -> list[s
 
 
 def _snapshot_changes(
-    vault: Vault, top: str, pre: str, mine, exclude, before: str | None, keep_private: bool
+    vault: Vault, top: str, pre: str, *, mine, exclude, before: str | None, keep_private: bool
 ) -> tuple[list[str], list[str], dict] | None:
     """Under the vault lock: (the changed paths that are `mine`, the other changed paths to commit
     first, a stat key per path), or None when nothing changed. `top` and `pre` are the repo's top
@@ -210,13 +210,15 @@ def _commit(
     a revert/merge is in progress, or git failed."""
     withheld = [] if withheld is None else withheld
     enabled, keep_private = git_run.git_choice()
-    if not enabled:  # the owner's choice: no history; an existing .git is left as it is
-        return None
-    if (repo := _repo(vault)) is None:  # these git calls need no lock: they read no page
+    # git off is the owner's choice (no history; an existing .git is left as it is); `_repo`'s
+    # git call needs no lock: it reads no page
+    if not enabled or (repo := _repo(vault)) is None:
         return None
     top, pre = repo
     with vault.lock():
-        snapshot = _snapshot_changes(vault, top, pre, mine, exclude, before, keep_private)
+        snapshot = _snapshot_changes(
+            vault, top, pre, mine=mine, exclude=exclude, before=before, keep_private=keep_private
+        )
     if snapshot is None:
         return None
     if busy := git_busy(vault.root):  # a revert or merge in progress: git would refuse anyway

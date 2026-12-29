@@ -89,10 +89,8 @@ def main() -> None:
     client = _client_arg()
     if raw is not None:  # taint's, or skill-hook's: nothing on stdout, exit 0
         _run_exposure_hook(raw)
-    elif sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
-        _prime_hook(client)
-    elif sys.argv[1:2] == ["remote-hook"]:  # a remote client's hook, over ssh: no CLI import
-        _remote_hook()
+    elif sys.argv[1:2] in (["prime-hook"], ["remote-hook"]):  # no CLI import for either
+        _prompt_hook(client)
     elif sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
         _announce()
         _serve_mcp(opts)
@@ -103,6 +101,14 @@ def main() -> None:
         from keepfold.cli import app
 
         app()
+
+
+def _prompt_hook(client: str | None) -> None:
+    """`prime-hook` (fires on every prompt) or `remote-hook` (a remote client's hook, over ssh)."""
+    if sys.argv[1] == "prime-hook":
+        _prime_hook(client)
+    else:
+        _remote_hook()
 
 
 def _bare_command() -> None:

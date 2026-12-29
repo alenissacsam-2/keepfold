@@ -171,9 +171,7 @@ def _connect(
     if (root := _brain_root(vault, role, private)) is None:
         return "off"
     conn = _dial(root, spawn)
-    if isinstance(conn, str):
-        return conn
-    got = _greet(conn, role, remote)
+    got = conn if isinstance(conn, str) else _greet(conn, role, remote)  # why not, or its ok
     if isinstance(got, str):
         return got
     ours = version("keepfold")

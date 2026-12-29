@@ -399,10 +399,11 @@ _clock = time.monotonic  # the budget check's clock; tests swap it so a paused r
 
 
 def _names_ok(names: object) -> bool:
-    """Whether `names` is what `keepfold remote-hook` sends: at most MAX_NAMES label slugs."""
+    """Whether `names` is absent or what `keepfold remote-hook` sends: at most MAX_NAMES label
+    slugs."""
     from keepfold.remote.label import MAX_NAMES, NAME_RE
 
-    return (
+    return names is None or (
         isinstance(names, list)
         and len(names) <= MAX_NAMES
         and all(isinstance(n, str) and NAME_RE.fullmatch(n) for n in names)
@@ -421,7 +422,7 @@ def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
         isinstance(raw, str)
         and isinstance(client, str)
         and all(v is None or isinstance(v, str) for v in env)
-        and (names is None or _names_ok(names))
+        and _names_ok(names)
     ):
         return {"ok": False, "why": "op"}, None
     if not flags.warm_hook():

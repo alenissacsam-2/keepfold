@@ -14,6 +14,7 @@ from keepfold.cli.root import app
 @app.command()
 @cli_command
 def mcp(
+    *,
     vault: VaultOpt = None,
     role: Annotated[
         str, typer.Option(help="owner (default) or reader; fixed for this server's life.")
