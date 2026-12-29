@@ -219,9 +219,12 @@ def test_a_question_mark_on_an_empty_line_opens_the_keys(shown, built):
 
 def test_function_keys_move_between_the_pages(shown, built):
     _code, _fake, driver = run_shell(shown, built, [["F2"], ["F5"], ["F1"], []])
-    assert "Coming in this build" not in driver.frames[1]  # F2 is the Today page
-    assert "Coming in this build" in driver.frames[2] and "the joined hub" in driver.frames[2]
-    assert "Coming in this build" not in driver.frames[3]
+    assert any(
+        s in driver.frames[1]
+        for s in ("Reading your plan", "Next 7 days", "Could not read your plan")
+    )  # F2 = Today
+    assert "No hub joined" in driver.frames[2]  # F5 is the Hub page (no hub in the fixture)
+    assert "No hub joined" not in driver.frames[3]  # F1 is Home again
 
 
 def test_quit_leaves_with_the_closing_line(shown, built, capsys):

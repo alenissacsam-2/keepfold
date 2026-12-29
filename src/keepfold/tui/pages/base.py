@@ -16,7 +16,7 @@ A page names itself (`name`, `label`, `fkey`) and implements:
 
 from __future__ import annotations
 
-from keepfold.tui.canvas import CREASE, DIM, PAPER, Canvas
+from keepfold.tui.canvas import Canvas
 from keepfold.tui.messages import say
 
 
@@ -46,18 +46,3 @@ class Page:
 
     def draw(self, canvas: Canvas, shell, grid, now: float) -> None:
         raise NotImplementedError
-
-
-class Stub(Page):
-    """A tab whose page a later task builds: it says so, and nothing else on it works yet."""
-
-    def __init__(self, name: str, label: str, fkey: str, summary_key: str) -> None:
-        self.name, self.label, self.fkey, self.summary_key = name, label, fkey, summary_key
-
-    def placeholder(self, shell) -> str:
-        return say("page.stub.placeholder")
-
-    def draw(self, canvas: Canvas, shell, grid, now: float) -> None:
-        canvas.put(grid.x, grid.top, say("page.coming"), fg=PAPER, bold=True)
-        canvas.put(grid.x, grid.top + 1, say("page.coming.detail"), fg=DIM)
-        canvas.put(grid.x, grid.top + 3, "\u2500" * min(grid.w, 40), fg=CREASE)

@@ -1,0 +1,34 @@
+ ◆ KEEPFOLD                                           hub:~/vault                            ● hub hub.example   09:41
+  Home   Today   Search   Brain   Hub ●   Settings
+──────────────────────────────────━━━───────────────────────────────────────────────────────────────────────────────────
+
+  Hub   hub.example · connected · 13 ms                                                        /hub test ping the hub
+
+  Connection                                 │  Latency                                                 now 13 ms
+  host       alen@hub.example:2222           │
+  transport  ssh · shared connection         │    30
+  protocol   1                               │                                                                 ▃
+  version    0.22.0                          │                                                             ▅   █
+  brain      ● running on the hub            │                                                         ▆  ▂█   █
+  index      fresh                           │    15                                                ▄█▂█▆ ██▄▆██▄
+  reached in 41 ms                           │                                                      █████ ███████
+                                             │                                                      █████ ███████
+  Devices                                    │     0                                                █████·███████
+  ● laptop         this computer             │       ────────────────────────────────────────────────────────────
+  ● phone          active                    │       min 12  ·  avg 15  ·  max 24 ms  ·  1 failed
+  ○ old[31m        revoked                   │
+
+
+
+
+
+
+
+
+
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ ›  Ask your memory, or type / for commands                                                                         │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+   / commands   ? keys   ctrl+c quit                                                                       on the hub

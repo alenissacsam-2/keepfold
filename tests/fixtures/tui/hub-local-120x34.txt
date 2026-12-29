@@ -1,0 +1,34 @@
+ ◆ KEEPFOLD                                                                                        ○ brain off   09:41
+  Home   Today   Search   Brain   Hub ○   Settings
+──────────────────────────────────━━━───────────────────────────────────────────────────────────────────────────────────
+
+  Hub   not joined
+
+  ○ No hub joined
+
+  A hub keeps your memory on a computer that stays on, so every device sees
+  the same brain.
+
+
+  1  Pick a computer that stays on: a home server or a small rented one.
+
+  2  Install Keepfold there the same way you did here; it needs ssh access.
+
+  3  Here, run keepfold remote join <host>
+
+
+  Until then your vault stays on this computer. Nothing is uploaded.
+
+
+
+
+
+
+
+
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ ›  Ask your memory, or type / for commands                                                                         │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+   / commands   ? keys   ctrl+c quit                                                            on this computer only
