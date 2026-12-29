@@ -762,7 +762,7 @@ def _preview_source(kind: str, path: Path, v, tier, counted) -> dict:
     from keepfold import importers, sources
 
     src = _source(kind, path)
-    r = _readable(sources.run, v, src, counted, True)
+    r = _readable(sources.run, v, src, counted, True, sources.caps())
     return _preview(
         r["imported"] + r["updated"], tier, [_found(r), importers.report_line(src.label, r)]
     )
@@ -770,9 +770,9 @@ def _preview_source(kind: str, path: Path, v, tier, counted) -> dict:
 
 def _preview_notes(path: Path, v, tier, counted) -> dict:
     """A notes folder's preview at the tier the page chose."""
-    from keepfold import importers
+    from keepfold import importers, sources
 
-    r = _readable(importers.import_notes, v, path, None, True, False, counted)
+    r = _readable(importers.import_notes, v, path, None, True, False, counted, sources.caps())
     new, same, skipped = r["new"], r["same"], r["skipped"]
     return _preview(
         new,
@@ -785,7 +785,8 @@ def _preview_notes(path: Path, v, tier, counted) -> dict:
                 if skipped
                 else ""
             )
-            + "."
+            + ".",
+            importers.report_line(importers.LABELS[r["source"]], r),
         ],
     )
 
@@ -928,7 +929,7 @@ def _run_source(run: _TieredRun, kind: str, path: Path) -> dict:
 
     run.job.say("importing")
     src = _source(kind, path, run.job)
-    r = _readable(sources.run, run.vault, src, run.audience, False)
+    r = _readable(sources.run, run.vault, src, run.audience, False, sources.caps())
     if kind == "anki":  # parent decks and concepts, once the pages exist
         from keepfold import anki
 
@@ -946,10 +947,12 @@ def _run_source(run: _TieredRun, kind: str, path: Path) -> dict:
 
 def _run_notes(run: _TieredRun, path: Path) -> dict:
     """Import a notes folder at the run's tier."""
-    from keepfold import importers
+    from keepfold import importers, sources
 
     run.job.say("importing the notes")
-    r = _readable(importers.import_notes, run.vault, path, None, False, False, run.audience)
+    r = _readable(
+        importers.import_notes, run.vault, path, None, False, False, run.audience, sources.caps()
+    )
     _commit(run.vault, "notes")
     return _imported(
         {"notes": r["new"]},

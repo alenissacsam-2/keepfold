@@ -657,6 +657,7 @@ def _docs(items, cursor=None) -> sources.Source:
         skips=DOC_SKIPS,
         updates=True,
         keeps_edits=True,
+        capped=True,
         not_summary=NOT_SUMMARY,
         cursor=cursor,
     )

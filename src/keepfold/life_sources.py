@@ -308,6 +308,7 @@ def mail_source(path: Path) -> sources.Source:
         default_tier=LOCAL,
         prefix="mail",
         strips_quotes=True,
+        capped=True,
         updates=True,
         skips=MAIL_SKIPS,
         size=_figure(r"My sent mail in [\d-]+: (\d+) message"),

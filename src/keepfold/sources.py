@@ -48,6 +48,7 @@ import unicodedata
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
@@ -99,6 +100,31 @@ _COORDS = re.compile(r"(?<![\d.])(-?\d{1,2}\.\d{4,})(\s*,\s*)(-?\d{1,3}\.\d{4,})
 GATE_MIN = 200
 UNREADABLE = ("garbled", "mostly symbols", "link list", "repetitive")  # the report's order
 _URL = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
+# the bulk-import caps (L23): items older than CAP_DAYS and items under THIN_CHARS characters
+# are left out of a `capped` source unless the owner overrides (--all, --since, --keep-thin)
+CAP_DAYS = 365
+THIN_CHARS = 40
+BIG_IMPORT = 200  # items read from which an import prints its estimate before it writes
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+class Caps(NamedTuple):
+    """`since`: the oldest day kept (YYYY-MM-DD, "" keeps all); `thin`: the shortest text kept."""
+
+    since: str
+    thin: int
+
+
+def caps(
+    since: str | None = None, everything: bool = False, keep_thin: bool = False, today=None
+) -> Caps:
+    """The caps an import runs with: the last CAP_DAYS days unless `since` or `everything`; texts
+    under THIN_CHARS unless `keep_thin`. A day exactly CAP_DAYS ago is kept."""
+    if since is not None and not _DAY.fullmatch(since):
+        raise VaultError("invalid_argument", "--since must be a day like 2026-01-31.")
+    if since is None and not everything:
+        since = ((today or date.today()) - timedelta(days=CAP_DAYS)).isoformat()
+    return Caps(since or "", 0 if keep_thin else THIN_CHARS)
 
 
 @dataclass
@@ -152,6 +178,9 @@ class Source:
     # importers.cursor.Cursor: `run` binds and saves it, marks each item that has a `mark`, and
     # counts a `cursor.UNCHANGED` entry the source skipped as a duplicate
     cursor: object | None = None
+    # a bulk source (notes, documents, mail): `run`'s Caps leave out its old and thin items
+    capped: bool = False
+    caps: Caps | None = None  # set by `run`
 
 
 def tier(value: str | Audience) -> Audience:
@@ -380,7 +409,13 @@ def _known_hashes(vault: Vault) -> dict[str, Path | None]:
     }
 
 
-def run(vault: Vault, src: Source, tier: Audience = Audience.CLOUD, dry_run: bool = False) -> dict:
+def run(
+    vault: Vault,
+    src: Source,
+    tier: Audience = Audience.CLOUD,
+    dry_run: bool = False,
+    caps: Caps | None = None,
+) -> dict:
     """Import `src` at `tier`. The report: `read` (entries, skipped ones too), `imported` (new
     pages for item sources, new lines for month sources), `private`, `duplicate`, `reasons`
     (skip reason -> count), `items` (items read), `pages` (pages they belong on) and `updated`
@@ -388,7 +423,8 @@ def run(vault: Vault, src: Source, tier: Audience = Audience.CLOUD, dry_run: boo
     reason -> count: the items `unreadable` kept out, for every source) and, for a `by_origin`
     source, `gone` (earlier pages whose file was not in this walk: counted, never deleted, and
     not counted when the walk had errors), and the counts a `made` hook adds (notes: `loops`,
-    `loops_over`, `loops_unsafe`)."""
+    `loops_over`, `loops_unsafe`). `caps` (a `capped` source only): `capped` counts the items it
+    left out, {"old": n, "thin": n}; they are not `items`."""
     r = {
         "read": 0,
         "imported": 0,
@@ -400,10 +436,12 @@ def run(vault: Vault, src: Source, tier: Audience = Audience.CLOUD, dry_run: boo
         "pages": 0,
         "tier": tier.value,
         "unreadable": {},
+        "capped": {"old": 0, "thin": 0},
     }
     if tier is Audience.SKIP:
         return r
     src.vault = vault
+    src.caps = caps if src.capped else None
     if src.cursor:
         src.cursor.bind(vault, src.id, save=not dry_run)
     ok = False
@@ -444,6 +482,15 @@ def _count_skip(src: Source, r: dict, reason: str) -> None:
         r["reasons"][reason] = r["reasons"].get(reason, 0) + 1
 
 
+def _capped(it: Item, caps: Caps | None) -> str | None:
+    """ "old" or "thin" when `caps` leave this item out; a date that is not a day is kept."""
+    if caps is None:
+        return None
+    if caps.since and _DAY.fullmatch(it.date) and it.date < caps.since:
+        return "old"
+    return "thin" if len(it.text.strip()) < caps.thin else None
+
+
 def _read(src: Source, r: dict, walked: set[str] | None = None):
     tomb = tombstone.load(src.vault) if src.vault else tombstone.Tombstone()
     for it in src.items():
@@ -456,6 +503,9 @@ def _read(src: Source, r: dict, walked: set[str] | None = None):
             continue
         if walked is not None:  # every origin the walk saw, a gated item's too
             walked.add(scrub(it.origin, src))
+        if reason := _capped(it, src.caps):
+            r["capped"][reason] += 1
+            continue
         it.text = it.text.replace("\r\n", "\n")  # as `untouched` reads a page back
         if bad := unreadable(it.text):
             r["unreadable"][bad] = r["unreadable"].get(bad, 0) + 1

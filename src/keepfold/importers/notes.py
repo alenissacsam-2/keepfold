@@ -143,6 +143,7 @@ def notes_source(
         prefix=flavor,
         skips=("not a note", "over 5 MB", "not UTF-8 text"),
         by_origin=True,
+        capped=True,
         walk_errors=errors,
         made=loops.from_notes(),
     )
@@ -188,13 +189,14 @@ def import_notes(
     dry_run: bool = False,
     private: bool = False,
     tier: str | None = None,
+    caps: sources.Caps | None = None,
 ) -> dict:
     """`notes_source` through `sources.run`: one resource page per new note, every one private
     with `private` (or `tier` "private"). A note whose text was imported before is skipped and a
     changed one updates its page (see notes_source), so re-importing is safe. `loops` and
     `loops_over`: the open loops its TODO lines made, and those past loops.MAX_LOOPS."""
     src = notes_source(path, flavor)
-    r = sources.run(vault, src, _tier(private, tier), dry_run)
+    r = sources.run(vault, src, _tier(private, tier), dry_run, caps)
     return {
         "source": src.prefix,
         "new": r["imported"],
