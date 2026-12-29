@@ -591,6 +591,43 @@ def run(raw: str) -> bool:
         return False
 
 
+def run_remote(sid, tool: str, label_key: str | None) -> bool:
+    """Write the marker a remote client's forwarded taint hook asks for (`keepfold remote-hook
+    taint`); True if written. The marker is the chat's own file when `sid` is a safe session id
+    and a `label_key` came with it, else the vault-wide MARKER, which exposes every session
+    (the safe side). It carries the key and no `cwd`: a remote folder is not a path here, and
+    marker_times matches it by key. A marker only ever adds exposure. Never raises."""
+    try:
+        root = _vault_root()
+        if root is None or not root.is_dir():
+            return False
+        from keepfold.vault import Vault
+
+        chat = isinstance(sid, str) and SID_OK.fullmatch(sid) is not None
+        vault = Vault(root)
+        scoped = chat and bool(label_key)
+        path = Path(root) / MARKER_DIR / sid if scoped else Path(root) / MARKER
+        vault.write_text(
+            path,
+            json.dumps(
+                {
+                    "ts": time.time(),
+                    "tool_name": tool[:200],
+                    "session_id": sid if chat else None,
+                    **({"label": label_key} if scoped else {}),
+                }
+            )
+            + "\n",
+        )
+        _prune(vault)
+        return True
+    except Exception as e:  # noqa: BLE001  (a busy lock, a secret-scan refusal, a full disk)
+        from keepfold import crashlog  # a hook's stderr is unseen
+
+        crashlog.record("taint", e)
+        return False
+
+
 def _prune(vault) -> None:
     """Delete the chat markers untouched for PRUNE_S, so the folder never grows."""
     with suppress(OSError):

@@ -398,6 +398,17 @@ def prime_op(
 _clock = time.monotonic  # the budget check's clock; tests swap it so a paused runner is not "lost"
 
 
+def _names_ok(names: object) -> bool:
+    """Whether `names` is what `keepfold remote-hook` sends: at most MAX_NAMES label slugs."""
+    from keepfold.remote.label import MAX_NAMES, NAME_RE
+
+    return (
+        isinstance(names, list)
+        and len(names) <= MAX_NAMES
+        and all(isinstance(n, str) and NAME_RE.fullmatch(n) for n in names)
+    )
+
+
 def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
     """The answer to one `prime` request for the vault `root`, and its outcome row (None when
     nothing ran)."""
@@ -405,10 +416,12 @@ def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
 
     raw, client, budget = req.get("raw"), req.get("client"), req.get("budget_ms")
     env = [req.get(k) for k in ("cwd", "project", "vault_env")]
+    names = req.get("names")  # a remote client's project names (remote-hook prime), else absent
     if not (
         isinstance(raw, str)
         and isinstance(client, str)
         and all(v is None or isinstance(v, str) for v in env)
+        and (names is None or _names_ok(names))
     ):
         return {"ok": False, "why": "op"}, None
     if not flags.warm_hook():
@@ -430,6 +443,7 @@ def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
         budget=budget / 1000,
         mark_first=False,
         rank=rank,
+        names=names,
     )
     ms = round((_clock() - start) * 1000)
     c = "lost" if ms > budget + SLACK_MS else "late" if late is not None else "warm"
