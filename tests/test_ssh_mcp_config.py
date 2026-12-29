@@ -7,6 +7,8 @@ import platform
 import tomllib
 from importlib.metadata import version as dist_version
 
+import sys
+
 import pytest
 from typer.testing import CliRunner
 
@@ -92,7 +94,14 @@ def test_the_validator_itself_refuses_the_same_hosts(host):
         clients.ssh_entry(host)
 
 
-@pytest.mark.parametrize("vault", ["-x", "/a b", "/a;rm", "/a$HOME", "/a|b", "/a`b`", "/a\\b"])
+# On Windows `--vault` is read as a local path first, so a backslash is a separator there and
+# becomes "/" (as_posix); elsewhere it stays a character the remote shell would read.
+_VAULTS = ["-x", "/a b", "/a;rm", "/a$HOME", "/a|b", "/a`b`"] + (
+    [] if sys.platform == "win32" else ["/a\\b"]
+)
+
+
+@pytest.mark.parametrize("vault", _VAULTS)
 def test_a_vault_with_a_metacharacter_or_leading_dash_is_refused(vault):
     r = runner.invoke(app, [*BASE, "--ssh", "vps", "--vault", vault])
     assert r.exit_code == 2, r.output
