@@ -6,6 +6,7 @@ import os
 import stat
 import tempfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import TypeGuard
 
 from .errors import invalid
 
@@ -64,7 +65,7 @@ def inside(root: Path, path: Path) -> bool:
     return plainly_inside(root, path) or path.resolve().is_relative_to(root)
 
 
-def plain_relative(value: object) -> bool:
+def plain_relative(value: object) -> TypeGuard[str]:
     """Whether `value` is a plain relative path in either OS's reading (a str, no drive, root,
     UNC or `..`): a zip made on one OS must not write outside its folder on another."""
     if not isinstance(value, str) or not value or "\0" in value:
