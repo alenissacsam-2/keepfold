@@ -561,7 +561,9 @@ The resume of the 28 Dec partial run, finished. `scripts/bench_abstain.py --run 
 
 **Reading.** The english_abs slice at n = 200 resolves a gain of about +0.12 unpaired (was +0.17 at n = 103). The E-ABS English bar (paired lower bound at least +0.08) needs the paired comparison against tier 0 on these items, which this table does not compute; the table is baseline only. The dated slice (n = 40) resolves about +0.28. Indic per-form slices are at 15 items: the MDE is 0.3 to 0.45 for most forms, and the hi and ml forms sit at catch 1.000 with nothing to gain. Power for the false-absent bars is still not computed: this run's answerable side is the LongMemEval denominator (149 answerable, see the 27 Dec section), not these sets.
 
-**Still open.** The paired gain table on these 390 items; the false-absent side; the fastembed "local file sizes do not match the metadata" warning for `BAAI/bge-small-en-v1.5` (the cached files are not yet checked against pinned hashes).
+**What these rows can and cannot give (29 Dec 2026).** All 780 rows are no-answer items, so they cannot give the paired gain of a fitted gate (its cut is set on answerable questions at 0.5% false-absent) or a false-absent rate (no answerable denominator). The E-ABS verdict therefore stands as the 28 Dec FAIL: the best gate was QPP on words only at +0.027 [LB +0.018] against the bar of LB >= +0.08. What the power run does give is the baseline catch and the MDE per slice in the table above, which size a future rerun.
+
+**Still open.** The false-absent side; the fastembed "local file sizes do not match the metadata" warning for `BAAI/bge-small-en-v1.5` (the cached files are not yet checked against pinned hashes).
 
 ## E-ABS full LongMemEval run: the joint RARE-B + gate reading (28 Dec 2026)
 
