@@ -51,9 +51,12 @@ PRIME_VISITS = 3  # visit items a prime adds
 RESURFACE_SHARED = 2  # words an idea due again shares with the prompt: one ("plan") is noise
 RESURFACE_POOL = 200  # the most overdue ideas kept per day to match the prompt against
 TYPED_KINDS = ("concept", "decision", "assessment", "project")  # what the keyphrase search finds
-# what a message asks for, not what it is about; question words are index.STOPWORDS
+# what a message asks for, not what it is about; question words are index.STOPWORDS.
+# The resume phrases ("where did I leave off on X") ask for the session, not the topic.
 ASK_PHRASES = re.compile(
-    r"\b(?:teach me|quiz me|test me|explain|i (?:do not|don'?t|dont) (?:get|understand))\b",
+    r"\b(?:teach me|quiz me|test me|explain|i (?:do not|don'?t|dont) (?:get|understand)"
+    r"|what was i working on|where did i leave off|where i left off|what was i doing"
+    r"|carry on with|continue with|get back to|left off|leave off|pick up|continue|back to)\b",
     re.IGNORECASE,
 )
 REVIEW_STATUSES = ("proposed", "accepted")  # a decision in these has a review that can be missed
