@@ -20,8 +20,8 @@ from keepfold import home as home_mod
 from keepfold.app import status
 from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFound
 from keepfold.app.routes.host import AppHost
-from keepfold.levels import APP_CLIENT
 from keepfold.secret_rules import log_where
+from keepfold.tools.owner_call import call_as_owner
 
 # the kinds "Link it" writes to
 LINKABLE = frozenset({"note", "concept", "project", "decision", "resource"})
@@ -438,31 +438,8 @@ class HomeRoutes(AppHost):
         return {"items": home.cold_check(self._vault(), datetime.now(UTC))}
 
     def _ambient_call(self, root, tool: str, kwargs: dict, summary: str) -> dict:
-        """`tool(kwargs)` through the shared core as the owner's own click: an `app_clicks`
-        Keepfold, the app as client (server-set, as grader.client always is), model "self", in a
-        session closed at once so it is committed and `keepfold undo` takes it back. Call with
-        `self.reviewing` held. A refusal is a ValueError with the core's own message."""
-        from keepfold.tools.keepfold import Keepfold
-        from keepfold.vault import Vault
-
-        if self.core is None or self.core[0] != root:
-            core = Keepfold(Vault(root))
-            core.app_clicks = True  # every write here is the user's own click
-            self.core = (root, core)
-        core = self.core[1]
-        client = core.sessions.client
-        core.sessions.client = APP_CLIENT
-        try:
-            core.session = core.sessions.start("ambient", None, "self")
-            core._reset()
-            out = core._call(tool, getattr(core, tool), kwargs)
-        finally:
-            core.sessions.client = client
-            if core.sessions.current is not None:
-                core.sessions.close(summary=summary)
-        if "error" in out:
-            raise ValueError(out.get("message") or out["error"])
-        return out
+        """`tools.owner_call.call_as_owner` on the app's core. Call with `self.reviewing` held."""
+        return call_as_owner(self, root, tool, kwargs, summary)
 
     def cold_answer(self, body: dict) -> dict:
         """One answer: a closed-book recall item graded by the user (wrong; right at confidence

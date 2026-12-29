@@ -139,6 +139,32 @@ def due_ids(vault: Vault, now: datetime, asked: dict[str, dict]) -> list[str]:
     return sorted(due, key=lambda c: (states[c].next_due or "", c))
 
 
+def grade_kwargs(vault: Vault, cid: str, rating: int, now: datetime) -> dict | None:
+    """The `keepfold_grade` arguments for one self-rated card (`cid` as `queue` lists it, a
+    concept or `pyq:<ask id>`), or None when the review would not offer it now (unknown, private,
+    not due, never asked). Only the owner's rating decides the verdict; the question is the ask's
+    own, never the caller's. The server stamps the rest."""
+    if rating not in RATINGS:
+        raise ValueError("rating must be 1 (Again), 2 (Hard), 3 (Good) or 4 (Easy).")
+    asked = asks(vault)
+    if cid.startswith(PYQ_ID):  # a paper's question: its own card
+        item = next((e for e in pyq_cards(vault) if PYQ_ID + e["id"] == cid), None)
+        if item is None:
+            return None
+        cid, asked = item["concept"], {item["concept"]: item}
+    elif cid not in due_ids(vault, now, asked):
+        return None
+    verdict, confidence, said = RATINGS[rating]
+    return {
+        "concept": cid,
+        "question": str(asked[cid]["question"]),
+        "item_type": str(asked[cid].get("item_type") or "recall"),
+        "learner_answer": said,
+        "verdict": verdict,
+        **({"confidence": confidence} if confidence else {}),
+    }
+
+
 def queue(vault: Vault, now: datetime) -> dict:
     """{"cards": [{id, title, question, answer}], "due": how many cards the review has now}."""
     asked, catalog = asks(vault), Catalog.load(vault)
