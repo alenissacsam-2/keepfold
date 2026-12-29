@@ -1262,7 +1262,7 @@ Deviations and limits:
 - The `**Me:**` check was added to the script after the timed runs, as a separate check on the page
   text. The timed code path is unchanged. The check ran in a separate import without embedding.
 
-## EMBEDPERF: chunk embedding speed and peak memory (prereg docs/benchmarks/prereg/EMBEDPERF.md): no 2x speed; one memory PASS (A2, not shipped)
+## EMBEDPERF: chunk embedding speed and peak memory (prereg docs/benchmarks/prereg/EMBEDPERF.md): no 2x speed; one memory PASS (A2, measured on the A3 tree; shipped as A1 + BATCH 16, confirm run pending)
 
 Decisive: no arm reaches 2.0x chunks/s. A1 and A3 miss the 0.70x memory bar by 0.01 (INFO, kept by the prereg's no-regression rule). A2 with `vector_fill.BATCH` 16 passes the memory bar at 0.34x; 32 passes at 0.56x. Every arm stores vectors identical to A0 (max abs diff 0.0).
 
