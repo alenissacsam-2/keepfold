@@ -195,6 +195,20 @@ STRINGS = {
     "settings.shell.accent.about": "The highlight colour for keys, marks and the selection.",
     "settings.shell.accent.vermilion": "The vermilion red.",
     "settings.shell.accent.ink": "Bold paper white, no red.",
+    # --- brain page ---
+    "brain.summary": "{topics} topics \u00b7 {pages} pages",
+    "brain.hint.select": "select a topic",
+    "brain.hint.find": "find a page",
+    "brain.placeholder": "Type / for commands",
+    "brain.none": "Open the app once to map your brain",
+    "brain.empty": "No topics mapped yet",
+    "brain.meta": "{n} pages in this topic",
+    "brain.kinds": "Pages by kind",
+    "brain.growth": "Growth, 30 days",
+    "brain.growth.total": "{n} pages added",
+    "brain.strong": "Strongest",
+    "brain.weak": "Weakest",
+    "brain.levels.none": "Nothing studied yet",
 }
 
 

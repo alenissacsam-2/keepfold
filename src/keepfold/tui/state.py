@@ -64,6 +64,8 @@ class Shell:
         self.prefs: dict[str, str] | None = None
         self.pref_options: dict[str, tuple[str, ...]] = {}
         self.pref_sel = 0
+        self.brain: dict | None = None  # the Brain page's facts, read each time the page opens
+        self.brain_sel = 0  # the selected topic on the Brain map
 
     @property
     def root(self) -> Path | None:
@@ -157,6 +159,8 @@ class Shell:
         self.page = page
         self.text, self.cur, self.sel, self.history_pos = "", 0, 0, None
         PAGES[page].enter(self, now)
+        if page == "brain":
+            self.refresh_brain()
 
     def set_text(self, text: str, now: float) -> None:
         self.text, self.cur, self.sel = text, len(text), 0
@@ -223,6 +227,23 @@ class Shell:
     def tick(self, now: float) -> None:
         """The loop calls this every pass: the showing page may start work."""
         PAGES[self.page].tick(self, now)
+
+    def refresh_brain(self) -> None:
+        """Read the Brain page's facts (the map, the counts, the levels) off the draw thread."""
+        from keepfold.tui import data
+
+        root = self.root
+        if root is None or self.joined:
+            self.brain = data.no_brain()
+            return
+
+        def work() -> dict:
+            return data.brain(root, datetime.now(UTC))
+
+        def done(result: object) -> None:
+            self.brain = result if isinstance(result, dict) else data.no_brain()
+
+        self.spawner.spawn(work, done)
 
     # ---------- keys ----------
 

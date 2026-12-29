@@ -36,3 +36,17 @@ def hint_row(canvas: Canvas, x: int, y: int, hints: list[tuple[str, str]], limit
         x = canvas.put(x, y, key, fg=CREASE)
         x = canvas.put(x, y, f" {label}   ", fg=DIM)
     return x
+
+
+BLOCKS = "\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588"
+
+
+def spark(values, lo=None, hi=None) -> str:
+    """One eighth-block glyph per value, its height scaled between `lo` and `hi` (default: the
+    lowest and highest of `values`)."""
+    if not values:
+        return ""
+    lo = min(values) if lo is None else lo
+    hi = max(values) if hi is None else hi
+    span = max(1e-9, hi - lo)
+    return "".join(BLOCKS[min(7, int((v - lo) / span * 7.999))] for v in values)
