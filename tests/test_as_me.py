@@ -172,3 +172,20 @@ def test_sample_level_thresholds():
         "few",
         "enough",
     ]
+
+
+def test_as_me_mutes_held_line(root):
+    """The older line of a recorded update_of pair waits for its Review card, and prime.held
+    mutes it from every AI answer, keepfold_as_me too (the implicit-fold mute alone missed it)."""
+    (root / "me/preferences.md").write_text(
+        "---\nshare: work\n---\n# Preferences\n\n## Communication\n", encoding="utf-8"
+    )
+
+    async def body(call):
+        for text in ("Sleeps early on Sundays", "Never sleeps early on Sundays"):
+            await call("keepfold_patch", _patch("me/preferences", "Communication", f"- {text}"))
+        out = await call("keepfold_as_me", {"task": "Reply to a friend", "audience": "friend"})
+        lines = " ".join(r["text"] for r in out["self"]["lines"])
+        assert "Never sleeps early" in lines and "\nSleeps early" not in lines
+
+    run(root, body)

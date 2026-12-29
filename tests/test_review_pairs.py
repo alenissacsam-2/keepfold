@@ -162,3 +162,27 @@ def test_a_guessed_update_pair_and_a_profile_line_are_settled_too(root):
         assert "Uses Vim for editing code at work" in text  # (prime.held mutes the older line)
         assert "Lives in Mumbai" in text and "Pune" not in text
         assert "Studies computer science" in text
+
+
+def test_held_line_without_id_is_dropped_from_recall_and_read(root):
+    """A hand-written me/ line has no ^id (its claim id is derived). When a newer value holds it
+    (implicit supersede, no slot rule), recall's passages and keepfold_read omit it as prime
+    does, while the page keeps both lines."""
+    (root / "me" / "profile.md").write_text(
+        '---\nid: "profile"\nsummary: "Who I am"\n---\n# Profile\n\n## Background\n'
+        "- My rent is ₹9,000 a month (since 2026-01-01)\n"
+        "- My rent is ₹10,500 a month (since 2026-06-01)\n- Studies computer science\n",
+        encoding="utf-8",
+    )
+    got = {}
+
+    async def body(call):
+        got["recall"] = str(await call("keepfold_recall", {"query": "what is my rent"}))
+        got["read"] = (await call("keepfold_read", {"id": "profile"}))["text"]
+
+    run(root, body)
+    assert "rent is ₹9,000" not in light(root, "what is my rent")  # held by prime: the premise
+    for text in (got["recall"], got["read"]):
+        assert "rent is ₹9,000" not in text
+    assert "10,500" in got["read"] and "Studies computer science" in got["read"]
+    assert "₹9,000" in (root / "me" / "profile.md").read_text("utf-8")
