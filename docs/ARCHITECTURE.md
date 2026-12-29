@@ -66,6 +66,8 @@ Interfaces:
 
 **Job-wait buttons and toast slots.** The server runs one job at a time. `web/src/StartButton.tsx` is the button that starts a job; while another runs it says what it waits for (`useJobWait`, `web/src/job.ts`), and it is `aria-disabled` rather than `disabled`, so keyboard focus survives its own click. Toasts follow the pure slot rules in `web/src/toastSlots.ts` that `feedback.tsx` uses: two slots, sticky errors, actions and progress toasts, and no timeout for a progress toast.
 
+**The terminal shell (`tui/`).** It is an interface layer, listed with the others in the import contract. Its drawing engine (`canvas`, `cells`, `fold`, `term`, `keys`) uses only the standard library. Data is read off the draw thread: `boot`, `jobs`, the Search worker and `study` do the disk and network reads, and the loop only draws what they left. A slash command that prints runs `keepfold` as a child process (`jobs.child_argv`, `python -m keepfold`), so its state and commit stay in that process. Grading goes through `tools/owner_call`, as the app's Review does; the shell never computes a verdict itself.
+
 Outside `keepfold`:
 
 - `ee/keepfold_business/`: the team server (spaces, roles, audit chain, license check). It is a separate wheel. It mounts through entry points: `keepfold.business` (an access filter the core reads through `seams.filter`), `keepfold.cli` (the `keepfold business` sub-app, mounted by `cli/root.py:mount_plugins`) and `keepfold.kms`. Its tests live in `ee/keepfold_business/tests/`.

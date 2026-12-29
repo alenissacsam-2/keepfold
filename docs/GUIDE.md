@@ -295,6 +295,82 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 
 `keepfold --help` lists everything.
 
+### The keepfold shell
+
+Type `keepfold` with no other words in a terminal. It opens the keepfold shell, a full-screen view in the terminal. `keepfold shell` opens it too; `keepfold shell --no-motion` skips the animation.
+
+The shell needs a real terminal. Pipes, scripts, AI apps and CI runs get the plain help instead. Over SSH, use `ssh -t`.
+
+**The pages.** Press F1 to F6 to switch. Ctrl+Left and Ctrl+Right move to the previous or next page.
+
+| Key | Page | What it shows |
+|---|---|---|
+| F1 | Home | A welcome with your page count, status, what is due today and recent pages. After you type a command, its output appears here. |
+| F2 | Today | Today's plan in sections, a 7-day chart, and Study mode (one card at a time: space shows the answer, 1 to 4 grades it). |
+| F3 | Search | Type to search your notes. Matches update as you type, with a preview. |
+| F4 | Brain | Your topic map. Pick a topic to see its pages. |
+| F5 | Hub | Not ready in this build. It shows a "Coming in this build" note. Use the app for the hub. |
+| F6 | Settings | The shell settings and a few others (language, edition). A change applies on the next frame. |
+
+**Slash commands.** Type `/` to open the command list. Tab completes the name. Up and Down move through the list. A line with no slash is a `/recall` question.
+
+| Command | What it does |
+|---|---|
+| `/home`, `/today`, `/search`, `/brain`, `/hub`, `/settings` | Opens that page. `/search` takes the words to search for. |
+| `/study` | Opens Today in Study mode. |
+| `/recall <words>` | Asks your notes a question. The answer prints on Home. |
+| `/add <text>` | Saves a thought as a note. Needs a vault. |
+| `/status` | Prints the health of your brain. |
+| `/doctor` | Runs the checks. `/doctor --fix` fixes what it can and asks questions, so it takes over the terminal for a moment. |
+| `/setup` | Sets up or repairs Keepfold. It takes over the terminal for its questions. |
+| `/hub test` | Tests the connection to your hub. `/hub join <host>` joins one and takes over the terminal. |
+| `/app` | Opens the Keepfold app. |
+| `/clear` | Clears the Home transcript. |
+| `/help` | Shows the key list. |
+| `/quit` | Leaves the shell. |
+
+A command that prints runs as a separate `keepfold` command. Its output goes on Home. It stops after 120 seconds.
+
+**Keys.**
+
+| Key | What it does |
+|---|---|
+| F1 to F6 | Jump to a page |
+| Ctrl+Left, Ctrl+Right | Previous or next page |
+| `/` | Start a slash command |
+| `?` | Show the key list (not while you type a line, and not on Search) |
+| Enter | Run the line, or search |
+| Tab | Complete a command name |
+| Up, Down | Move through the command list, or back through what you typed |
+| Esc | Clear the line, or close the key list |
+| Ctrl+C | Leave the shell at once. During the intro it also leaves. A vault upgrade that is running finishes first. |
+
+**Turn it off or calm it.** These settings live in `~/.keepfold/config.yaml`, under `shell:`. You can also set them on the Settings page (F6).
+
+| Setting | Values (first one is the default) | What it does |
+|---|---|---|
+| `shell.open` | `shell`, `help` | What typing `keepfold` alone does. `help` prints the help, as before. |
+| `shell.intro` | `always`, `daily`, `never` | Whether the opening animation plays. `daily` plays it on the first start each day. `never` goes straight to Home. |
+| `shell.motion` | `full`, `reduced`, `off` | How much the screen moves. `reduced` is shorter and calmer. `off` has no animation. |
+| `shell.colour` | `auto`, `16`, `none` | How many colours to use. `none` keeps only bold and dim. |
+| `shell.accent` | `vermilion`, `ink` | The highlight colour. `ink` is bold white with no red. |
+
+Other switches:
+
+- `KEEPFOLD_NO_SHELL=1` makes bare `keepfold` print the help.
+- `KEEPFOLD_NO_MOTION=1` turns the motion off, like `--no-motion`.
+- `NO_COLOR` set to a non-empty value turns colour off, whatever `shell.colour` says.
+
+Bare `keepfold` prints the plain help and does not open the shell when any of these is true:
+
+- stdin or stdout is not a terminal;
+- `TERM` is `dumb`;
+- the `CI` variable is set;
+- a Windows screen reader is running;
+- `shell.open` is `help` or `KEEPFOLD_NO_SHELL=1` is set.
+
+On a POSIX system, the shell cannot detect a screen reader. Set `shell.open: help` there instead.
+
 ### Exit codes and scripts
 
 A command that fails prints one `error (code): message` line on stderr and exits with a number a script can act on:
