@@ -4,6 +4,7 @@ entry. Used by `keepfold setup`, `keepfold doctor` and the app; `ai_apps` writes
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -106,3 +107,27 @@ def other_copy(entry) -> bool:
 
 def server_entry(command: str, vault: Path) -> dict:
     return {"command": command, "args": ["mcp", "--vault", str(vault)]}
+
+
+# Trust boundary: these values become ssh arguments on the owner's computer. A host that starts
+# with "-" would be read as an ssh option (CWE-88), so every value must match these first.
+SSH_HOST = re.compile(r"(?:[A-Za-z0-9][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-Za-z0-9._-]*")
+REMOTE_PATH = re.compile(r"[A-Za-z0-9._~/][A-Za-z0-9._~/+-]*")  # no leading "-", no spaces
+REMOTE_KEEPFOLD = "~/.local/bin/keepfold"  # the uv tool / Linux install path; --remote-keepfold
+
+
+def ssh_entry(host: str, vault: str | None = None, keepfold: str = REMOTE_KEEPFOLD) -> dict:
+    """The `keepfold` MCP entry that runs Keepfold on `host` over ssh. `--` ends ssh's options
+    before the destination, so a host can never be read as one even if the pattern let it."""
+    if not SSH_HOST.fullmatch(host):
+        raise ValueError(f"not a host: {host!r} (use host or user@host)")
+    if not REMOTE_PATH.fullmatch(keepfold):
+        raise ValueError(f"not a remote keepfold path: {keepfold!r}")
+    args = ["-T", "-o", "BatchMode=yes", "--", host, keepfold, "mcp"]
+    if vault is not None:
+        if not REMOTE_PATH.fullmatch(vault):
+            raise ValueError(
+                f"not a remote vault path: {vault!r} (letters, digits and ._~/+- only)"
+            )
+        args += ["--vault", vault]
+    return {"command": "ssh", "args": args}

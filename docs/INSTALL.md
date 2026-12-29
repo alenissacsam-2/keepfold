@@ -355,7 +355,7 @@ keepfold doctor
 | Setup says an antivirus or another program is holding a file | Pause the antivirus, close other programs and run setup again |
 | You need a file to attach to a bug report | `keepfold doctor --export report.txt` writes one with no paths, web addresses or tokens. The app's Status page has Open logs folder |
 | Search seems stale or finds nothing new | Run `keepfold index rebuild`. Your pages are not touched; only the search index is built again |
-| My AI app lost Keepfold after an update | Run `keepfold setup`. It is safe to rerun; it adds Keepfold back to the Claude desktop app and Claude Code. Then restart that app. For other apps, `keepfold setup --print-mcp-config` prints the entry |
+| My AI app lost Keepfold after an update | Run `keepfold setup`. It is safe to rerun; it adds Keepfold back to the Claude desktop app and Claude Code. Then restart that app. For other apps, `keepfold setup --print-mcp-config` prints the entry. For Keepfold on another computer over ssh, `keepfold setup --print-mcp-config --ssh user@host[:vault]` prints the ssh entry as JSON and Codex TOML and changes nothing; `--remote-keepfold PATH` sets the path on that computer (default `~/.local/bin/keepfold`) |
 
 ## 11. Updating and uninstalling
 

@@ -12,7 +12,7 @@ from typing import Annotated
 import typer
 
 from keepfold import i18n, taint
-from keepfold.cli.common import VaultOpt, open_vault
+from keepfold.cli.common import VaultOpt, echo_json, open_vault
 from keepfold.cli.root import app, examples
 
 
@@ -389,3 +389,28 @@ def migrate(
     else:
         _print_migration(r)
     raise typer.Exit(r["exit"])
+
+
+@app.command("version", epilog=examples("keepfold version", "keepfold version --json"))
+def version_cmd(
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="One JSON object: version, python, edition, install_mode."),
+    ] = False,
+) -> None:
+    """Print the version, Python, edition and install mode (`--json` for scripts)."""
+    import platform
+
+    from keepfold import flags, update
+
+    info = {
+        "version": update.current(),
+        "python": platform.python_version(),
+        "edition": flags.edition(),
+        "install_mode": update.mode(),
+    }
+    if as_json:
+        echo_json(info)
+    else:
+        for key, value in info.items():
+            typer.echo(f"{key}: {value}")

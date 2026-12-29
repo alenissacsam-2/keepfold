@@ -16,7 +16,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import i18n, taint
+from keepfold import clients, i18n, taint
 from keepfold.cli.common import cli_command, config_path, open_vault
 from keepfold.cli.health import doctor
 from keepfold.cli.launch import app_cmd
@@ -327,6 +327,19 @@ SetupPrintMcpConfig = Annotated[
         "--vault` (Cursor, Gemini CLI); change nothing.",
     ),
 ]
+SetupSsh = Annotated[
+    str | None,
+    typer.Option(
+        "--ssh",
+        metavar="USER@HOST[:VAULT]",
+        help="With --print-mcp-config: the entry that runs Keepfold on that host over ssh "
+        "(JSON and Codex TOML). Changes nothing.",
+    ),
+]
+SetupRemoteKeepfold = Annotated[
+    str,
+    typer.Option("--remote-keepfold", help="With --ssh: the keepfold path on the host."),
+]
 
 
 @app.command(
@@ -343,11 +356,18 @@ def setup(
     sample: SetupSample = None,
     dry_run: SetupDryRun = False,
     print_mcp_config: SetupPrintMcpConfig = False,
+    ssh: SetupSsh = None,
+    remote_keepfold: SetupRemoteKeepfold = clients.REMOTE_KEEPFOLD,
 ) -> None:
     """Set up Keepfold step by step; safe to rerun.
 
     The steps are the vault, the sample, the search model, Claude Code, Claude desktop and the
     checks."""
+    if ssh is not None and not print_mcp_config:
+        raise typer.BadParameter("needs --print-mcp-config", param_hint="--ssh")
+    if print_mcp_config and ssh is not None:
+        print_ssh_mcp_config(ssh, vault, remote_keepfold)
+        return
     if print_mcp_config:
         print_mcp_config_snippet(
             vault or os.environ.get("KEEPFOLD_VAULT")
@@ -497,7 +517,26 @@ def disconnect() -> None:
 
 def print_mcp_config_snippet(vault: Path | None) -> None:
     """The mcpServers JSON snippet for clients `setup` does not write (Cursor, Gemini CLI)."""
-    from keepfold import clients
-
     entry = clients.server_entry(clients.mcp_command(), open_vault(vault).root.resolve())
     typer.echo(json.dumps({"mcpServers": {"keepfold": entry}}, indent=2))
+
+
+def print_ssh_mcp_config(spec: str, vault: Path | None, remote: str) -> None:
+    """`--print-mcp-config --ssh USER@HOST[:VAULT]`: the ssh entry as JSON mcpServers, then as
+    Codex TOML. Only prints; the remote vault is not opened here."""
+    from keepfold.ai_apps.codex_hermes import codex_text
+
+    host, colon, vault_part = spec.partition(":")
+    if colon and vault is not None:
+        raise typer.BadParameter(
+            "give the remote vault once: in --ssh or --vault", param_hint="--ssh"
+        )
+    remote_vault = vault_part if colon else (vault.as_posix() if vault is not None else None)
+    try:
+        entry = clients.ssh_entry(host, remote_vault, remote)
+    except ValueError as e:
+        raise typer.BadParameter(str(e), param_hint="--ssh") from None
+    typer.echo(json.dumps({"mcpServers": {"keepfold": entry}}, indent=2))
+    typer.echo("")
+    typer.echo("# Codex CLI: add this to ~/.codex/config.toml")
+    typer.echo(codex_text("", entry).strip())

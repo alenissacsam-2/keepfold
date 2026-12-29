@@ -88,7 +88,7 @@ PANELS = {
         "statusline",
         "rules",
     ),
-    "Checks": ("lint", "relink", "rollups", "eval", "chat", "verify"),
+    "Checks": ("lint", "relink", "rollups", "eval", "chat", "verify", "version"),
 }
 _ORDER = {
     name: (rank, i) for rank, names in enumerate(PANELS.values()) for i, name in enumerate(names)
@@ -182,7 +182,9 @@ def _version(value: bool) -> None:
 
 @app.callback()
 def main(
-    _v: bool = typer.Option(False, "--version", callback=_version, is_eager=True),
+    _v: bool = typer.Option(
+        False, "--version", callback=_version, is_eager=True, help="Print the version and exit."
+    ),
 ) -> None:
     """Keepfold, your local second brain. New here? Run `keepfold app`."""
     taint.utf8_stdio()
