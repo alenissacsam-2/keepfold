@@ -433,7 +433,9 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
         p,
         [
             NEXT,
-            wait(500),
+            uw(
+                cb + " !== null && !!document.querySelector('#wg-connect')", 12000
+            ),  # screen 2 is drawn (a fixed wait missed it on a slow runner)
             ev(
                 "[document.querySelector('#welcome .wg-top .st-steptext').textContent, document.querySelector('#wg-body').textContent.includes('Keepfold found these. Pick the ones you want to know you.'), document.querySelector('#wg-body').textContent.includes('Found on this computer; not connected.'), "
                 + cb
@@ -446,7 +448,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
             ),
             click("#wg-cb-x [role=checkbox]"),
             wait(200),
-            click("#wg-connect"),
+            click("#wg-connect", DIALOG_OPEN),
             uw(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, !!document.activeElement.closest('.dialog')]"
@@ -456,7 +458,10 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
                 f"window.__stub['/api/setup'] = {json.dumps(done)}; window.__stub['/api/connect/running'] = {{running: ['x']}}; 0"
             ),
             click("#confirm-ok"),
-            wait(900),
+            uw(
+                "document.querySelector('#wg-body').textContent.includes('X is open. It needs to restart to see Keepfold.')",
+                8000,
+            ),
             ev(
                 "[document.querySelector('#wg-body').textContent.includes('X is open. It needs to restart to see Keepfold.'), document.querySelector('#wg-job').textContent, document.querySelector('#wg-next').dataset.variant]"
             ),
@@ -470,7 +475,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
             ),
             ev(posted("/api/connect/restart")),
             click("#confirm-ok"),
-            wait(900),
+            uw(posted("/api/connect/restart") + ".length > 0", 8000),
             ev(posted("/api/connect/restart")),
             ev(
                 "[...document.querySelectorAll('#wg-body .wg-found .kr-row')].map((r) => [r.querySelector('.kr-detail').textContent, (r.querySelector('.kr-acts') || {}).textContent])"
