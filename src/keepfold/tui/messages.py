@@ -18,6 +18,7 @@ STRINGS = {
     "scope.local": "on this computer only",
     "scope.hub": "on the hub",
     "hint.commands": "commands",
+    "hint.palette": "palette",
     "hint.keys": "keys",
     "hint.quit": "quit",
     "input.placeholder": "Ask your memory, or type / for commands",
@@ -122,6 +123,7 @@ STRINGS = {
     "keys.fkeys": "jump to a page",
     "keys.pagenav": "prev / next page",
     "keys.slash": "slash commands",
+    "keys.palette": "command palette",
     "keys.this": "this list",
     "keys.enter": "run or search",
     "keys.tab": "complete a command",
@@ -195,6 +197,12 @@ STRINGS = {
     "settings.shell.accent.about": "The highlight colour for keys, marks and the selection.",
     "settings.shell.accent.vermilion": "The vermilion red.",
     "settings.shell.accent.ink": "Bold paper white, no red.",
+    # --- command palette (Ctrl+K) ---
+    "palette.placeholder": "Jump to a page or run a command",
+    "palette.hint": "\u2191\u2193 move   enter go   esc close",
+    "palette.none": "Nothing matches",
+    "palette.kind.page": "page",
+    "palette.kind.command": "command",
 }
 
 
