@@ -143,7 +143,7 @@ CONTRACT = "# Teaching contract\n\n- Ask before you teach.\n- Keep **answers** s
 
 
 def shard_of(nodeid: str, total: int) -> int:
-    """1-based shard of a test: a stable hash of its FILE, so loadgroup groups and module fixtures stay together."""
+    """1-based shard of a test: a stable hash of its FILE (loadgroup groups stay together)."""
     return zlib.crc32(nodeid.split("::")[0].encode()) % total + 1
 
 
@@ -245,7 +245,9 @@ def _clear_prefetch() -> None:
 
 def pytest_addoption(parser):
     g = parser.getgroup("keepfold gates")
-    g.addoption("--shard", metavar="I/N", default="", help="run only shard I of N (by test file); CI splits the suite")
+    g.addoption(
+        "--shard", metavar="I/N", default="", help="run only shard I of N, split by test file"
+    )
     g.addoption(
         "--gate-report",
         metavar="PATH",

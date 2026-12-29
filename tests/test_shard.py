@@ -1,4 +1,4 @@
-"""`--shard=I/N` (tests/conftest.py): every test file lands in exactly one shard; no option keeps all."""
+"""`--shard=I/N` (tests/conftest.py): each test file lands in exactly one shard."""
 
 import subprocess
 import sys
@@ -23,9 +23,22 @@ def test_shard_follows_the_file_not_the_test():
 
 def _collected(*args: str) -> set[str]:
     out = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", *args,
-         str(HERE / "test_shard.py"), str(HERE / "test_smoke.py")],
-        capture_output=True, text=True, cwd=HERE.parent, check=False,
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "--collect-only",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            *args,
+            str(HERE / "test_shard.py"),
+            str(HERE / "test_smoke.py"),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=HERE.parent,
+        check=False,
     ).stdout
     return {ln for ln in out.splitlines() if "::" in ln}
 
