@@ -4,10 +4,9 @@ smuggled in as a host must never reach the printed argv (CWE-88)."""
 
 import json
 import platform
+import sys
 import tomllib
 from importlib.metadata import version as dist_version
-
-import sys
 
 import pytest
 from typer.testing import CliRunner
