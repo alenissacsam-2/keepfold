@@ -408,8 +408,10 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
         and ok == "Move"
         and body[0].startswith("Keepfold is running from a temporary place")
     )
+    # the failed-plan error toast keeps its slot (up to 6 s): an info toast joins it, never replaces it
     assert (
-        v[8] == ["Keepfold is reopening from Applications."]
+        [m for m in v[8] if m != "boom /api/connect/plan"]
+        == ["Keepfold is reopening from Applications."]
         and v[9][-1] == "/api/app/move"
         and "/api/connect/apply" not in v[9]
     )
