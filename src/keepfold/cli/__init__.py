@@ -121,6 +121,10 @@ app.command(
     epilog=examples("keepfold app", "keepfold app --no-open", "keepfold app --safe"),
 )(launch.app_cmd)
 
+app.command("shell", epilog=examples("keepfold shell", "keepfold shell --no-motion"))(
+    launch.shell_cmd
+)
+
 app.command("demo", epilog=examples("keepfold demo", "keepfold demo --no-open"))(demo.demo_cmd)
 
 for _name, _sub in (

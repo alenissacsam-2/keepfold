@@ -11,7 +11,7 @@ import typer
 from keepfold import (
     taint,
 )
-from keepfold.cli.common import VaultOpt
+from keepfold.cli.common import VaultOpt, _needs_terminal
 
 
 def app_cmd(
@@ -65,3 +65,18 @@ def app_cmd(
         safe=safe,
         exit_with_stdin=exit_with_stdin,
     )
+
+
+def shell_cmd(
+    no_motion: Annotated[
+        bool, typer.Option("--no-motion", help="Static logo and boot log: no animation.")
+    ] = False,
+) -> None:
+    """Open the Keepfold shell: a terminal app for search, study, your brain and settings.
+
+    It needs a real terminal. Bare `keepfold` opens it too, unless `shell.open: help` is set in
+    the config or `KEEPFOLD_NO_SHELL=1` is in the environment."""
+    from keepfold.tui import app as tui_app
+
+    _needs_terminal(None, soft=False)  # exit 2 with the ssh -t hint when there is no terminal
+    raise SystemExit(tui_app.main(force=True, no_motion=no_motion))

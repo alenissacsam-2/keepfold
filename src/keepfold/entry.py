@@ -98,9 +98,19 @@ def main() -> None:
         _bare_command()
     else:
         _announce()
-        from keepfold.cli import app
+        _cli_or_shell()
 
-        app()
+
+def _cli_or_shell() -> None:
+    """Bare `keepfold` opens the shell when keepfold.tui.gate wants it; any other command, or
+    the gate's no, runs the CLI (which prints the help for a bare call)."""
+    if not sys.argv[1:] and _shell_wanted():
+        from keepfold.tui import app as tui_app
+
+        raise SystemExit(tui_app.main())
+    from keepfold.cli import app
+
+    app()
 
 
 def _prompt_hook(client: str | None) -> None:
@@ -120,6 +130,13 @@ def _bare_command() -> None:
     from importlib.metadata import version
 
     print(f"keepfold {version('keepfold')}")
+
+
+def _shell_wanted() -> bool:
+    """Whether bare `keepfold` opens the shell (keepfold.tui.gate: the fallbacks are there)."""
+    from keepfold.tui import gate
+
+    return gate.wanted(os.environ)
 
 
 def _client_arg() -> str | None:
