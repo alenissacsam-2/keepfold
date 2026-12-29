@@ -255,7 +255,7 @@ def stub_slow_rows(monkeypatch):
         monkeypatch.setattr(status, fn, lambda *a, **k: [])
     monkeypatch.setattr(status, "git_row", lambda: {"id": "git", "label": "Git"})
     monkeypatch.setattr(status, "moved_row", lambda root: {"value": "nothing to move"})
-    # the disk row asks `kept` for the probe (slow=True) and reads .on; the other callers read a list
+    # the disk row reads .on of the probe (slow=True); the other callers read a list
     monkeypatch.setattr(
         status,
         "kept",
