@@ -532,6 +532,37 @@ Section 0a of `docs/design/v12/SEARCH-SOTA-27DEC.md` asks for the full power run
 
 **Notes.** The embedding load printed fastembed's "Local file sizes do not match the metadata" warning for `BAAI/bge-small-en-v1.5`; the model loaded from the local folder and nothing was fetched, but the cached files should be checked against the pinned hashes before the full run is trusted. Timing was measured on a loaded box and is not reported.
 
+## H1 held-out power: full run (29 Dec 2026)
+
+The resume of the 28 Dec partial run, finished. `scripts/bench_abstain.py --run power` with the shipped defaults (bm25 and bge-small, rare-word pin off, cross-encoder on), the LongMemEval-S file as the source, `--power-dir scripts/abstain_power`, the cross-encoder read from its cache folder. Nothing was downloaded. The 248 rows of the partial run were kept (`done_keys` skipped them); the collector then wrote the remaining 532 rows.
+
+**Outcome: complete. 275 of 275 vault groups, 780 rows** (390 items x 2 modes: english_abs 200, dated_noans 40, indic_noans 150). Collector wall time 3,778 s on a box that was not loaded by other benches (timing is not a result here). The seven power sets were regenerated with `gen_abstain_power.py` first and `--check` matched every SHA-256 in `scripts/abstain_power/MANIFEST.json`.
+
+**Per-slice catch (tier 0 on a no-answer item).** Catch = no hit at all, or `weak_word`'s rule fires (`has_hits` false, or `weak0` true). 95% intervals are percentile bootstrap on the item indicator, 10,000 draws, `numpy.random.default_rng(0)`. MDE is the section-0 formula, one-sided alpha 0.05, power 0.80 (assumed), `(z_0.95 + z_0.80) x sqrt(2p(1-p)/n)` at the baseline p. Unpaired, so conservative.
+
+| slice | mode | n | catch | 95% CI | MDE, gain |
+|---|---|---|---|---|---|
+| english_abs | bm25 | 200 | 0.365 | [0.295, 0.430] | 0.120 |
+| english_abs | bge-small | 200 | 0.420 | [0.350, 0.490] | 0.123 |
+| dated_noans | bm25 | 40 | 0.425 | [0.275, 0.575] | 0.275 |
+| dated_noans | bge-small | 40 | 0.450 | [0.300, 0.600] | 0.277 |
+| indic hi-deva | bm25 / bge-small | 15 | 1.000 / 1.000 | [1.000, 1.000] | 0.000 (no room) |
+| indic hi-roman | bm25 / bge-small | 15 | 1.000 / 1.000 | [1.000, 1.000] | 0.000 (no room) |
+| indic ml-mlym | bm25 / bge-small | 15 | 1.000 / 1.000 | [1.000, 1.000] | 0.000 (no room) |
+| indic ml-roman | bm25 / bge-small | 15 | 1.000 / 1.000 | [1.000, 1.000] | 0.000 (no room) |
+| indic bn | bm25 / bge-small | 15 | 0.733 / 0.867 | [0.467, 0.933] / [0.667, 1.000] | 0.402 / 0.309 |
+| indic ur | bm25 / bge-small | 15 | 0.533 / 0.600 | [0.267, 0.800] / [0.333, 0.867] | 0.453 / 0.445 |
+| indic mr | bm25 / bge-small | 15 | 0.867 / 0.933 | [0.667, 1.000] / [0.800, 1.000] | 0.309 / 0.226 |
+| indic te | bm25 / bge-small | 15 | 0.800 / 0.867 | [0.600, 1.000] / [0.667, 1.000] | 0.363 / 0.309 |
+| indic ta | bm25 / bge-small | 15 | 0.867 / 1.000 | [0.667, 1.000] / [1.000, 1.000] | 0.309 / 0.000 (no room) |
+| indic ne | bm25 / bge-small | 15 | 0.667 / 0.800 | [0.400, 0.867] / [0.600, 1.000] | 0.428 / 0.363 |
+| indic_noans (all) | bm25 | 150 | 0.847 | [0.787, 0.907] | 0.103 |
+| indic_noans (all) | bge-small | 150 | 0.907 | [0.860, 0.953] | 0.084 |
+
+**Reading.** The english_abs slice at n = 200 resolves a gain of about +0.12 unpaired (was +0.17 at n = 103). The E-ABS English bar (paired lower bound at least +0.08) needs the paired comparison against tier 0 on these items, which this table does not compute; the table is baseline only. The dated slice (n = 40) resolves about +0.28. Indic per-form slices are at 15 items: the MDE is 0.3 to 0.45 for most forms, and the hi and ml forms sit at catch 1.000 with nothing to gain. Power for the false-absent bars is still not computed: this run's answerable side is the LongMemEval denominator (149 answerable, see the 27 Dec section), not these sets.
+
+**Still open.** The paired gain table on these 390 items; the false-absent side; the fastembed "local file sizes do not match the metadata" warning for `BAAI/bge-small-en-v1.5` (the cached files are not yet checked against pinned hashes).
+
 ## E-ABS full LongMemEval run: the joint RARE-B + gate reading (28 Dec 2026)
 
 Pre-registered in `docs/benchmarks/prereg/E-ABS.md` (the joint condition, fixed before any score). The run the 27 Dec section above could not finish: all 500 LongMemEval-S haystacks (470 answerable, 30 official `_abs`), Fast (`bge-small`, local bench model, `--no-probes`), each hit list with the rare-word pin off (`bge-small`) and on (`bge-small/rareB`), 1,000 rows, collected by `scripts/bench_abstain.py` on the commit that held arm B (`566b9c6b`), 27,538 s. Scored by `scripts/abstain_study.py --modes bge-small,bge-small/rareB` (5 x 20 grouped CV, 10,000 paired draws). The 200 English entity-swap items were **not** in this run, so the "English 200" columns are empty and the power-set gain bar (LB >= +0.08) is **not measured**; with it unmeasured, "every E-ABS line" cannot pass.
