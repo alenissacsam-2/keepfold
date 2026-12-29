@@ -3,16 +3,16 @@
 ──━━━━──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
-                           Good morning.                        Due today                                     12 due
-                           Your second brain is awake.          Cards are ready to review.
-
-                           1,284 pages  ·  12 due today         /study to start reviewing
-                           3 changed since yesterday            /today for the plan
-
-                           ○ hub      none · /hub to join       Recent
-                           ● search   words only                Rust lifetimes: notes                        2 h ago
-                           ● ai apps  plugin on                 Bayes, worked examples                       7 h ago
-                                                                Journal, 29 Dec                              1 d ago
+                ▄▄▀▀▀▀     Good morning.                        Due today                                     12 due
+           ▄▀▀▀▀▀▀▀▀▄      Your second brain is awake.          Cards are ready to review.
+      ▄▄▄▄▄▄▀▀▀▀▀▀▀▀▀▀
+      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     1,284 pages  ·  12 due today         /study to start reviewing
+      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     3 changed since yesterday            /today for the plan
+      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     ○ hub      none · /hub to join       Recent
+      ▄▀     ▀      ▀▄     ● search   words only                Rust lifetimes: notes                        2 h ago
+      ▀      ▀       ▀     ● ai apps  plugin on                 Bayes, worked examples                       7 h ago
+       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                           Journal, 29 Dec                              1 d ago
 
 
     ────────────────────────────────────────────────────────────────────────────────────────────────────────────────

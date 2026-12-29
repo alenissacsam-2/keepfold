@@ -10,16 +10,14 @@ to Home. Tests drive `main` through `Seams` (fake terminal, scripted keys, a fak
 from __future__ import annotations
 
 import contextlib
-import importlib
 import os
 import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from types import ModuleType
 from typing import Any
 
-from keepfold.tui import boot, commands, jobs
+from keepfold.tui import boot, commands, fold, intro, jobs
 from keepfold.tui import keys as keys_mod
 from keepfold.tui import term as term_mod
 from keepfold.tui.canvas import CREASE, Canvas, Screen, Style, detect_depth
@@ -29,7 +27,6 @@ from keepfold.tui.state import Shell
 
 TICK_S = 1 / 60  # the loop's poll: keys wait at most this long
 MOTIONS = ("full", "reduced", "off")
-HALF = 0.5  # reduced motion plays the transitions at half length
 
 
 def _wait_enter(prompt: str) -> None:
@@ -78,16 +75,6 @@ def read_settings(env: dict[str, str], *, no_motion: bool) -> Settings:
     )
     colour = str(block.get("colour")) if block.get("colour") in ("auto", "16", "none") else "auto"
     return Settings(motion, Style(detect_depth(env, colour), accent), block.get("intro") != "never")
-
-
-def _transition(name: str) -> ModuleType | None:
-    """`tui.intro` or `tui.fold`, or None when this build does not have it yet."""
-    try:
-        return importlib.import_module(f"keepfold.tui.{name}")
-    except ModuleNotFoundError as e:
-        if e.name != f"keepfold.tui.{name}":
-            raise  # the module is there and one of its own imports is missing: a real bug
-        return None
 
 
 def _print_help() -> int:
@@ -148,20 +135,25 @@ def _wait_for_boot(main: boot.Boot, session: Session, *, joined: bool) -> str:
         session.pause()
 
 
-def _open(main: boot.Boot, session: Session, settings: Settings, *, joined: bool) -> str:
-    """The intro over the start-up work (or a plain wait); the letters typed while it ran."""
-    intro = _transition("intro") if settings.intro else None
-    if intro is None:
-        return _wait_for_boot(main, session, joined=joined)
-    return intro.play(session.screen, session.keys, main, joined=joined, mode=settings.motion)
+def _open(
+    main: boot.Boot, warm: boot.Boot | None, session: Session, settings: Settings, *, joined: bool
+) -> tuple[str, bool]:
+    """The intro over the start-up work (or a plain wait): the letters typed meanwhile, and
+    whether the intro played (it leaves the screen folded shut, ready to unfold onto Home)."""
+    if not settings.intro:
+        return _wait_for_boot(main, session, joined=joined), False
+    typed = intro.play(
+        session.screen, session.keys, main, joined=joined, mode=settings.motion, warm=warm
+    )
+    return typed, True
 
 
 def _unfold(shell: Shell, session: Session) -> str | None:
     """The fold opening up onto Home; keys typed meanwhile are the shell's. 'quit' on Ctrl+C."""
-    fold = _transition("fold")
-    if fold is None or shell.motion == "off":
+    scale = fold.SCALE.get(shell.motion)
+    if not scale:
         return None
-    length = fold.FOLD_S * (HALF if shell.motion == "reduced" else 1.0)
+    length = fold.UNFOLD_S * scale
     started = time.monotonic()
     while (progress := (time.monotonic() - started) / length) < 1:
         now = session.now()
@@ -178,10 +170,7 @@ def _unfold(shell: Shell, session: Session) -> str | None:
 
 
 def _fold_out(shell: Shell, session: Session) -> None:
-    fold = _transition("fold")
-    if fold is not None:
-        draw = lambda: shell.canvas(*session.size(), session.now())  # noqa: E731
-        fold.out(session.screen, draw, shell.motion)
+    fold.out(session.screen, lambda: shell.canvas(*session.size(), session.now()), shell.motion)
 
 
 def _run_suspended(action: commands.Suspend, shell: Shell, session: Session) -> None:
@@ -244,11 +233,11 @@ def _run(session: Session, settings: Settings) -> None:
     main, warm = boot.start(joined, ctx)
     try:
         with boot.fast_switch():
-            typed = _open(main, session, settings, joined=joined)
+            typed, played = _open(main, warm, session, settings, joined=joined)
         spawner = jobs.Spawner(threaded=session.seams.threaded)
         shell = Shell(ctx, warm=warm, motion=settings.motion, spawner=spawner, version=_version())
         shell.set_text(typed, session.now())
-        if _unfold(shell, session) != commands.QUIT:
+        if (_unfold(shell, session) if played else None) != commands.QUIT:
             _loop(shell, session)
         _fold_out(shell, session)
     finally:

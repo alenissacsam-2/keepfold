@@ -9,11 +9,9 @@ is present Home simply leaves the space empty.
 
 from __future__ import annotations
 
-import importlib
-from collections.abc import Callable
 from datetime import datetime
 
-from keepfold.tui import transcript
+from keepfold.tui import mascot, transcript
 from keepfold.tui.canvas import AMBER, CREASE, DIM, FAINT, GHOST, GREEN, PAPER, VERM, Canvas
 from keepfold.tui.cells import text_width, truncate
 from keepfold.tui.commands import CMDS
@@ -26,20 +24,9 @@ GROUPS = [
     ("group.learn", ["/today", "/study", "/brain"]),
     ("group.system", ["/hub", "/settings", "/help"]),
 ]
+BLINK_EVERY_S, BLINK_FOR_S = 4.7, 0.13
 MINUTE, HOUR, DAY, WEEK = 60, 3600, 86400, 604800
 DESC = {cmd.name: cmd.desc for cmd in CMDS}
-
-
-def _mascot_drawer() -> Callable[..., None] | None:
-    """`tui.mascot.draw(canvas, x, y, now)` when the module exists (it draws the 20 x 10 mascot
-    and its shadow on the terminal ground), else None."""
-    try:
-        mascot = importlib.import_module("keepfold.tui.mascot")
-    except ModuleNotFoundError as e:
-        if e.name != "keepfold.tui.mascot":
-            raise
-        return None
-    return getattr(mascot, "draw", None)
 
 
 def greeting(now: datetime) -> str:
@@ -84,9 +71,24 @@ class Home(Page):
 
 
 def _draw_mascot(canvas: Canvas, x: int, y: int, now: float) -> None:
-    draw = _mascot_drawer()
-    if draw:
-        draw(canvas, x, y, now)
+    """The finished pose on the terminal ground (it blinks now and then), with its shadow."""
+    pose = mascot.BLINK if now % BLINK_EVERY_S < BLINK_FOR_S else mascot.OPEN
+    for row, cells in enumerate(pose):
+        for col, (top, bottom) in enumerate(cells):
+            _put_pixels(canvas, x + col, y + row, top, bottom)
+    canvas.put(x + 3, y + 9, "\u2580" * 14, fg=GHOST)
+
+
+def _put_pixels(canvas: Canvas, x: int, y: int, top, bottom) -> None:
+    """One mascot cell, two stacked pixels; None draws nothing so the ground shows through."""
+    if top is None and bottom is None:
+        return
+    if bottom is None:
+        canvas.put(x, y, "\u2580", fg=top)
+    elif top is None:
+        canvas.put(x, y, "\u2584", fg=bottom)
+    else:
+        canvas.put(x, y, "\u2580", fg=top, bg=bottom)
 
 
 def _facts(shell) -> tuple[int | None, int | None, int | None]:

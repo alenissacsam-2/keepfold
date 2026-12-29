@@ -20,7 +20,6 @@ STRINGS = {
     "hint.commands": "commands",
     "hint.keys": "keys",
     "hint.quit": "quit",
-    "hint.history": "history",
     "input.placeholder": "Ask your memory, or type / for commands",
     # pages
     "page.coming": "Coming in this build",
@@ -30,7 +29,7 @@ STRINGS = {
     "page.brain": "your topic map",
     "page.hub": "the joined hub",
     "page.settings": "look and feel",
-    "page.today.placeholder": "Press / for commands",
+    "page.stub.placeholder": "Press / for commands",
     # home
     "home.morning": "Good morning.",
     "home.afternoon": "Good afternoon.",
@@ -50,7 +49,6 @@ STRINGS = {
     "home.recent.none": "No pages yet.",
     "home.no_vault": "No vault yet.",
     "home.no_vault.hint": " to set one up",
-    "home.hub.facts": "The hub's counts arrive in a later build.",
     "status.hub": "hub",
     "status.search": "search",
     "status.ai": "ai apps",
@@ -95,7 +93,6 @@ STRINGS = {
     "cmd.unknown.hint": "  \u00b7  /help lists them",
     "cmd.ask.recall": "What should I look for?",
     "cmd.ask.add": "Add what?",
-    "cmd.busy.recall": "Searching\u2026",
     "cmd.busy.add": "Saving\u2026",
     "cmd.busy.run": "Running\u2026",
     "cmd.exit": "exited with code {code}",

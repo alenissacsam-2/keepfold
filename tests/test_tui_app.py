@@ -20,9 +20,8 @@ from keepfold.capture import CAPTURE_MAX
 from keepfold.catalog import Catalog
 from keepfold.events import local_day
 from keepfold.index import Index
-from keepfold.tui import app, boot, canvas, data, jobs, term
+from keepfold.tui import app, boot, canvas, data, fold, intro, jobs, term
 from keepfold.tui.boot import Ctx, Outcome
-from keepfold.tui.pages import home as home_page
 from keepfold.tui.state import Shell
 from keepfold.vault import Vault
 
@@ -41,8 +40,8 @@ class Driver:
     frame is on screen, then one batch per read. A batch item that is callable is run, not typed.
     `frames` holds the screen as each batch found it, `frames[0]` being the one before any key."""
 
-    def __init__(self, batches, pre=()):
-        self.pre, self.batches = list(pre), [list(b) for b in batches]
+    def __init__(self, batches, pre=(), arm="Settings"):
+        self.pre, self.batches, self.arm = list(pre), [list(b) for b in batches], arm
         self.frames: list[str] = []
         self.last: canvas.Canvas | None = None
         self.closed = False
@@ -54,8 +53,8 @@ class Driver:
         if self.last is None:
             return []  # nothing drawn yet
         text = screen_text(self.last)
-        if "Opening your vault" in text:
-            return []  # the shell has not drawn yet
+        if self.arm not in text:
+            return []  # the shell has not drawn yet: the wait line, or the intro
         self.frames.append(text)
         batch = self.batches.pop(0) if self.batches else ["C-C"]
         for item in batch:
@@ -133,10 +132,12 @@ def shown(monkeypatch):
     return box
 
 
-def run_shell(shown, root, batches, *, pre=(), cols=120, rows=34, fake=None, **seam_args):
+def run_shell(
+    shown, root, batches, *, pre=(), arm="Settings", cols=120, rows=34, fake=None, **seam_args
+):
     """Run `app.main` to its end; returns (exit code, the fake terminal, the driver)."""
     fake = fake or term.FakeTerm(cols, rows)
-    driver = Driver(batches, pre)
+    driver = Driver(batches, pre, arm)
     shown["driver"] = driver
     seams = app.Seams(
         term=fake,
@@ -421,7 +422,7 @@ def test_resize_redraws_at_the_new_size(shown, built):
 
 
 def test_a_window_that_is_too_small_says_so(shown, built):
-    _code, _fake, driver = run_shell(shown, built, [[]], cols=50, rows=12)
+    _code, _fake, driver = run_shell(shown, built, [[]], cols=50, rows=12, arm="Make the window")
     assert "Make the window a little bigger (60 x 20)" in driver.frames[0]
     assert "KEEPFOLD" not in driver.frames[0]
 
@@ -440,17 +441,6 @@ def test_the_shell_reads_the_motion_and_colour_settings(monkeypatch):
     assert app.read_settings({}, no_motion=True).motion == "off"
     monkeypatch.setattr(taint, "config", lambda: {"shell": {"motion": "wild", "colour": 3}})
     assert app.read_settings({}, no_motion=False).motion == "full"
-
-
-def test_a_missing_transition_module_is_skipped_but_a_broken_one_is_not(monkeypatch):
-    assert app._transition("no_such_module") is None
-
-    def broken(name):
-        raise ModuleNotFoundError("No module named 'numpyy'", name="numpyy")
-
-    monkeypatch.setattr(app.importlib, "import_module", broken)
-    with pytest.raises(ModuleNotFoundError):
-        app._transition("intro")
 
 
 # ---------- the picture ----------
@@ -490,8 +480,7 @@ def _golden_shell() -> Shell:
 
 
 def _stable(monkeypatch) -> None:
-    """The mascot is another module's, and the vault name uses this OS's path separator."""
-    monkeypatch.setattr(home_page, "_mascot_drawer", lambda: None)
+    """The vault name uses this OS's path separator."""
     monkeypatch.setattr(Shell, "vault_label", property(lambda self: "~/LearnerVault"))
 
 
@@ -515,38 +504,33 @@ def test_the_slash_popup_picture_at_80_by_24(monkeypatch):
     assert any(row.startswith("/search") for row in rows) and "\u203a /s" in "\n".join(lines)
 
 
-# ---------- the intro and fold seam ----------
+# ---------- the real intro and fold ----------
 
 
-class FakeIntro:
-    def __init__(self):
-        self.calls = []
-
-    def play(self, screen, keys, start, *, joined, mode):
-        self.calls.append((joined, mode, start.plan[0].label))
-        return "ab"  # the letters typed during the show
-
-
-class FakeFold:
-    FOLD_S = 0.01
-
-    def __init__(self):
-        self.unfolded, self.out_calls = [], []
-
-    def unfold(self, to_canvas, progress):
-        self.unfolded.append(progress)
-        return to_canvas
-
-    def out(self, screen, canvas_fn, mode):
-        self.out_calls.append((mode, canvas_fn().w))
+def test_the_real_intro_and_fold_open_onto_home_and_typing_ahead_is_kept(shown, built, monkeypatch):
+    monkeypatch.setattr(taint, "config", lambda: {"shell": {"motion": "reduced"}})
+    _code, fake, driver = run_shell(shown, built, [[]] * 400, pre="ab")  # the unfold reads some
+    assert "\u203a ab" in driver.frames[-1] and "KEEPFOLD" in driver.frames[-1]
+    assert fake.output.count("\x1b[?1049h") == 1 and fake.writes[-1].endswith("\x1b[?1049l")
+    assert "\u2501" * 120 in fake.output  # the eye-white crease of the fold between intro and Home
 
 
-def test_the_intro_and_the_fold_are_called_through_their_interface(shown, built, monkeypatch):
-    intro, fold = FakeIntro(), FakeFold()
-    monkeypatch.setattr(taint, "config", dict)
-    monkeypatch.setattr(app, "_transition", lambda name: {"intro": intro, "fold": fold}[name])
+def test_the_intro_is_not_played_when_the_config_says_never(shown, built, monkeypatch):
+    monkeypatch.setattr(intro, "play", lambda *a, **k: pytest.fail("the intro must not play"))
+    monkeypatch.setattr(fold, "unfold", lambda *a, **k: pytest.fail("nothing to unfold"))
     _code, _fake, driver = run_shell(shown, built, [[]])
-    assert intro.calls == [(False, "full", "config")]
-    assert fold.unfolded and 0 <= fold.unfolded[0] < 1
-    assert fold.out_calls == [("full", 120)]  # the quit fold gets the live screen
-    assert "\u203a ab" in driver.frames[0]  # what was typed during the intro is in the input
+    assert "KEEPFOLD" in driver.frames[0]
+
+
+def test_the_intro_gets_the_boot_and_the_warm_up(shown, built, monkeypatch):
+    seen = {}
+
+    def play(screen, keys, start, *, joined, mode, warm=None, sleep=None):
+        seen.update(joined=joined, mode=mode, first=start.plan[0].label, warm=warm)
+        return ""
+
+    monkeypatch.setattr(taint, "config", dict)
+    monkeypatch.setattr(app.intro, "play", play)
+    run_shell(shown, built, [[]])
+    assert (seen["joined"], seen["mode"], seen["first"]) == (False, "full", "config")
+    assert seen["warm"].plan[0].label == "model"

@@ -46,7 +46,7 @@ class Stub(Page):
         self.name, self.label, self.fkey, self.summary_key = name, label, fkey, summary_key
 
     def placeholder(self, shell) -> str:
-        return say("page.today.placeholder")
+        return say("page.stub.placeholder")
 
     def draw(self, canvas: Canvas, shell, grid, now: float) -> None:
         canvas.put(grid.x, grid.top, say("page.coming"), fg=PAPER, bold=True)
