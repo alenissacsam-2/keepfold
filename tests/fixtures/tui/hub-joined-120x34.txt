@@ -8,7 +8,7 @@
   host       alen@hub.example:2222           │
   transport  ssh · shared connection         │    30
   protocol   1                               │                                                                 ▃
-  version    0.22.0                          │                                                             ▅   █
+  version    0.21.9                          │                                                             ▅   █
   brain      ● running on the hub            │                                                         ▆  ▂█   █
   index      fresh                           │    15                                                ▄█▂█▆ ██▄▆██▄
   reached in 41 ms                           │                                                      █████ ███████

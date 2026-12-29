@@ -24,7 +24,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "tui"
 SALT = "5a17" * 16  # a recognisable label_salt: it must never reach a frame
 SIZES = ((150, 40), (120, 34), (80, 24))
 PROBE = {
-    "server": {"version": "0.22.0", "brain": "running", "index": "fresh"},
+    "server": {"version": "0.21.9", "brain": "running", "index": "fresh"},
     "error": None,
     "ms": 41,
 }
@@ -43,7 +43,7 @@ def fake_config(*, multiplex: bool = True):
         ssh_path="/usr/bin/ssh",
         multiplex=multiplex,
         joined_at="2026-12-01T00:00:00Z",
-        server_version="0.22.0",
+        server_version="0.21.9",
     )
 
 
@@ -224,7 +224,7 @@ def test_the_facts_and_the_probe_are_drawn_and_no_secret_is(monkeypatch, joined_
         "alen@hub.example:2222",
         "ssh",
         "shared connection",
-        "0.22.0",
+        "0.21.9",
         "running on the hub",
         "41 ms",
     ):
