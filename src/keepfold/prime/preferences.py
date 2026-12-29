@@ -27,6 +27,7 @@ __all__ = [
     "warm",
     "_VECS",
     "_VECS_OF",
+    "drop",
     "similarity",
     "pref_rows",
 ]
@@ -71,9 +72,10 @@ def _disk(vault: Vault, preset: str) -> dict:
     return rows if isinstance(rows, dict) else {}
 
 
-def _fill(sem, embed, vault: Vault | None, new: list[str]) -> None:
+def _fill(sem, embed, vault: Vault | None, new: list[str], texts: list[str]) -> None:
     """Put a vector in `_VECS` for each of `new`: from the saved cache when its text hash is
-    there, else embedded and saved (so only a new or edited line ever costs an embed)."""
+    there, else embedded and saved (so only a new or edited line ever costs an embed). The file
+    keeps the rows of `texts` only: a line that is gone leaves it at the next write."""
     import numpy as np
 
     preset = str(getattr(embed, "preset", "fake"))
@@ -90,9 +92,14 @@ def _fill(sem, embed, vault: Vault | None, new: list[str]) -> None:
         _VECS[t] = v
         rows[_hash(t)] = base64.b64encode(v.astype(np.float32).tobytes()).decode()
     if vault:
-        if len(rows) > VEC_CACHE:  # shortcut: start over past the cap, like the memory cache
-            rows = {_hash(t): rows[_hash(t)] for t in new}
-        vault.write_text(vault.root / PATH, json.dumps({"model": preset, "rows": rows}))
+        keep = {_hash(t): rows[_hash(t)] for t in texts if _hash(t) in rows}
+        vault.write_text(vault.root / PATH, json.dumps({"model": preset, "rows": keep}))
+
+
+def drop(vault: Vault) -> None:
+    """Delete the saved vectors and this process's copy (a forget: no vector outlives its line)."""
+    _VECS.clear()
+    vault.remove(vault.root / PATH)
 
 
 def similarity(prompt: str, texts: list[str], vault: Vault | None = None) -> list[float] | None:
@@ -109,7 +116,7 @@ def similarity(prompt: str, texts: list[str], vault: Vault | None = None) -> lis
             _VECS.clear()
             _VECS_OF[0] = embed
         if new := [t for t in dict.fromkeys(texts) if t not in _VECS]:
-            _fill(sem, embed, vault, new)
+            _fill(sem, embed, vault, new, texts)
         q = sem._embed(embed, [sem.QUERY_PREFIX + prompt])[0]
         return [float(_VECS[t] @ q) for t in texts]
     except Exception:  # a model error must never cost the prime: word overlap serves

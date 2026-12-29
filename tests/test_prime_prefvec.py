@@ -67,3 +67,26 @@ def test_nothing_is_written_without_an_embedder(vault, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", None)
     assert preferences.similarity("x", LINES, v) is None
     assert not (v.root / preferences.PATH).exists()
+
+
+def test_only_the_current_lines_keep_a_row(vault):
+    v, _ = vault
+    preferences.similarity("x", LINES, v)
+    _fresh_process()
+    preferences.similarity("x", [*LINES[:2], "Tools: cooking vehicle never"], v)
+    rows = json.loads((v.root / preferences.PATH).read_text("utf-8"))["rows"]
+    assert set(rows) == {preferences._hash(t) for t in [*LINES[:2], "Tools: cooking vehicle never"]}
+
+
+def test_a_forget_removes_the_saved_vectors(vault):
+    from typer.testing import CliRunner
+
+    from keepfold.cli import app
+
+    v, _ = vault
+    preferences.similarity("x", LINES, v)
+    assert (v.root / preferences.PATH).is_file()
+    r = CliRunner().invoke(app, ["forget", "lc-1", "--vault", str(v.root), "--yes"], input="")
+    assert r.exit_code == 0, r.output
+    assert not (v.root / preferences.PATH).exists()  # no row of a forgotten line survives
+    assert not preferences._VECS
