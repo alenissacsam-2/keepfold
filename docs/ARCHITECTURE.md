@@ -35,6 +35,7 @@ Storage:
 - `index_store/`: the SQLite store behind search: schema, `sync`, the background scanner, reads and writes.
 - `vecstore.py`, `vecmap.py`, `ann.py`: the vector stores and the nearest-neighbour search over them.
 - `sync/`: sync between the person's own devices, as encrypted, signed bundles. `engine.py` runs one round, `pairing.py` adds a device, and `transports.py` is the one entry point over every way the files travel: a sync folder, a USB drive, a git remote and, in `lan/`, direct sync on the same network (`channel`, `server`, `client`, `discover`).
+- `sync/lan/joining.py`: the join steps a new computer takes over the network, shared by `keepfold devices pair --lan` and the app.
 - `devicekeys.py` holds the device keys and the signed device list, and `eventclock.py` the clock a new event is stamped with, so merged logs keep their order.
 - `logchain.py`: tamper evidence for the event log (checkpoints). `foldcache.py`: the fold caches over the event view, memory and `.keepfold/folds/`, never a source of truth. `cachedir.py`: where the rebuildable caches live (`index.local_cache`).
 
@@ -53,12 +54,14 @@ Core:
 - `importers/`, `sources.py`, `more_sources.py`, `mem_*.py`: `keepfold import` sources and the moves from other memory tools.
 - `ai_apps/`, `packs.py`, `doctor/`, `backup/`, `forget/`: wiring AI apps, health checks, backups, forget.
 - `access.py`, `seams.py`, `egress.py`, `webfetch.py`, `taint.py`, `flags.py`: audiences, plugin seams, network allowlist, the only page fetcher, config reading.
+- `viewpin.py` (one event-log view per call) and `created.py` (a page's creation day from its first add event): small helpers the folds and the app read.
 
 Interfaces:
 
 - `mcp_server.py` with `mcp_text.py`, `mcp_resources.py`, `mcp_web_tools.py`: the server, tool texts, the recall card, `keepfold_clip`.
 - `cli/`: one module per command group on the Typer app in `cli/root.py`. `entry.py` is the console script.
 - `app/`: the local web app: `app/server/` (HTTP), `app/routes/`, `app/status/`, `app/desktop/`, and `app/launch.py` for the windowed start.
+- The app starts a background warm-up (`App.warm_routes`) and serves the device join routes under `/api/devices/lan/`; the Devices routes live in `app/routes/devices.py`.
 - `dashboard/` and `home.py`: the blob the app's home and the offline snapshot read. `dashboard/export.py` writes the snapshot.
 
 **Job-wait buttons and toast slots.** The server runs one job at a time. `web/src/StartButton.tsx` is the button that starts a job; while another runs it says what it waits for (`useJobWait`, `web/src/job.ts`), and it is `aria-disabled` rather than `disabled`, so keyboard focus survives its own click. Toasts follow the pure slot rules in `web/src/toastSlots.ts` that `feedback.tsx` uses: two slots, sticky errors, actions and progress toasts, and no timeout for a progress toast.
