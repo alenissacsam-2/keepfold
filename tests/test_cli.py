@@ -46,7 +46,7 @@ def snapshot(root):
 
 def test_no_vault_is_a_clear_error():
     r = run("brief", ok=False)
-    assert r.exit_code == 1 and "--vault" in r.output and "KEEPFOLD_VAULT" in r.output
+    assert r.exit_code == 2 and "--vault" in r.output and "KEEPFOLD_VAULT" in r.output
     assert "keepfold app" in r.output
     assert "fix: Run `keepfold app`" in run("doctor", ok=False).output
 
@@ -483,7 +483,7 @@ def test_log_result(vault):
         "problem:lc-1",
     )
     r = run("log", "result", "two-pointers", "great", "--vault", vault, ok=False)
-    assert r.exit_code == 1 and "pass, partial or fail" in r.output
+    assert r.exit_code == 2 and "pass, partial or fail" in r.output
 
 
 def test_log_solved_and_taught(vault):
@@ -854,7 +854,7 @@ def test_llm_start_starts_the_configured_runner(home, monkeypatch):
         lambda r: (_ for _ in ()).throw(ValueError("Ollama is not installed yet (step 3).")),
     )
     r = run("llm", "start", ok=False)
-    assert r.exit_code == 1 and "not installed" in r.output
+    assert r.exit_code == 2 and "not installed" in r.output
 
 
 def test_old_names_are_hidden_aliases():
@@ -876,7 +876,7 @@ def test_old_names_are_hidden_aliases():
     assert "--mcp-config" not in run("export", "context", "--help").output
     assert "status" in run("harvest", "--help").output
     r = run("claims", "--unasked", "--summary", ok=False)
-    assert r.exit_code == 1 and "Use one of --tier" in r.output
+    assert r.exit_code == 2 and "Use one of --tier" in r.output
 
 
 def test_ask_prints_the_answer_sources_and_model(vault, monkeypatch):
@@ -951,7 +951,7 @@ def test_tier_on_a_chat_export_names_every_source_that_takes_one(vault):
         vault,
         ok=False,
     )
-    assert r.exit_code == 1 and "--tier applies to notes, calendars" in r.output
+    assert r.exit_code == 2 and "--tier applies to notes, calendars" in r.output
     for kind in actions.TIERED:
         assert kind in r.output, kind
 

@@ -703,7 +703,7 @@ def _prune_candidates(v: Vault | None) -> tuple[list[Path], list[Path]]:
 @cli_command
 def model_prune(
     yes: Annotated[
-        bool, typer.Option("--yes", help="Delete them; without it, only say what would go.")
+        bool, typer.Option("--yes", "-y", help="Delete them; without it, only say what would go.")
     ] = False,
     vault: VaultOpt = None,
 ) -> None:

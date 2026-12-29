@@ -660,7 +660,7 @@ def test_the_cli_undo(root_plain):
     assert f"Undid import batch {batch}" in out.output
     assert "Asha" not in " ".join(lines(root_plain))
     bad = runner.invoke(app, ["import", "undo", "--vault", str(root_plain)])
-    assert bad.exit_code == 1 and "Give the batch id" in bad.output
+    assert bad.exit_code == 2 and "Give the batch id" in bad.output
 
 
 # ---- server-stamped fields, and a create-only writer ----------------------------------------

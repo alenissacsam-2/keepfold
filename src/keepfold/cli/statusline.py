@@ -62,7 +62,9 @@ def statusline_cmd(
     do_setup: Annotated[
         bool, typer.Option("--setup", help="Show the settings change that adds this line.")
     ] = False,
-    yes: Annotated[bool, typer.Option("--yes", help="With --setup: make the change.")] = False,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="With --setup: make the change.")
+    ] = False,
     vault: VaultOpt = None,
 ) -> None:
     """Print the Claude Code status line: primed, saved today, due now."""

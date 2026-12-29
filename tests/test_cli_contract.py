@@ -215,7 +215,7 @@ def test_claims_json_has_the_columns_of_the_text(mini_vault):
 
 def test_claims_json_refuses_the_other_views(mini_vault):
     result = runner.invoke(app, ["claims", "--json", "--summary", "--vault", str(mini_vault)])
-    assert result.exit_code == 1 and "--json" in result.output
+    assert result.exit_code == 2 and "--json" in result.output
 
 
 def test_setup_exits_1_when_a_check_fails(monkeypatch, tmp_path):

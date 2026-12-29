@@ -279,7 +279,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold brain` | Runs this notes folder's brain, the one small background program that your AI apps and Keepfold's hooks share. It is on by default and starts by itself the first time an AI app connects, so you never need to run it. It keeps your notes loaded so every app answers fast, and it stops by itself after 20 minutes with no one connected. It listens only on this computer. To turn it off, set `KEEPFOLD_NO_BRAIN=1` (or `KEEPFOLD_BRAIN=0`) in the environment of your AI app or terminal: each app then runs its own copy of Keepfold, which is slower to start and uses more memory when you have many apps open, but gives the same answers. `--private` always runs its own copy. |
 | `keepfold index rebuild` | Builds the search index of your notes folder again from the pages. Use it if search seems out of date or `keepfold doctor` says the index is stale. `--vectors` also makes the meaning-search files again (no model needed). Your pages are not changed. |
 | `keepfold sheet` | Problem sheets: `import` keeps a list of problems as a track; `pyq` adds a previous-year paper's questions to Review ([below](#previous-year-papers)) |
-| `keepfold study` | `export-cards FILE [--format csv\|anki]` writes your flashcards (the `Question :: Answer` lines on concept pages, and the last question asked on a concept with none) as CSV or an Anki import file; private concepts are left out. `deck-export FILE --track NAME` (or `--topic NAME`) writes a track's or topic's cards as one deck file to share. `deck-import FILE` previews a deck file (how many cards are new, how many you already have, which are refused) and adds the new ones only with `--yes`: they go on one page under Shared decks and start unpracticed; a card with a link, an image, markup or a script is refused. `evidence` lists, per open application, which of your projects and solved problems prove the concepts it asks for, and which nothing proves yet (`--json` prints the data) |
+| `keepfold study` | `export-cards FILE [--format csv\|anki]` writes your flashcards (the `Question :: Answer` lines on concept pages, and the last question asked on a concept with none) as CSV or an Anki import file; private concepts are left out. `deck-export FILE --track NAME` (or `--topic NAME`) writes a track's or topic's cards as one deck file to share. `deck-import FILE` previews a deck file (how many cards are new, how many you already have, which are refused) and adds the new ones only with `--apply` (`--yes` still works): they go on one page under Shared decks and start unpracticed; a card with a link, an image, markup or a script is refused. `evidence` lists, per open application, which of your projects and solved problems prove the concepts it asks for, and which nothing proves yet (`--json` prints the data) |
 | `keepfold paths [path]` | Your learning paths: where you are in each, or one path in detail |
 | `keepfold catalog` | Keeps `catalog.yaml` in step with the notes |
 | `keepfold session` | Closes orphan sessions (chats that never ended) |
@@ -292,6 +292,21 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold kill` | Emergency stop for anything that acts as you |
 
 `keepfold --help` lists everything.
+
+### Exit codes and scripts
+
+A command that fails prints one `error (code): message` line on stderr and exits with a number a script can act on:
+
+| Exit | Meaning | Error codes |
+|---|---|---|
+| 0 | Done | |
+| 1 | Failed, or the check found a problem | every other error code |
+| 2 | Fix the input or the options, then run it again | `invalid_argument`; a question that needs an answer when nobody can type one |
+| 3 | Keepfold or the part you asked for is not set up yet | `not_set_up` |
+| 75 | Busy; the same command works a little later | `vault_locked`, `busy`, `vault_upgrading` |
+| 130 | Stopped with Ctrl+C | |
+
+A question (for example in `keepfold setup`, `uninstall` or `forget`) never waits when its input is not a terminal, as over `ssh host keepfold ...` without `-t` or in a script: it exits 2 and names the option that answers it, usually `--yes` (`-y`). The hook commands your AI apps run keep their own exit behaviour. `keepfold verify-forgotten` and a few checks have their own documented codes.
 
 ### Developers: worktrees, status line, skills out
 

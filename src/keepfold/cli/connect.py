@@ -17,6 +17,7 @@ from typing import Annotated
 import typer
 
 from keepfold import i18n, taint
+from keepfold.cli import common
 from keepfold.cli.common import cli_command, config_path, open_vault
 from keepfold.cli.health import doctor
 from keepfold.cli.launch import app_cmd
@@ -72,7 +73,7 @@ def _make_ask(yes: bool):
     """The setup's yes/no question: --yes takes every default."""
 
     def ask(question: str) -> bool:
-        return yes or typer.confirm(question, default=True)
+        return yes or common.ask(question, default=True)
 
     return ask
 
@@ -114,8 +115,10 @@ def _choose_vault_folder(vault: Path | None, yes: bool) -> Path:
             default_vault_folder()
             if yes
             else Path(
-                typer.prompt(  # Explorer's "Copy as path" quotes
-                    "Vault folder", default=str(default_vault_folder())
+                common.prompt(  # Explorer's "Copy as path" quotes
+                    "Vault folder",
+                    flag="--vault (or --yes)",
+                    default=str(default_vault_folder()),
                 )
                 .strip()
                 .strip("\"'")
@@ -289,8 +292,13 @@ def _verify_and_finish(root: Path, yes: bool) -> None:
         typer.echo(i18n.t("Fix the FAIL lines above, then rerun `keepfold setup`."))
     typer.echo("\nTry these in Claude: " + " | ".join(f'"{p}"' for p in FIRST_PROMPTS))
     typer.echo(PRIVACY)
-    if not yes and typer.confirm(
-        "Open the Keepfold app for other AI apps, a local model and browsing?", default=True
+    # a script that finished the setup has no one to ask: the app stays closed
+    if (
+        not yes
+        and common.is_terminal()
+        and common.ask(
+            "Open the Keepfold app for other AI apps, a local model and browsing?", default=True
+        )
     ):
         app_cmd(vault=root)
     if failed:

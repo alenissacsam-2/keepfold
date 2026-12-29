@@ -228,7 +228,7 @@ def test_no_settings_flag_skips_silently(root, tmp_path, monkeypatch):
 def test_both_settings_flags_refused(root, tmp_path, monkeypatch):
     zp = _stick(root, tmp_path, monkeypatch)
     r = _run(["restore", str(zp), str(tmp_path / "out"), "--apply-settings", "--no-settings"])
-    assert r.exit_code == 1 and not (tmp_path / "out").exists()
+    assert r.exit_code == 2 and not (tmp_path / "out").exists()
 
 
 def test_sealed_restore_applies_settings_after_prompt(root, tmp_path, monkeypatch):
@@ -351,7 +351,7 @@ def test_import_key_never_takes_the_key_as_an_argument(root, tmp_path, monkeypat
 def test_import_key_refuses_a_bad_key(root, tmp_path, monkeypatch, line):
     _two_machines(root, tmp_path, monkeypatch)
     r = _run(["backup", "import-key", "-", "--vault", str(root)], stdin=line + "\n")
-    assert r.exit_code == 1 and "recovery key" in r.output
+    assert r.exit_code == 2 and "recovery key" in r.output
     assert line.strip() == "" or line not in r.output
     assert credstore.get(bk.CRED_NAME) is None
     assert "recovery" not in taint.config().get("backup", {})
@@ -374,7 +374,7 @@ def test_import_key_check_refuses_a_plain_zip(root, tmp_path, monkeypatch):
         ["backup", "import-key", "-", "--check", str(plain), "--vault", str(root)],
         stdin=X25519Identity.generate().secret_string() + "\n",
     )
-    assert r.exit_code == 1 and "not encrypted" in r.output
+    assert r.exit_code == 2 and "not encrypted" in r.output
 
 
 def test_import_key_does_not_replace_a_different_key(root, tmp_path, monkeypatch):

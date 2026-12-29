@@ -71,7 +71,7 @@ def test_a_different_path_changes_nothing(marked):
 
 def test_a_plain_vault_has_nothing_to_release(root):
     r = release(root, root)
-    assert r.exit_code == 1 and "not a team vault" in r.output
+    assert r.exit_code == 2 and "not a team vault" in r.output
 
 
 def test_cli_entry_points_mount_as_sub_apps(monkeypatch):

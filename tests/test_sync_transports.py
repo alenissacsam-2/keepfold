@@ -326,7 +326,7 @@ def test_usb_setup_refuses_a_drive_of_another_vault(root, tmp_path):
     usb.mkdir()
     drives.setup_drive(usb, "0123456789abcdef")
     r = run(root, "usb", "setup", str(usb))
-    assert r.exit_code == 1 and "another vault" in r.output
+    assert r.exit_code == 2 and "another vault" in r.output
 
 
 @needs_git

@@ -14,6 +14,7 @@ from typing import Annotated
 import typer
 
 from keepfold import i18n
+from keepfold.cli import common
 from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 from keepfold.cli.exchange import sync_app
 
@@ -408,7 +409,9 @@ def _lan_target(host: str | None) -> tuple[str, int]:
     if len(found) == 1:
         pick = 1
     else:
-        pick = typer.prompt("Which one shows its ID on its screen? Number", type=int)
+        pick = common.prompt(
+            "Which one shows its ID on its screen? Number", flag="--host", type=int
+        )
     if not 1 <= pick <= len(found):
         raise invalid("That is not one of the computers listed.")
     addr, port, _ = found[pick - 1]
@@ -457,7 +460,9 @@ def _pair_lan(host: str | None, into: Path | None, name: str | None, wait: int) 
     typer.echo(f"{who['name']} has approved. It now shows a second code; type it here.")
     for _ in range(pairing.MAX_TRIES):  # never a join on a timeout or on a wrong code
         ask = f"Joined code shown on {who['name']}"
-        typed = typer.prompt(ask, default="", show_default=False)  # no terminal: aborts, no join
+        typed = common.prompt(
+            ask, flag=None, default="", show_default=False
+        )  # no terminal: no join
         if joining.joined_ok(asked["joined"], typed):
             break
         typer.echo("That is not the code on the first computer.", err=True)
@@ -577,7 +582,9 @@ def devices_approve_cmd(
                 f"Waiting for {label} to show its code. Run this again once it shows it."
             )
         time.sleep(POLL_SECONDS)
-    record = pairing.approve(v, where, kid, code or typer.prompt(f"Code shown on {label}"))
+    record = pairing.approve(
+        v, where, kid, code or common.prompt(f"Code shown on {label}", flag="--code")
+    )
     done = f"added {record['name']} ({record['kid']}); its copy of the vault is in the folder"
     if "joined_code" in record:  # a LAN guest: its person types this on the new computer
         done += f"\nJoined code: {record['joined_code']}  Type it on {label}; it asks for it now."
@@ -638,7 +645,7 @@ def devices_list_cmd(as_json: JsonOpt = False, vault: VaultOpt = None) -> None:
 @cli_command
 def devices_revoke_cmd(
     kid: Annotated[str, typer.Argument(help="The device id from `keepfold devices list`.")],
-    yes: Annotated[bool, typer.Option("--yes", help="Do not ask first.")] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask first.")] = False,
     folder: FolderOpt = None,
     vault: VaultOpt = None,
 ) -> None:
@@ -649,6 +656,6 @@ def devices_revoke_cmd(
 
     v = open_vault(vault)
     if not yes:
-        typer.confirm(f"Revoke device {kid}? It cannot join again with the same keys.", abort=True)
+        common.ask(f"Revoke device {kid}? It cannot join again with the same keys.", abort=True)
     record = pairing.revoke(v, relay.folder_for(v.root, folder), kid)
     typer.echo(f"revoked {record['name']} ({record['kid']})")

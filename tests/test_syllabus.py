@@ -338,4 +338,4 @@ def test_cli_proposes_and_says_how_to_answer(root, tmp_path):
     assert "0 topics and 0 dated items proposed" in again.output
     assert "11 more were proposed before" in again.output
     bad = CliRunner().invoke(cli, ["syllabus", str(tmp_path / "nope.pdf"), "--vault", str(root)])
-    assert bad.exit_code == 1 and "No file" in bad.output
+    assert bad.exit_code == 2 and "No file" in bad.output

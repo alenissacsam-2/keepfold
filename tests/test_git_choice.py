@@ -99,7 +99,7 @@ def test_git_off_a_session_commits_nothing_and_leaves_git_alone(root):
 def test_git_off_undo_explains_how_to_turn_it_on(root):
     choose(enabled=False)
     r = CliRunner().invoke(cli.app, ["undo", SID, "--vault", str(root)])
-    assert r.exit_code == 1
+    assert r.exit_code == 2
     assert "off in your settings" in r.output and "git: {enabled: true}" in r.output
 
 

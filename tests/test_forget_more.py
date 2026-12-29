@@ -191,7 +191,7 @@ def test_an_import_waits_for_the_lock_and_the_cli_forget_says_so(vault, hist, ho
         out = CliRunner().invoke(
             cli.app, ["browse", "forget", "--site", "lichess.org", "--vault", str(vault)]
         )
-        assert out.exit_code == 1 and sites.BUSY in out.output
+        assert out.exit_code == 75 and sites.BUSY in out.output
     assert not (vault / sites.LOCK).exists()
     assert "lichess" in priv(vault)
 

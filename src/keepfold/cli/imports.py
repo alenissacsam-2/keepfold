@@ -12,6 +12,7 @@ from typing import Annotated
 import typer
 
 from keepfold import i18n
+from keepfold.cli import common
 from keepfold.cli.browse import browse_import
 from keepfold.cli.common import (
     JsonOpt,
@@ -47,7 +48,7 @@ def _confirm_topic(topic: dict, *, yes: bool, dry_run: bool) -> bool:
     if dry_run:
         typer.echo(line)
         return False
-    if not (yes or typer.confirm(f"{line}: right?", default=False)):
+    if not (yes or common.ask(f"{line}: right?", default=False)):
         return False
     if yes:
         typer.echo(line)
@@ -78,7 +79,7 @@ def _review_chats(rows: list[dict], idx, embed, quiet, *, yes: bool, dry_run: bo
 @cli_command
 def digest_cmd(
     yes: Annotated[
-        bool, typer.Option("--yes", help="Confirm every topic shown without asking.")
+        bool, typer.Option("--yes", "-y", help="Confirm every topic shown without asking.")
     ] = False,
     dry_run: Annotated[
         bool,
@@ -504,6 +505,7 @@ ImportYes = Annotated[
     bool,
     typer.Option(
         "--yes",
+        "-y",
         help="For a memory tool's export: really import. Without it the run is a dry run.",
     ),
 ]
@@ -834,10 +836,11 @@ def _ask_tier(src) -> str:
     from keepfold import sources
 
     while (
-        a := typer.prompt(
+        a := common.prompt(
             f"{src.label}: who may read these pages? private (local models "
             "only), normal (the AI apps you connect too) or skip (import "
             "nothing)",
+            flag="--tier",
             default=sources.word(src.default_tier),
         )
         .strip()

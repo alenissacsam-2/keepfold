@@ -603,7 +603,7 @@ def _run(args, stdin=None, root=None):
 def test_cli_setup_check_backup_restore(root, tmp_path, monkeypatch):
     _seed(root)
     r = _run(["backup", "setup", "--passphrase-stdin"], stdin="short\n", root=root)
-    assert r.exit_code == 1 and "at least 14" in r.output and credstore.get(bk.CRED_NAME) is None
+    assert r.exit_code == 2 and "at least 14" in r.output and credstore.get(bk.CRED_NAME) is None
     r = _run(["backup", "setup", "--passphrase-stdin"], stdin=PW + "\n", root=root)
     assert r.exit_code == 0, r.output
     key = [ln for ln in r.output.splitlines() if ln.startswith("AGE-SECRET-KEY-1")]

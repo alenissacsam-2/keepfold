@@ -277,7 +277,8 @@ def test_retire_refuses_a_page_that_is_not_a_playbook(root):
     for pid, path in (("plain", p), ("past", q), ("missing", None)):
         b = path.read_bytes() if path else None
         r = cli(root, "lessons", "retire", pid, ok=False)
-        assert r.exit_code == 1 and "error (" in r.output
+        # a page that is not a playbook is invalid_argument (2); a missing one is unknown_id (1)
+        assert r.exit_code == (1 if pid == "missing" else 2) and "error (" in r.output
         assert path is None or path.read_bytes() == b
     assert "not a playbook" in cli(root, "lessons", "retire", "plain", ok=False).output
 

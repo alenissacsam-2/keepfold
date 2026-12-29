@@ -102,16 +102,16 @@ def test_file_takes_the_url_column_of_a_zotero_or_pocket_csv(root_plain, net, tm
 @pytest.mark.parametrize(
     "args", [(), ("--tier", "loud", "https://a.example/one"), ("--file", "missing.txt")]
 )
-def test_usage_errors_exit_1_and_fetch_nothing(root_plain, net, args):
+def test_usage_errors_exit_2_and_fetch_nothing(root_plain, net, args):
     r = clip(root_plain, *args)
-    assert r.exit_code == 1 and net == []
+    assert r.exit_code == 2 and net == []
 
 
 def test_a_file_over_1_mb_is_refused(root_plain, net, tmp_path):
     f = tmp_path / "big.txt"
     f.write_bytes(b"https://a.example/x\n" * 60_000)
     r = clip(root_plain, "--file", str(f))
-    assert r.exit_code == 1 and "over 1 MB" in r.output and net == []
+    assert r.exit_code == 2 and "over 1 MB" in r.output and net == []
 
 
 def test_tier_private_makes_the_page_private_and_never_less(root_plain, net):

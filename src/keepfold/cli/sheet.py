@@ -68,7 +68,9 @@ def sheet_pyq(
     ] = None,
     year: Annotated[str, typer.Option(help="The year of questions that give none.")] = "",
     subject: Annotated[str, typer.Option(help="The subject of questions that give none.")] = "",
-    yes: Annotated[bool, typer.Option("--yes", help="Write them; without it, a dry run.")] = False,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Write them; without it, a dry run.")
+    ] = False,
     json_out: JsonOpt = False,
     vault: VaultOpt = None,
 ) -> None:

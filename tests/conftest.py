@@ -405,6 +405,14 @@ def _launch_has_tty(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _cli_prompts_have_a_terminal(monkeypatch):
+    """`common.ask` and `common.prompt` exit 2 when stdin is no terminal, and CliRunner's input is
+    none. A test that feeds a prompt through `input=` works as at a terminal;
+    tests/test_cli_prompts.py overrides this to check the exit."""
+    monkeypatch.setattr("keepfold.cli.common.is_terminal", lambda: True)
+
+
+@pytest.fixture(autouse=True)
 def _own_temp_folder(tmp_path_factory, monkeypatch):
     """The 'system temp folder' is a separate empty dir, so the vaults tests keep in tmp_path
     are not 'in a temporary folder' (the warning in status/_init); a test that wants one
