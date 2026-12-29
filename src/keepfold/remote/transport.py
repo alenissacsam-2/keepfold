@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 TOKEN_RE = re.compile(r"[A-Za-z0-9._~/:,=+-]+")
 # the only remote tokens that may start with "-": Keepfold's own flags
 FIXED_FLAGS = frozenset(
-    {"--vault", "--client", "--json", "--no-open", "--port"}
+    {"--vault", "--client", "--json", "--no-open", "--port", "--exit-with-stdin"}
     | {"--remote-protocol", "--remote-label", "--remote-excluded"}
 )
 CONNECT_MAX_S = 10  # ConnectTimeout for streams and probes; a shorter cap (a hook's) lowers it

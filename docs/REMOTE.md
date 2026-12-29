@@ -168,6 +168,22 @@ Sync can use a private git repository on your server (`keepfold sync git setup <
 
 On a server with no app, `keepfold sync serve` answers paired computers until you stop it, and `keepfold sync now` syncs once. Keepfold does not ship a service that keeps `sync serve` running; you would run it yourself.
 
+## Lock the key to Keepfold
+
+Without this, a computer's ssh key is a full shell on the server. You can limit it to Keepfold's own commands. On the server, with the computer's public key file (the `.pub` one; never the private key):
+
+```
+keepfold remote join --print-authorized-key laptop.pub
+```
+
+It prints one line. Put that line in the server's `~/.ssh/authorized_keys` in place of the plain key line:
+
+```
+restrict,port-forwarding,permitopen="127.0.0.1:*",command="/home/you/.local/bin/keepfold ssh-gate" ssh-ed25519 AAAA... you@laptop
+```
+
+With it, that key can run only `keepfold mcp`, `remote-hook`, `version --json`, `status --json` and `app --no-open --port N`, and forward only to the server's own 127.0.0.1. Anything else, including a login, is refused with exit status 126. Use a different key per computer, so you can lock or remove one.
+
 ## Security notes
 
 - **Never expose the app's port to the internet.** Reach it only through an SSH tunnel. Close every port you do not use in the server's firewall.
