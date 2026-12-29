@@ -48,8 +48,9 @@ function Approve({ w, only }: { w: Waiting; only: boolean }) {
     if (!/^\d{6}$/.test(code)) { form.fail(t('Type the 6 digits shown on {name}.', { name: w.name })); return; }
     setBusy(true);
     try {
-      await api('/api/devices/approve', { kid: w.kid, code });
-      toast.ok(t('Added {name}.', { name: w.name }));
+      const r = await api<{ joined_code?: string }>('/api/devices/approve', { kid: w.kid, code });
+      if (r.joined_code) toast(t('Added {name}. Type {code} on it to finish.', { name: w.name, code: r.joined_code }), { kind: 'ok', ms: 120000 }); // a same-network computer asks for this code before it joins
+      else toast.ok(t('Added {name}.', { name: w.name }));
       void reload();
     } finally { setBusy(false); }
   });

@@ -770,6 +770,15 @@
     ],
     "plural": false
   },
+  "Added {name}. Type {code} on it to finish.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Added “{title}”. Find it in your notes.": {
     "where": [
       "app"

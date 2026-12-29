@@ -2707,6 +2707,7 @@
   "Add another computer": "മറ്റൊരു കമ്പ്യൂട്ടർ ചേർക്കുക",
   "Add this computer": "ഈ കമ്പ്യൂട്ടർ ചേർക്കുക",
   "Added {name}.": "{name} ചേർത്തു.",
+  "Added {name}. Type {code} on it to finish.": "{name} ചേർത്തു. പൂർത്തിയാക്കാൻ അതിൽ {code} ടൈപ്പ് ചെയ്യുക.",
   "After {n} minute without an AI app | After {n} minutes without an AI app": {
     "one": "AI ആപ്പ് ഇല്ലാതെ {n} മിനിറ്റ് കഴിഞ്ഞ്",
     "other": "AI ആപ്പ് ഇല്ലാതെ {n} മിനിറ്റ് കഴിഞ്ഞ്"

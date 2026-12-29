@@ -2708,6 +2708,7 @@
   "Add another computer": "दूसरा कंप्यूटर जोड़ें",
   "Add this computer": "यह कंप्यूटर जोड़ें",
   "Added {name}.": "{name} जुड़ गया।",
+  "Added {name}. Type {code} on it to finish.": "{name} जुड़ गया। पूरा करने के लिए उस पर {code} लिखें।",
   "After {n} minute without an AI app | After {n} minutes without an AI app": {
     "one": "किसी AI ऐप के बिना {n} मिनट बाद",
     "other": "किसी AI ऐप के बिना {n} मिनट बाद"

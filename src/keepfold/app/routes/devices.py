@@ -273,7 +273,8 @@ class DevicesRoutes(AppHost):
 
     @_refuse
     def devices_approve(self, body: dict) -> dict:
-        """{"kid": the waiting device, "code": the 6 digits shown on it}."""
+        """{"kid": the waiting device, "code": the 6 digits shown on it}. A computer that came over
+        the network also gets `joined_code` back: the 6 digits to type on that computer."""
         from keepfold.sync import pairing, relay
 
         kid, code = body.get("kid"), body.get("code")
@@ -281,7 +282,12 @@ class DevicesRoutes(AppHost):
             raise ValueError("kid and code must be text")
         v = self._vault()
         record = pairing.approve(v, relay.folder_for(v.root, None), kid, code.strip())
-        return {"ok": True, "name": record["name"]}
+        out = {"ok": True, "name": record["name"]}
+        if (
+            "joined_code" in record
+        ):  # a same-network guest: the person types this on the new computer
+            out["joined_code"] = record["joined_code"]
+        return out
 
     @_refuse
     def devices_revoke(self, body: dict) -> dict:
