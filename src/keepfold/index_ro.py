@@ -83,6 +83,60 @@ def summary(root: Path) -> tuple[int, bool] | None:
         return None
 
 
+def _query(root: Path, sql: str, args: tuple = ()) -> list[tuple]:
+    """Every row of one read-only `sql`; [] when the store cannot be read."""
+    if (con := connect(root)) is None:
+        return []
+    try:
+        with closing(con):
+            return con.execute(sql, args).fetchall()
+    except sqlite3.Error as e:  # a store being rebuilt, a thread clash
+        log.info("index store not read (%s)", type(e).__name__)
+        return []
+
+
+def counts(root: Path) -> dict[str, int]:
+    """{kind: open pages}, private and hidden pages not counted (as `summary`); {} when the store
+    cannot be read."""
+    sql = "SELECT kind, count(*) FROM pages WHERE state = 0 GROUP BY kind"
+    return dict(_query(root, sql))
+
+
+def recent(root: Path, n: int = 4) -> list[tuple[str, str, str, int]]:
+    """(id, kind, title, mtime_ns) of the `n` open pages changed last, newest first; no body
+    read. [] when the store cannot be read."""
+    sql = (
+        "SELECT id, kind, title, mtime_ns FROM pages WHERE state = 0 ORDER BY mtime_ns DESC LIMIT ?"
+    )
+    return [(i, k, t or "", m) for i, k, t, m in _query(root, sql, (max(0, int(n)),))]
+
+
+def changed_since(root: Path, since_ns: int) -> int:
+    """How many open pages changed after `since_ns` (mtime: "changed", not "created")."""
+    rows = _query(
+        root, "SELECT count(*) FROM pages WHERE state = 0 AND mtime_ns > ?", (int(since_ns),)
+    )
+    return rows[0][0] if rows else 0
+
+
+def page(root: Path, page_id: str) -> dict | None:
+    """{title, body, kind, mtime_ns, links} of one open page (a private or hidden one never);
+    None when it is not there or the store cannot be read. `links`: edges out of it."""
+    sql = "SELECT title, body, kind, mtime_ns FROM pages WHERE id = ? AND state = 0"
+    rows = _query(root, sql, (page_id,))
+    if not rows:
+        return None
+    title, body, kind, mtime_ns = rows[0]
+    links = _query(root, "SELECT count(*) FROM edges WHERE src = ?", (page_id,))
+    return {
+        "title": title or "",
+        "body": body or "",
+        "kind": kind,
+        "mtime_ns": mtime_ns,
+        "links": links[0][0] if links else 0,
+    }
+
+
 def stored(root: Path) -> int | None:
     """Every page the store holds, private and hidden ones too (counted, never read); None when
     the store cannot be read."""

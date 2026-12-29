@@ -11,7 +11,7 @@ import typer
 from keepfold import (
     taint,
 )
-from keepfold.cli.common import VaultOpt
+from keepfold.cli.common import JsonOpt, VaultOpt, echo_json
 
 
 def app_cmd(
@@ -65,3 +65,22 @@ def app_cmd(
         safe=safe,
         exit_with_stdin=exit_with_stdin,
     )
+
+
+def tui_data_cmd(vault: VaultOpt = None, as_json: JsonOpt = False) -> None:
+    """Print the facts of the shell's Home page as one JSON document (hidden).
+
+    What a joined computer's shell asks the hub for, in one ssh call. Read-only. Exit 3 when no
+    vault is set up, as `keepfold status`."""
+    del as_json  # the output is always JSON; the flag keeps the call shaped like `status --json`
+    from datetime import UTC, datetime
+
+    from keepfold.tui import data
+    from keepfold.vault import VaultError, vault_dir
+
+    try:
+        root = vault_dir(vault)
+    except VaultError as e:
+        typer.echo(f"{e} Run `keepfold app` or `keepfold setup` first.", err=True)
+        raise typer.Exit(3) from None
+    echo_json(data.home(root, datetime.now(UTC)))

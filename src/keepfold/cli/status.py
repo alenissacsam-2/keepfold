@@ -5,7 +5,6 @@ the app's Status page already uses. Exit 3 when no vault is set up (2 is bad usa
 temporary failure).
 """
 
-import json
 import sys
 from pathlib import Path
 
@@ -15,20 +14,6 @@ from keepfold.cli.common import JsonOpt, VaultOpt, echo_json
 from keepfold.cli.root import app, examples
 
 NOT_SET_UP = 3  # the exit code for "no vault yet"
-
-
-def _brain(root: Path) -> dict:
-    from keepfold import brain_proto, pids
-
-    try:
-        found = json.loads(
-            brain_proto.paths(brain_proto.vault_key(root)).json.read_text(encoding="utf-8")
-        )
-        pid = int(found["pid"])
-    except OSError, ValueError, KeyError, TypeError:
-        return {"running": False, "pid": None}
-    live = pids.alive(pid)
-    return {"running": live, "pid": pid if live else None}
 
 
 def _index(root: Path) -> dict:
@@ -91,7 +76,7 @@ def _ssh_guard(root: Path) -> dict:
 
 def snapshot(root: Path) -> dict:
     """Every fact `keepfold status` prints, as the one dict `--json` prints."""
-    from keepfold import app_running, fde, semantic, update, vault_format
+    from keepfold import app_running, brain_proto, fde, semantic, update, vault_format
     from keepfold.gpu import detect
     from keepfold.night import schedule
     from keepfold.remote import REMOTE_PROTOCOL
@@ -105,7 +90,7 @@ def snapshot(root: Path) -> dict:
         "remote_protocol": REMOTE_PROTOCOL,
         "vault": {"path": str(root), "exists": root.is_dir()},
         "format": {"state": fmt.status, "version": fmt.vault_format},
-        "brain": _brain(root),
+        "brain": brain_proto.state(root),
         "index": _index(root),
         "model": {"preset": preset, "downloaded": semantic.downloaded(preset)},
         "gpu": {

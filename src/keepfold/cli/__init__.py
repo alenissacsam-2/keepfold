@@ -120,6 +120,7 @@ app.command(
     "app",
     epilog=examples("keepfold app", "keepfold app --no-open", "keepfold app --safe"),
 )(launch.app_cmd)
+app.command("tui-data", hidden=True)(launch.tui_data_cmd)
 
 app.command("demo", epilog=examples("keepfold demo", "keepfold demo --no-open"))(demo.demo_cmd)
 

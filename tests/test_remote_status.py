@@ -135,3 +135,14 @@ def test_mcp_round_trip_is_bounded(env, monkeypatch):
     res = status.mcp_round_trip(cfg)
     assert time.monotonic() - start < 20
     assert not res["ok"] and res["error"]["class"] == "timeout"
+
+
+def test_probe_is_the_public_server_block_with_its_own_cap(env):
+    cfg = join_now(env)
+    server, error, ms = status.probe(cfg)
+    assert error is None and list(server) == SERVER_KEYS and ms >= 0
+    env.fake.mode("hang")
+    start = time.monotonic()
+    server, error, ms = status.probe(cfg, 1)  # the shell's cap, not join.PROBE_S
+    assert time.monotonic() - start < 15 and server == {}
+    assert error["class"] == "timeout" and ms >= 1000

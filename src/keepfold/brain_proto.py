@@ -208,3 +208,17 @@ def client_handshake(s, f, key: bytes, v: int) -> dict | None:
     ):
         return ok
     return None
+
+
+def state(root: Path | str) -> dict:
+    """{"running": bool, "pid": int | None} of the vault's brain daemon, read from its discovery
+    file and a pid check (no connection, no start). `keepfold status` and the shell show it."""
+    from keepfold import pids
+
+    try:
+        found = json.loads(paths(vault_key(root)).json.read_text(encoding="utf-8"))
+        pid = int(found["pid"])
+    except OSError, ValueError, KeyError, TypeError:
+        return {"running": False, "pid": None}
+    live = pids.alive(pid)
+    return {"running": live, "pid": pid if live else None}
