@@ -11,6 +11,7 @@ import math
 import random
 from datetime import date, timedelta
 from types import SimpleNamespace
+from unittest import mock
 
 from keepfold.planner import daily
 
@@ -47,9 +48,16 @@ def _arm_order(arm, day, last, s_est, *, boost, plan):
 
 def run(fx: dict, arm: str) -> tuple[float, float]:
     """(exam-weighted recall, unweighted mean recall) at the exam day under the true model."""
+    exam = lambda vault: [{"id": "ex", "tests": fx["tests"]}]  # noqa: E731  # the one fixture exam
+    # patched only for the run: left set, it broke test_planner's boost test on whichever xdist
+    # worker ran this one first (it read no assessment page, so the boost came back empty)
+    with mock.patch.object(daily, "assessments", exam):
+        return _run(fx, arm)
+
+
+def _run(fx: dict, arm: str) -> tuple[float, float]:
     ids = fx["ids"]
     catalog = SimpleNamespace(entries={c: SimpleNamespace(kind="concept") for c in ids})
-    daily.assessments = lambda vault: [{"id": "ex", "tests": fx["tests"]}]  # the one fixture exam
     events = [
         {
             "id": "w",
