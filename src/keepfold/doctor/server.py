@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from keepfold._proc import NO_WINDOW
+
 __all__ = ("check_server",)
 
 Row = tuple[str, str, str, str]
@@ -25,6 +27,7 @@ def _run(args: list[str]) -> tuple[bool, str]:  # tests replace this
             text=True,
             timeout=5,
             stdin=subprocess.DEVNULL,
+            creationflags=NO_WINDOW,
         )
     except OSError, subprocess.SubprocessError:
         return False, ""
