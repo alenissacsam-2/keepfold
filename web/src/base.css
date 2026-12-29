@@ -90,23 +90,24 @@ html[data-input="key"] .jobline[data-leaving] { transform: none; }
 .readonly { margin: 0; padding: 8px 16px; background: var(--cardbg); border-bottom: 1px solid var(--edge); }
 
 /* ---- toast (X2) ---- */
-.toasts { position: fixed; right: 24px; bottom: 24px; z-index: var(--z-toasts); width: min(400px, calc(100vw - 32px)); transform: translateY(calc(-1 * var(--job-h))); transition: transform var(--dur-toast-in) var(--ease-out); } /* above the job line, which slides in as it moves */
+.toasts { position: fixed; right: 24px; bottom: 24px; z-index: var(--z-toasts); width: min(400px, calc(100vw - 32px)); transform: translateY(calc(-1 * var(--job-h))); transition: transform var(--dur-toast-in) var(--ease-out);
+  display: flex; flex-direction: column-reverse; gap: 8px; } /* two toasts stack, the newest at the corner, so neither covers the other's buttons */ /* above the job line, which slides in as it moves */
 .toast {
-  position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 100%; padding: 12px 12px 12px 16px; overflow: hidden;
+  position: relative; box-sizing: border-box; width: 100%; padding: 12px 12px 12px 16px; overflow: hidden;
   background: var(--cardbg); color: var(--tx); border: 1px solid var(--hair-solid); border-radius: var(--radius-drawer);
   box-shadow: var(--shadow-float); transition: opacity var(--dur-toast-in, 240ms) var(--ease-fold), transform var(--dur-toast-in, 240ms) var(--ease-fold);
 }
 /* in: 12 px up and fading in; out: opacity only and shorter. A toast that replaces another is the old one fading while the new one rises (120 ms) */
 .toast[data-starting-style] { opacity: 0; transform: translateY(12px); }
 .toast[data-ending-style] { opacity: 0; transition-duration: var(--dur-toast-out, 150ms); transition-timing-function: var(--ease-exit, cubic-bezier(0.4, 0, 1, 1)); }
-.toast[data-limited] { opacity: 0; pointer-events: none; transition-duration: 120ms; }
+.toast[data-limited] { position: absolute; right: 0; bottom: 0; opacity: 0; pointer-events: none; transition-duration: 120ms; }
 html[data-input="key"] .toast { transition: opacity 120ms linear; }
 @media (max-width: 767.98px) { .toasts { left: 12px; right: 12px; width: auto; } } /* the full width but for a 12 px margin: the toast never touches the screen edges */
 @media (prefers-reduced-motion: reduce) { .toast { transition: opacity 120ms linear; } .toast[data-starting-style] { transform: none; } }
 .toast-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 /* a memory receipt (feedback.tsx receipt): one compact line that screenshots well, the sentence at full contrast with its numbers in tabular figures, the Undo beside it.
    Only the receipt's own words (an app, counts): no note text. The phone lets it wrap, since a 12 px margin leaves no room for one line. */
-.toast[data-receipt] { width: max-content; max-width: min(560px, calc(100vw - 48px)); padding: 8px 8px 8px 16px; }
+.toast[data-receipt] { align-self: flex-end; width: max-content; max-width: min(560px, calc(100vw - 48px)); padding: 8px 8px 8px 16px; }
 .toast[data-receipt] .toast-msg { flex: 0 1 auto; min-width: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
 @media (min-width: 768px) {
   .toast[data-receipt] .toast-body { flex-wrap: nowrap; }

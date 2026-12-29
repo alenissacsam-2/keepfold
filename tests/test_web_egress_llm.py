@@ -264,6 +264,7 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
             click(
                 "#llm-model .lm-card:nth-child(1) [role=radio]"
             ),  # the picked one again: nothing new is sent
+            wait(800),  # the pick saves ~500 ms after the last change
             ev("window.__posts.length"),
             ev(
                 "window.__hold = false; window.__resolve(); 0"
@@ -287,6 +288,13 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
                 "[...document.querySelectorAll('#llm-model .lm-on .lm-acts button')].find((b) => b.textContent === 'Test').click(); 0"
             ),
             wait(400),
+            # the two picks' Undo toasts hold both slots (an info toast is then only said aloud): close them first
+            {
+                "op": "eval",
+                "js": "document.querySelectorAll('.toast-x').forEach((b) => b.click()); 0",
+                "skip": True,
+            },
+            wait(500),
             click("#llm-on [role=switch]"),
             until("window.__posts.length >= 3"),
             wait(800),
@@ -340,7 +348,7 @@ def test_llm_a_failing_answer_is_an_error_toast_for_every_control(tmp_path, url)
             click(
                 "#llm-model .lm-card:nth-child(2) [role=radio]"
             ),  # a refused pick goes back to the chosen model
-            wait(400),
+            wait(900),  # the pick saves ~500 ms after the last change
             ev(TOASTS),
             ev("!!document.querySelector('.toast-ic')"),
             click("#llm-on [role=switch]"),
@@ -355,11 +363,14 @@ def test_llm_a_failing_answer_is_an_error_toast_for_every_control(tmp_path, url)
     )
     clean(out)
     assert out["v"][0] == ["boom /api/llm"] and out["v"][1] is True
-    assert out["v"][2] == [
-        ["boom /api/llm"],
-        "false",
-        False,
-    ]  # the box goes back and no Saved mark shows
+    assert (
+        out["v"][2]
+        == [
+            ["boom /api/llm", "boom /api/llm"],
+            "false",
+            False,
+        ]
+    )  # an error toast keeps its slot, so the second one joins it; the box goes back and no Saved mark shows
 
 
 @pytest.mark.slow

@@ -180,7 +180,7 @@ def test_the_dialog_lists_each_destination_with_its_state_word_and_last_run_clos
         "Close",
     ]  # Close takes the first focus
     assert len(rows) == len(egress_mod.REGISTRY)
-    upd = next(r for r in rows if r["label"] == "github.com")
+    upd = next(r for r in rows if r["label"].startswith("api.github.com"))
     assert upd["state"] == "Always"
     assert (
         re.fullmatch(r"Last run: \d+ days ago", upd["last"]) and upd["stamp"]

@@ -570,7 +570,8 @@ def test_a_toast_shows_one_at_a_time_is_held_on_hover_and_on_focus_and_an_error_
         "error",
     ]  # an error is told by its icon and ink: the torn strip is gone
     assert v[16] == err  # an error stays 6 s
-    assert v[17] == "Undo" and v[18] == ["Undone."]
+    assert v[17] == "Undo" and v[18][0] == "Undone." and set(v[18]) <= {"Undone.", err[0]}
+    # the error's slot is kept while its 6 s run, so the new message joins it (never covers it)
     assert v[20] is True
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 

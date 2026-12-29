@@ -37,7 +37,12 @@ function add(msg: string, o: ToastOpts, timeout: number, data?: ToastData): stri
     priority: 'low',
     timeout,
     data,
-    actionProps: o.action ? { children: o.action[0], onClick: () => { o.action?.[1](); manager.close(id); } } : undefined,
+    actionProps: o.action ? { children: o.action[0], onClick: () => {
+      const at = shown.findIndex((s) => s.id === id);
+      if (at >= 0) shown.splice(at, 1); // its slot is free now, so the action's own toast ("Undone.") is not turned away by a full count
+      o.action?.[1]();
+      manager.close(id);
+    } } : undefined,
     onClose: () => {
       o.onClose?.();
       const at = shown.findIndex((s) => s.id === id);
