@@ -1,7 +1,7 @@
 """The `remote` group: this computer's AI apps use a Keepfold vault on a server reached over ssh.
 
 `join` checks the server, shows what it will change and points the apps at `keepfold remote mcp`;
-`leave` undoes exactly that. `status`, `test` and `app` are placeholders until their steps land.
+`leave` undoes exactly that. `status` and `test` are placeholders until their steps land.
 Exit codes: 2 bad usage, 3 not set up, 1 everything else that went wrong.
 """
 
@@ -280,7 +280,28 @@ def test_cmd(*, as_json: AsJson = False) -> None:
     _finish(out, lines, code, as_json)
 
 
-@remote_app.command("app")
-def app_cmd() -> None:
-    """Open the server's Keepfold app on this computer (coming)."""
-    _later("app")
+@remote_app.command("app", epilog=examples("keepfold remote app", "keepfold remote app --no-open"))
+def app_cmd(
+    port: Annotated[
+        int | None, typer.Option(help="The port, here and on the server (1024-65535).")
+    ] = None,
+    no_open: Annotated[bool, typer.Option("--no-open", help="Print the link only.")] = False,
+) -> None:
+    """Open the server's Keepfold app on this computer, through an ssh tunnel.
+
+    Starts the app on the server, forwards a port on 127.0.0.1 only and opens the page here.
+    Stays until Ctrl+C; the server's app then stops by itself after 30 minutes idle."""
+    from keepfold.remote import app_link, config, transport
+
+    if port is not None and port not in transport.TUNNEL_PORTS:
+        raise typer.BadParameter("use a port from 1024 to 65535", param_hint="--port")
+    try:
+        cfg = config.load()
+    except config.RemoteConfigError as e:
+        raise _fail(str(e)) from None
+    if cfg is None:
+        raise _fail("This computer is not joined to a server; run `keepfold remote join`.", 3)
+    try:
+        app_link.run(cfg, port, no_open=no_open, echo=typer.echo)
+    except app_link.AppError as e:
+        raise _fail(str(e)) from None

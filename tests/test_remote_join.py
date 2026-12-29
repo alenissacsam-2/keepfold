@@ -197,11 +197,6 @@ def test_leave_asks_and_without_a_terminal_exits_2(env):
     assert r.exit_code == 2 and remote.joined()
 
 
-def test_app_stub_exits_1(env):
-    for name in ("app",):
-        assert run(env, name).exit_code == 1
-
-
 # ---- `keepfold mcp --role=owner` takes the typer path: it must hand over too ---------------
 @pytest.fixture
 def served(env, monkeypatch):

@@ -510,6 +510,8 @@ THREADS = {
     ): "reads the GPU child's hello so the handshake can time out (R64); killed on a timeout",
     ("remote/relay.py", "read"): "reads the client's lines for its first request so the proxy can "
     "answer it with the reason there is no server; the caller waits at most ANSWER_WAIT_S",
+    ("remote/app_link.py", "_pump"): "reads one pipe of the `remote app` ssh child into a queue, "
+    "so the link can be waited for with a timeout; ends when the child's pipe closes",
     ("remote/transport.py", "self._drain"): "keeps the last lines of the ssh child's stderr, so a "
     "full pipe never stalls the child and a failure can say why",
 }

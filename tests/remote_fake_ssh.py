@@ -24,6 +24,8 @@ STDERR_MODES = {  # mode -> (stderr text, exit code)
     "fail255": ("ssh: connect to host x port 22: Connection refused", 255),
     "hostkey": ("Host key verification failed.", 255),
     "auth": ("Permission denied (publickey).", 255),
+    "guard": ("keepfold: refusing to start over SSH: the disk is not known to be encrypted.", 1),
+    "appbusy": ("bind [127.0.0.1]:5000: Address already in use\ncannot listen to port: 5000", 255),
     "notfound": ("bash: ~/.local/bin/keepfold: No such file or directory", 127),
 }
 HOOK_COMMAND = "remote-hook"  # its stdin is one payload; the log keeps only a hash of it
@@ -128,6 +130,13 @@ def main() -> int:
         text, code = STDERR_MODES[mode]
         print(text, file=sys.stderr)
         return code
+    if mode.startswith(("applink:", "applinkexit:")):  # prints the link, then sleeps or exits
+        kind, link = mode.split(":", 1)
+        port = tokens[tokens.index("--port") + 1] if "--port" in tokens else "0"
+        print("Keepfold app: " + link.replace("{port}", port), flush=True)
+        if kind == "applink":
+            time.sleep(60)
+        return 0
     if mode == "hang":
         time.sleep(60)
         return 255
