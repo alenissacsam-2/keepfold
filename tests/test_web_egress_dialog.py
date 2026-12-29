@@ -617,13 +617,21 @@ def test_chips_one_is_a_radio_group_many_are_pressed_buttons_and_the_two_never_m
     v = out["v"]
     assert v[0] == [
         "radiogroup",
-        [["Keepfold Tutor", "true"], ["My own life and work", "false"], ["My team or company", "false"]],
+        [
+            ["Keepfold Tutor", "true"],
+            ["My own life and work", "false"],
+            ["My team or company", "false"],
+        ],
         "group",
         [["Exams", "false"], ["Coding", "false"], ["Writing", "false"]],
     ]
     assert v[1] == [
         "radiogroup",
-        [["Keepfold Tutor", "false"], ["My own life and work", "true"], ["My team or company", "false"]],
+        [
+            ["Keepfold Tutor", "false"],
+            ["My own life and work", "true"],
+            ["My team or company", "false"],
+        ],
         "group",
         [["Exams", "true"], ["Coding", "false"], ["Writing", "true"]],
     ]
