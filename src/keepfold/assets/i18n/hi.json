@@ -1410,7 +1410,7 @@
   "Study": "पढ़ाई",
   "Study and placement screens are off; your notes are unchanged.": "पढ़ाई और प्लेसमेंट वाली स्क्रीन बंद हैं; आपके नोट्स जैसे थे वैसे हैं।",
   "Study sessions": "पढ़ाई के सेशन",
-  "Studying": "पढ़ाई करना",
+  "Keepfold Tutor": "Keepfold Tutor",
   "Studying now": "अभी पढ़ रहे हैं",
   "Subtle": "हल्की",
   "Suggested {since}": "सुझाया गया {since}",
@@ -2473,7 +2473,7 @@
     "one": "{n} सफ़ाई सुझाव \"आपके लिए\" में इंतज़ार कर रहा है।",
     "other": "{n} सफ़ाई सुझाव \"आपके लिए\" में इंतज़ार कर रहे हैं।"
   },
-  "A teacher and friend that grows with you: it knows what you know, what you don’t, and what is due.": "एक शिक्षक और दोस्त जो आपके साथ बढ़ता है: वह जानता है कि आप क्या जानते हैं, क्या नहीं जानते, और क्या ड्यू है।",
+  "For studying: a teacher and friend that grows with you. It knows what you know, what you don’t, and what is due.": "पढ़ाई के लिए: एक शिक्षक और दोस्त जो आपके साथ बढ़ता है। वह जानता है कि आप क्या जानते हैं, क्या नहीं जानते, और क्या ड्यू है।",
   "Later, in Settings": "बाद में, सेटिंग में",
   "Every AI app you connect can teach: ask it to teach you or to clarify, or just talk": "आपका जोड़ा हुआ हर AI ऐप सिखा सकता है: उससे सिखाने या समझाने को कहें, या बस बात करें",
   "Everything in Personal": "Personal का सब कुछ",

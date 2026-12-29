@@ -1409,7 +1409,7 @@
   "Study": "പഠനം",
   "Study and placement screens are off; your notes are unchanged.": "പഠന, പ്ലേസ്‌മെന്റ് സ്ക്രീനുകൾ ഓഫ് ആണ്; നിങ്ങളുടെ നോട്ടുകൾ മാറിയിട്ടില്ല.",
   "Study sessions": "പഠന സെഷനുകൾ",
-  "Studying": "പഠിക്കുന്നു",
+  "Keepfold Tutor": "Keepfold Tutor",
   "Studying now": "ഇപ്പോൾ പഠിക്കുന്നത്",
   "Subtle": "മൃദുവായത്",
   "Suggested {since}": "നിർദ്ദേശിച്ചത് {since}",
@@ -2472,7 +2472,7 @@
     "one": "{n} വൃത്തിയാക്കൽ നിർദ്ദേശം \"നിങ്ങൾക്കായി\" എന്നതിൽ കാത്തിരിക്കുന്നു.",
     "other": "{n} വൃത്തിയാക്കൽ നിർദ്ദേശങ്ങൾ \"നിങ്ങൾക്കായി\" എന്നതിൽ കാത്തിരിക്കുന്നു."
   },
-  "A teacher and friend that grows with you: it knows what you know, what you don’t, and what is due.": "നിങ്ങൾക്കൊപ്പം വളരുന്ന ഒരു അധ്യാപകനും സുഹൃത്തും: നിങ്ങൾക്ക് എന്തറിയാം, എന്തറിയില്ല, എന്താണ് ചെയ്യാനുള്ളത് എന്ന് ഇത് അറിയുന്നു.",
+  "For studying: a teacher and friend that grows with you. It knows what you know, what you don’t, and what is due.": "പഠനത്തിന്: നിങ്ങൾക്കൊപ്പം വളരുന്ന ഒരു അധ്യാപകനും സുഹൃത്തും. നിങ്ങൾക്ക് എന്തറിയാം, എന്തറിയില്ല, എന്താണ് ചെയ്യാനുള്ളത് എന്ന് ഇത് അറിയുന്നു.",
   "Later, in Settings": "പിന്നീട്, ക്രമീകരണങ്ങളിൽ",
   "Every AI app you connect can teach: ask it to teach you or to clarify, or just talk": "നിങ്ങൾ ബന്ധിപ്പിക്കുന്ന ഓരോ AI ആപ്പിനും പഠിപ്പിക്കാനാകും: പഠിപ്പിക്കാനോ വ്യക്തമാക്കാനോ ആവശ്യപ്പെടാം, അല്ലെങ്കിൽ വെറുതെ സംസാരിക്കാം",
   "Everything in Personal": "പേഴ്സണലിലുള്ള എല്ലാം",
