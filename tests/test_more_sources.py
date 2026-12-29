@@ -25,7 +25,9 @@ def _page(v: Vault, nid: str) -> str:
     return (v.root / "resources" / f"{nid}.md").read_bytes().decode("utf-8")
 
 
-def _pdf(text: str = "", title: str = "", encrypt: str = "") -> bytes:
+def _pdf(
+    text: str = "", title: str = "", encrypt: str = "", created: str = "D:20250304120000Z"
+) -> bytes:
     from pypdf import PdfWriter
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
@@ -47,7 +49,7 @@ def _pdf(text: str = "", title: str = "", encrypt: str = "") -> bytes:
         s = DecodedStreamObject()
         s.set_data(f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode())
         page[NameObject("/Contents")] = w._add_object(s)
-    meta = {"/CreationDate": "D:20250304120000Z"}
+    meta = {"/CreationDate": created}
     if title:
         meta["/Title"] = title
     w.add_metadata(meta)

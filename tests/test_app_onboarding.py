@@ -4,6 +4,7 @@ model, and the import cards (notes, calendar, docs, repos, highlights, voice mem
 import io
 import json
 import os
+import shutil
 import socket
 import sys
 import threading
@@ -256,7 +257,18 @@ def test_setup_start_and_one_click_model(app, monkeypatch):
 # ---- board2 fixes: the import front door, Ask's missing pieces, cloud form, hardening -----
 
 
-def test_notes_and_calendar_cards_go_through_importers(app, home, vault):
+def _padded(src: Path, dst: Path) -> Path:
+    """A copy of a fixture folder whose notes are long enough for the app's import caps (the app
+    has no --keep-thin: texts under sources.THIN_CHARS are left out)."""
+    shutil.copytree(src, dst)
+    for f in dst.rglob("*"):
+        if f.suffix in (".md", ".txt"):
+            with f.open("a", encoding="utf-8") as h:
+                h.write("\n\nPadding so the note is a real one: it says what the page is about.\n")
+    return dst
+
+
+def test_notes_and_calendar_cards_go_through_importers(app, home, vault, tmp_path):
     """R3-1: the notes and calendar cards have guides, preview with the importer's dry run
     (nothing written) and import as `keepfold import` does."""
     from keepfold import importers
@@ -264,6 +276,7 @@ def test_notes_and_calendar_cards_go_through_importers(app, home, vault):
     _, s, _, _ = call(app, "GET", "/api/setup")
     for kind in ("notes", "calendar"):
         assert s["guides"][kind]["steps"] == importers.GUIDES[kind]["steps"]
+    obsidian = _padded(EXPORTS / "obsidian", tmp_path / "obsidian")
     before = snapshot(vault / "resources")
     call(app, "POST", "/api/import/preview", {"source": "notes", "path": str(EXPORTS / "notion")})
     job = wait_job(app)
@@ -278,7 +291,7 @@ def test_notes_and_calendar_cards_go_through_importers(app, home, vault):
     r = wait_job(app)["result"]
     assert r["found"] == 3 and "3 events" in r["lines"][0]
     assert snapshot(vault / "resources") == before  # dry runs
-    call(app, "POST", "/api/import/run", {"source": "notes", "path": str(EXPORTS / "obsidian")})
+    call(app, "POST", "/api/import/run", {"source": "notes", "path": str(obsidian)})
     job = wait_job(app)
     assert job["error"] is None and job["result"]["counts"] == {"notes": 4}
     assert len(list((vault / "resources").glob("obsidian-*.md"))) == 4
@@ -333,9 +346,11 @@ def test_notes_and_calendar_imports_count_and_mark_history(app, home, vault, tmp
     plain = tmp_path / "plain"
     plain.mkdir()
     for n in ("one", "two"):
-        (plain / f"{n}.md").write_text(f"# {n}\n\nbody {n}\n", encoding="utf-8")
+        # the app imports with the L23 caps: a note under 40 characters is left out as thin
+        body = f"body {n}: a few real sentences about what I studied today and why it matters."
+        (plain / f"{n}.md").write_text(f"# {n}\n\n{body}\n", encoding="utf-8")
     call(app, "POST", "/api/import/preview", {"source": "notes", "path": str(plain)})
-    assert wait_job(app)["result"]["lines"] == ["Found 2 new notes."]
+    assert wait_job(app)["result"]["lines"][0] == "Found 2 new notes."  # then the importer's tally
     call(app, "POST", "/api/import/run", {"source": "notes", "path": str(plain)})
     assert wait_job(app)["result"]["lines"][0].startswith("Imported 2 notes into ")
     call(
@@ -354,12 +369,18 @@ def test_notes_and_calendar_imports_count_and_mark_history(app, home, vault, tmp
 def test_docs_repos_and_highlights_cards(app, home, vault, tmp_path):
     """v9 item 14: the three new cards preview (dry run, tier preselected), import at the
     page's tier, and count on their cards."""
-    from test_more_sources import CLIPPINGS, _docs_folder, _repo
+    from test_more_sources import CLIPPINGS, _docs_folder, _pdf, _repo
 
     _, s, _, _ = call(app, "GET", "/api/setup")
     assert {"docs", "repos", "highlights"} <= set(s["guides"])
     assert s["imports"]["repos"] == {"count": 0, "when": None}
     docs, clip = _docs_folder(tmp_path / "docs"), tmp_path / "My Clippings.txt"
+    # the app imports with the L23 caps (no --all): the thesis is made recent and long enough to
+    # count (the fixture's 2025 date is older than 12 months), and so is the one-line note
+    recent = datetime.now(UTC).strftime("D:%Y%m%d120000Z")
+    text = "My thesis is about graph learning and how students keep what they study"
+    (docs / "thesis.pdf").write_bytes(_pdf(text, "Graph Thesis", created=recent))
+    (docs / "notes.md").write_bytes(b"# Ideas\n\nA note I wrote about how I plan my study weeks.\n")
     clip.write_bytes(CLIPPINGS.encode("utf-8"))
     _repo(tmp_path / "projects", "planner")
     before = snapshot(vault / "resources")
