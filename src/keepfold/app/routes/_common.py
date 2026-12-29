@@ -3,11 +3,11 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from keepfold import ai_apps
 from keepfold.app import status, wizard
+from keepfold.capture import CAPTURE_MAX, URL_ONLY  # noqa: F401  (re-exported)
 
 DRY_IDLE_S = 600  # X-ray's shared dry-run index goes after 10 unused minutes, as a model does
 
@@ -31,10 +31,7 @@ IMPORTS = (
     "anki",
 )
 
-CAPTURE_MAX = 1000  # quick capture: a line's characters
 RECALL_MAX = 5  # quick capture's `?` line: hits shown
-
-URL_ONLY = re.compile(r"https?://\S+", re.IGNORECASE)  # a quick-capture line that is one link
 
 PAGE_ROWS = 20  # the private chats list, a page at a time
 

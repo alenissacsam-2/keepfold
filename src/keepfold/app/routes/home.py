@@ -13,13 +13,13 @@ import sys
 import threading
 import time
 from datetime import UTC, date, datetime
-from urllib.parse import urlsplit
 
 from keepfold import ai_apps, backup, xray
 from keepfold import home as home_mod
 from keepfold.app import status
-from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFound
+from keepfold.app.routes._common import RECALL_MAX, NotFound
 from keepfold.app.routes.host import AppHost
+from keepfold.capture import CAPTURE_MAX, capture
 from keepfold.secret_rules import log_where
 from keepfold.tools.owner_call import call_as_owner
 
@@ -91,16 +91,6 @@ def _settle_ref(kind: str, sid: str) -> str:
     from keepfold.vault import Vault
 
     return f"{Vault.KIND_DIRS[kind]}/{sid}"
-
-
-def _capturable(text: str) -> str:
-    """`text` without its <private> parts; a ValueError when nothing is left to save."""
-    from keepfold import chats
-
-    clean = chats.drop_private(text).strip()
-    if not clean.replace(chats.PRIVATE, "").strip():
-        raise ValueError("Nothing to save: a <private> part is never saved.")
-    return clean
 
 
 def _recall_hit(idx, page_id: str, n: dict, path, origin) -> dict:
@@ -614,90 +604,10 @@ class HomeRoutes(AppHost):
         return "keepfold_patch", {"id": ref, "op": "set_field", "target": "status", "text": "done"}
 
     def capture(self, body: dict) -> dict:
-        """Quick capture (the desktop app's hotkey box): one typed line, written through the
-        shared core (`_with_core`) as the owner's own words. //pref, //fact and //forget lines
-        take the chat's own tag path (tags.find, tags.apply); a line that is only an http(s)
-        URL becomes a resource titled with its host and path (no fetch), unless a resource in
-        the index has that URL already; anything else is a journal line. {kind, said}: `said`
-        is the hint line's text. A refusal (a secret, an unsafe line) is a ValueError with the
-        core's own message, and nothing is written."""
-        from keepfold import tags
-
-        text = body.get("text")
-        if not isinstance(text, str) or not text.strip():
-            raise ValueError("Type something first.")
-        if len(text) > CAPTURE_MAX:
-            raise ValueError(f"Keep it to {CAPTURE_MAX:,} characters.")
-        clean = _capturable(text)
-        if (found := tags.find(text)) == [("off", "")]:  # a chat's switch, not a capture
-            raise ValueError("Nothing saved: //off only works in a chat.")
-        if found:
-            return self._capture_tags(found, tags.pasted_forgets(text))
-        parts = urlsplit(clean) if URL_ONLY.fullmatch(clean) else None
-        if parts is not None and parts.hostname:
-            return self._capture_link(clean, parts)
-        return self._capture_journal(clean)
-
-    def _capture_tags(self, found: list, held: frozenset = frozenset()) -> dict:
-        from keepfold import tags
-        from keepfold.events import local_day
-
-        def tag(core) -> tuple[list[str], list[str]]:
-            refused: list[str] = []
-            day = local_day(core._now())
-            items = [(t, x, day) for t, x in found]
-            return tags.apply(core, items, refused=refused, held=held), refused
-
-        lines, refused = self._with_core(tag, "Quick capture in the Keepfold app")
-        if refused:
-            raise ValueError("; ".join(lines + refused))
-        return {"kind": "tag", "said": "; ".join(lines) or "Already saved today."}
-
-    def _capture_link(self, clean: str, parts) -> dict:
-        want = clean.removesuffix("/")
-        title = (parts.hostname + parts.path.removesuffix("/"))[:200]
-
-        def link(core) -> dict:
-            core.index.refresh()
-            for n in core.index._notes.values():  # the index's parsed frontmatter
-                u = n["fields"].get("url")
-                if (
-                    n["kind"] == "resource"
-                    and isinstance(u, str)
-                    and u.strip().removesuffix("/") == want
-                ):
-                    return {"already": n["title"]}
-            return core._call(
-                "keepfold_add",
-                core.keepfold_add,
-                {"kind": "resource", "title": title, "force": True, "fields": {"url": clean}},
-            )
-
-        out = self._with_core(link, "Quick capture in the Keepfold app")
-        if "error" in out:
-            raise ValueError(out.get("message") or out["error"])
-        if "already" in out:
-            return {"kind": "link", "said": f"Already saved: {out['already']}"}
-        return {"kind": "link", "said": "Link saved"}
-
-    def _capture_journal(self, clean: str) -> dict:
-        from keepfold import dates
-        from keepfold.events import local_day
-
-        def journal(core) -> dict:
-            now = core._now()
-            # typed just now, so its relative dates get today's day; _log_journal pins
-            # nothing itself under app_clicks (tools.framing._pin_day), so this is the one pin
-            line = dates.pin(clean, date.fromisoformat(local_day(now)))
-            out = core._call(
-                "keepfold_log", core.keepfold_log, {"kind": "journal", "payload": {"text": line}}
-            )
-            return {**out, "hhmm": f"{now.astimezone():%H:%M}"}
-
-        out = self._with_core(journal, "Quick capture in the Keepfold app")
-        if "error" in out:
-            raise ValueError(out.get("message") or out["error"])
-        return {"kind": "journal", "said": f"Added to today's journal {out['hhmm']}"}
+        """Quick capture (the desktop app's hotkey box): `keepfold.capture.capture` of one typed
+        line through the shared core (`_with_core`), as the owner's own words. {kind, said}; a
+        refusal is a ValueError with the core's own message, and nothing is written."""
+        return capture(body.get("text"), self._with_core)
 
     def brain_link(self, body: dict) -> dict:
         """The Brain's "Link it": one click appends `- [[to]]` under `## Links` of the page
