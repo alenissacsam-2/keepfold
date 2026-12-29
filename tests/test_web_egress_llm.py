@@ -559,6 +559,13 @@ def test_llm_pull_confirm_names_the_model_size_and_source_and_download_starts_th
 
 # ---- accessibility, motion, screenshots for ----
 
+# the picks' Undo toasts (they stay) sit at the corner over the Download button on a taller runner: a person closes them first
+CLOSE_TOASTS = {
+    "op": "eval",
+    "js": "document.querySelectorAll('.toast-x').forEach((b) => b.click()); 0",
+    "skip": True,
+}
+
 LLM_STATES = {
     "full": llm_payload(
         model="qwen/qwen3.5-2b",
@@ -611,6 +618,8 @@ def test_the_llm_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, u
     steps += axe_both(
         [
             {"op": "eval", "js": setname},
+            CLOSE_TOASTS,
+            wait(500),
             click("#llm-pull-row .kr-acts button"),
             until(DIALOG_OPEN),
         ],
@@ -665,6 +674,8 @@ def test_no_animation_runs_after_any_llm_action_under_reduced_motion(tmp_path, u
             none,
             click("#llm-download .kr-acts .k-btn"),
             wait(300),
+            CLOSE_TOASTS,
+            wait(500),
             click("#llm-pull-row .kr-acts button"),
             until(DIALOG_OPEN),
             none,
