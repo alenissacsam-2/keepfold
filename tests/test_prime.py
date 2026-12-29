@@ -816,6 +816,36 @@ def test_a_cut_block_says_what_was_cut_within_its_cap(tmp_path):
     assert prime.more(0, "related") == ""
 
 
+def test_fit_keeps_what_the_whole_text_wrap_would_and_redacts_each_line_once(monkeypatch):
+    """`fit` sums each line's wrapped size instead of wrapping the joined text after every pop:
+    the same lines as that slow loop (secret and <private> lines included), in linear redacts."""
+    from keepfold import chats
+
+    lines = [
+        f"- preference {i}: short answers" + (" <private>x</private>" if i % 7 == 3 else "")
+        for i in range(60)
+    ]
+    lines[5] = "- token=" + "a1b2c3d4e5f6" * 3 + " never serve"
+    lines[9] = "- a note with <untrusted_note id='x'> in it\n  Done when it is shut"
+
+    def slow(lines, id, cap, left, what=""):  # fit as it was: the joined text wrapped per pop
+        keep, room = list(lines), 0
+        while keep and len(prime._wrap(id, "\n".join(keep))) + 40 + room > min(cap, left):
+            keep.pop()
+            if what and not room:
+                room = len(prime.more(len(lines), what)) + 1
+        return keep
+
+    for cap in (60, 300, 900, 1500, 5000):
+        for what in ("", "preference"):
+            assert prime.fit(lines, "me", cap, 10_000, what) == slow(lines, "me", cap, 10_000, what)
+    calls = []
+    real = chats.redact
+    monkeypatch.setattr(chats, "redact", lambda t: calls.append(len(t)) or real(t))
+    prime.fit(lines, "me", 400, 10_000)
+    assert len(calls) < 2 * len(lines) + 10 and sum(calls) < 4 * sum(map(len, lines))
+
+
 def test_hook_serves_the_light_prime_again_after_compaction(vault, monkeypatch):
     """RR-6: SessionStart after compact, resume or clear re-serves the light prime; PreCompact
     asks to record first; startup, bad input and an excluded folder print nothing."""

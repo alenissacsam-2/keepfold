@@ -326,20 +326,18 @@ class PageTools(ToolHost):
         if kind != "me":  # a me/ page's id is bare
             return None
         mute = self._held() if mute is None else mute
-        ai = {
-            r["id"]
-            for r in (
-                claims.tiers(self.vault, list(self.log.iter_events()), past=True)
-                if tiers is None
-                else tiers
-            )
-            if r["page"] == id and origin.claim(r) == origin.AI
-        }
+        if tiers is None:
+            tiers = claims.tiers(self.vault, list(self.log.iter_events()), past=True)
+        mine = [r for r in tiers if r["page"] == id]
+        ai = {r["id"] for r in mine if origin.claim(r) == origin.AI}
+        # a line with no ^id has a derived claim id (claims.make_id): a held one goes by its words
+        held_words = {claims.norm(r["text"]) for r in mine if xray.claim(r["id"]) in mute}
 
         def drop(body: str) -> str:
             def held(ln: str) -> bool:
-                m = claims.ID_TAIL.search(ln.rstrip("\r\n"))
-                return bool(m and xray.claim(m.group(1)) in mute) or review.line_key(id, ln) in mute
+                if m := claims.ID_TAIL.search(ln.rstrip("\r\n")):
+                    return xray.claim(m.group(1)) in mute or review.line_key(id, ln) in mute
+                return review.line_key(id, ln) in mute or claims.norm(ln) in held_words
 
             def marked(
                 ln: str,

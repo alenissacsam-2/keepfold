@@ -1261,3 +1261,63 @@ Deviations and limits:
   does not prove it. Nothing later recreated them.
 - The `**Me:**` check was added to the script after the timed runs, as a separate check on the page
   text. The timed code path is unchanged. The check ran in a separate import without embedding.
+
+## FACTSUP: the slot rule (lead/factslot), results of 29 Dec 2026
+
+Decisive line: **FAIL.** Bar 1 FAIL (`w6-sup-03` stays 0/5 on both models; on Fast three of the four
+were already 5/5 in `current`, so there was nothing to move). Bar 2 PASS on bm25 (+1.87 pt, LB 0.0000)
+and delta 0 on Fast. Bar 3 PASS (no item flips). Bar 4 PARTIAL: abstention PASS (0 flips); the MemLife
+guard was NOT run (stopped after the bar 1 failure, as the lead asked for stopping on a decisive
+failure). Bar 5 pending quiet run. Bar 6 not measured here.
+
+Arms: `current` = int20 at 0b69cd2a6, `slot` = lead/factslot at 21aba7267. Fixture hashes as in the
+prereg (LIFEFIX). Harness `scripts/bench_lifecycle.py --runs 5`, 7 worlds, 214 questions.
+
+| bar | measure | current | slot | verdict |
+|---|---|---|---|---|
+| 1 | w6-sup-01 / 02 / 04, bm25 | 0/5 each | 5/5 each | PASS |
+| 1 | w6-sup-03, bm25 and Fast | 0/5 | 0/5 | FAIL ("missing 'Reply in English'") |
+| 1 | w6-sup-01 / 02 / 04, Fast | 5/5 each | 5/5 each | not 0/5 to start; no move |
+| 1 | supersede stratum pass^5, bm25 | 0.848 | 0.913 (+3 of 46) | bar was +4 of 46: FAIL |
+| 2 | overall pass^5, bm25 | 0.8925 (191/214 at 5/5) | 0.9112 (195/214) | delta +0.0187, world-cluster LB 0.0000, 95% CI [0.0000, 0.0628] (10,000 draws, seed 0): PASS |
+| 2 | overall pass^5, Fast | 0.9019 (193/214) | 0.9019 (193/214) | delta 0, CI [0, 0]: delta > 0 not met |
+| 2 | overall pass^1, bm25 / Fast | 0.8935 / 0.9028 | 0.9121 / 0.9028 | |
+| 3 | item flips (5/5 in current, less in slot), 214 items x 2 models | | none | PASS (no item lost a single run either) |
+| 4 | `bench_abstain.py --run bench --models bm25`, 1,082 rows | | 0 verdict flips | PASS (every field equal except the timing fields) |
+| 4 | MemLife no-change guard (36 worlds, bm25 and Fast) | | not run | pending (stopped after bar 1 failed) |
+| 5 | timing (both bench slots) | | | pending quiet run |
+
+Items that moved, bm25: `w6-sup-01`, `-02`, `-04`, `w6-cas-01`, each 0/5 -> 5/5. On Fast no item moved.
+Expected-not-bar: `w6-cas-01` 0/5 -> 5/5 on bm25 (met; already 5/5 on Fast), `w6-cas-02` stays 0/5 on
+both (LIFEFIX artefact (a), "not asked about 2bhk-dhoondhna-kondapur-mein"). The overall count is
+191 -> 195 of 214 on bm25, 193 -> 193 on Fast (the prereg expected 189 -> 193/194).
+
+Why `w6-sup-03` fails: the `//pref` line is "Reply in English from now, not Hinglish". Its answer must hold
+"Reply in English" and lack "Reply in Hinglish". Both arms serve the old Hinglish line and not the new
+one under that exact phrase; the slot rule did not change this answer (LIFEFIX had the two phrasings
+as apart already).
+
+Wall times: lifecycle current bm25 403 s, Fast 485 s; slot bm25 395 s, Fast 389 s; abstain current
+110 s, slot 130 s (timing numbers are not bar 5: the PC was busy). Raw files: `.bench/results/` of each
+worktree (git-ignored).
+
+## LIFEBENCH results (prereg docs/benchmarks/prereg/LIFEBENCH.md)
+
+**Verdict: PASS on the prereg rules (no regression, no non-asks item moved). One deviation: `w6-cas-02` moved on bge-small, which the prereg said would stay failing.**
+
+Commit under test: d18334343 (harness change only, no product file). Baseline: commit 0b69cd2a6 (the FACTSUP `current` arm, same code without the harness change), `--runs 5`, `--models` bm25 and bge-small, 214 questions in 7 worlds. Per-item pass counts out of 5.
+
+| model | run wall time | total passes (base to new, of 1070) | items whose count changed | regressions |
+|---|---|---|---|---|
+| bm25 | 395 s | 956 to 1010 | 11 (all `ask=prime`, cascade) | none |
+| bge-small | 466 s | 966 to 1025 | 12 (the same 11 plus `w6-cas-02`) | none |
+
+Changed items, bm25: w1-cas-02, w2-cas-02, w2-cas-05, w3-cas-02, w3-cas-05, w4-cas-02, w5-cas-03, w7-cas-03, w7-cas-04, w7-cas-08 (0 to 5 each); w7-cas-07 (1 to 5).
+Changed items, bge-small: the same 11 as bm25, plus w6-cas-02 (0 to 5).
+
+- Expected asks items: all 11 moved to 5/5 as predicted. `w6-cas-02` was predicted to stay failing (LIFEFIX: fails asked alone, plan rests on an unpaired `//fact`); it stayed 0/5 on bm25 and moved to 5/5 on bge-small. Not investigated here: it is an `asks` item, so per the rules it is not a product gain, and its cause needs a separate look before anyone reads bge-small's w6 result as a fix.
+- No base 5/5 item fell below 5/5 in either model. No non-asks item changed.
+- Headline with and without the changed items: bm25 955/1015 before and after excluding them (0.941 both ways; the reported 0.893 to 0.944 includes the artefact). bge-small 965/1010 both ways.
+- Per the prereg, the lifecycle headline is reported with and without these items: the gain is the artefact removal, not a product gain.
+
+Raw outputs: the two runs wrote their result files into the worktree's results folder (not committed); the per-item comparison script is kept outside the repo.

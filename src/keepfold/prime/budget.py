@@ -71,8 +71,19 @@ def fit(lines: list[str], id: str, cap: int, left: int, what: str = "") -> list[
     """`lines` minus the last ones until their wrapped block fits `cap` and `left`. With
     `what` (a MORE key) and lines cut, room is kept for the `more` line saying so."""
     keep, room = list(lines), 0
-    while keep and len(_wrap(id, "\n".join(keep))) + 40 + room > min(cap, left):
-        keep.pop()  # 40: room for the "## <head>\n" line
+    # `_wrap` redacts its text: the wrapped size of each line is taken once and the pops adjust a
+    # sum, instead of redacting the whole joined text again after every pop (quadratic). The
+    # exact `_wrap` confirms the pass that ends the loop, so the block never exceeds the room; a
+    # secret or <private> span that crosses lines can only make the sum too big (a line fewer).
+    base = len(_wrap(id, ""))
+    sizes = [len(_wrap(id, ln)) - base for ln in keep]
+    total = sum(sizes) + max(len(keep) - 1, 0)  # the joining newlines
+    while keep:
+        room_left = min(cap, left) - 40 - room  # 40: room for the "## <head>\n" line
+        if total + base <= room_left and len(_wrap(id, "\n".join(keep))) <= room_left:
+            break
+        keep.pop()
+        total -= sizes.pop() + (1 if keep else 0)
         if what and not room:
             room = len(more(len(lines), what)) + 1  # n has at most this many digits
     return keep

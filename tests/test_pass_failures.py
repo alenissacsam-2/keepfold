@@ -2,6 +2,8 @@
 name only; the night-pass hook (night.passes); every thread `src/` starts is a known one."""
 
 import ast
+import logging
+import re
 import threading
 import time
 import types
@@ -328,6 +330,31 @@ def _hook_app(root):
     return app, lines
 
 
+def test_a_tick_that_cannot_start_logs_place_and_type_never_the_message(vault, monkeypatch, caplog):
+    from keepfold import flags
+    from keepfold.night import tick
+
+    class CannotStart:
+        """The real threading module, except that a thread cannot start."""
+
+        def __getattr__(self, name):
+            return getattr(threading, name)
+
+        @staticmethod
+        def Thread(*a, **k):
+            raise RuntimeError(SECRET)
+
+    monkeypatch.setattr(flags, "night", lambda: True)
+    monkeypatch.setattr(tick, "_calm", lambda: True)
+    monkeypatch.setattr(tick, "threading", CannotStart())
+    with caplog.at_level(logging.ERROR, logger="keepfold.night"):
+        assert tick.queue(vault) is False
+    (rec,) = [r for r in caplog.records if "night tick not started" in r.getMessage()]
+    msg = rec.getMessage()
+    assert re.search(r"RuntimeError \(.*test_pass_failures\.py:\d+\)$", msg), msg
+    assert SECRET not in msg and rec.exc_info is None
+
+
 def test_run_new_runs_registered_passes_only_with_night_on_writable_and_no_job(vault, monkeypatch):
     from keepfold import flags
 
@@ -356,7 +383,10 @@ def test_run_new_runs_registered_passes_only_with_night_on_writable_and_no_job(v
     monkeypatch.setattr(app.jobs, "running", lambda: False)
     passes.run_new(app)
     assert ran == [("a", True), ("c", True)]
-    assert lines == ["keepfold app: the night pass night_b failed (RuntimeError)"]
+    (line,) = lines  # the type and the file:line that raised it; never the message
+    where = r"RuntimeError \(.*test_pass_failures\.py:\d+\)"
+    assert re.fullmatch(rf"keepfold app: the night pass night_b failed: {where}", line)
+    assert SECRET not in line
     assert _pass(vault, "night_b")["last_error"] == "RuntimeError"
     assert [r["label"] for r in status.pass_rows(vault)] == ["Night B"]
 

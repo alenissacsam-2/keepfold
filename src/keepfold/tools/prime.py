@@ -620,10 +620,11 @@ def _as_me_lines(vault, events, served: dict, allowed, *, audiences, now) -> _As
     """Sort the user's live claim lines into what keepfold_as_me serves (act-grade only)."""
     mine, card, asks, other, withheld, stale = [], [], [], 0, 0, 0
     every = claims.tiers(vault, events)
-    replaced = prime.implicit_fold(vault, events, every)[0]  # a value a newer line replaced
+    # what no serving path uses: a replaced value, the older line of a waiting pair, unsafe lines
+    held = prime.held(vault, events, local_day(now), every)
     old = claims.half_lived(every, events, local_day(now))
     for i, r in enumerate(every):
-        if claims.expired(r["text"], local_day(now)) or r["id"] in replaced:
+        if claims.expired(r["text"], local_day(now)) or xray.claim(r["id"]) in held:
             continue
         route = _as_me_route(r, audiences, allowed)
         if route is None:
