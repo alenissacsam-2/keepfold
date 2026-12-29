@@ -6,12 +6,12 @@
 .dv-in { width: 9ch; font-variant-numeric: tabular-nums; letter-spacing: 0.18em; }
 .dv-err { display: flex; align-items: center; gap: 6px; min-height: 1.5em; margin: 6px 0 0; font-size: 14px; color: var(--tx); }
 .dv-shown { display: grid; gap: 10px; }
-.dv-id { margin: 0; overflow-wrap: anywhere; }
+.dv-id { margin: 0; overflow-wrap: anywhere; font-size: 32px; } /* t-display sets weight only: the short ID reads large, as the spec says */
 .dv-last { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding-block: 12px; }
 .dv-rowerr { padding-inline: 24px; }
 .dv-rowerr:empty { display: none; }
 .dv-kind { margin-inline-start: 6px; vertical-align: 1px; }
 #dv-ways .kr-detail p + p { margin-top: 2px; }
 .dv-shown p { margin: 0; }
-.dv-code { margin: 0; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; }
-@media (max-width: 639.98px) { .dv-form, .dv-form.pad, .dv-rowerr { padding-inline: 16px; } }
+.dv-code { margin: 0; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; font-size: 40px; }
+@media (max-width: 639.98px) { .dv-id { font-size: 26px; } .dv-code { font-size: 34px; } .dv-form, .dv-form.pad, .dv-rowerr { padding-inline: 16px; } }
