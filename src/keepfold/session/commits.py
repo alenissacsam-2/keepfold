@@ -147,19 +147,15 @@ def _withhold_secrets(top: str, paths: list[str], withheld: list[str]) -> list[s
 
 
 def _snapshot_changes(
-    vault: Vault, mine, exclude, before: str | None, keep_private: bool
-) -> tuple[str, list[str], list[str], dict] | None:
-    """Under the vault lock: (the repo's top folder, the changed paths that are `mine`, the other
-    changed paths to commit first, a stat key per path), or None when there is nothing to commit
-    now (not a repo, no change, a revert or merge in progress). See `_commit` for the rules."""
-    top = git_run._gitz(vault.root, "rev-parse", "--show-toplevel")
-    if top.returncode:
-        return None
-    top = top.stdout.strip()
+    vault: Vault, top: str, pre: str, mine, exclude, before: str | None, keep_private: bool
+) -> tuple[list[str], list[str], dict] | None:
+    """Under the vault lock: (the changed paths that are `mine`, the other changed paths to commit
+    first, a stat key per path), or None when nothing changed. `top` and `pre` are the repo's top
+    folder and the vault's prefix in it (`_repo`). Only `git status` runs here: each git process
+    takes ~0.8 s to start on Windows, and writers wait 5 s for the lock. See `_commit`."""
     from keepfold.browse.forget import PRIVATE_IGNORE
 
     status = git_run._gitz(top, "status", "--porcelain", "-z", "--untracked-files=all")
-    pre = git_run._gitz(vault.root, "rev-parse", "--show-prefix").stdout.strip()
     # A private browse page still in the index (staged, or tracked before the ignore
     # line) is never committed; `untrack_private` takes it out of the index. With
     # `git.private_browsing` on, the owner chose to commit it like any other page.
@@ -172,16 +168,23 @@ def _snapshot_changes(
     ]
     if status.returncode or not changed:
         return None
-    if busy := git_busy(vault.root):
-        log.warning("vault commit skipped (%s); finish or abort it in git first", busy)
-        return None
     ours, other = changed, []
     if mine is not None:
         keys = {pre + r for r in _rel(vault, mine)}
         skip = {pre + r for r in _rel(vault, exclude)}
         ours = [c for c in changed if c in keys]
         other = [c for c in changed if c not in keys and c not in skip] if before else []
-    return top, ours, other, {c: _stat(top, c) for c in ours + other}
+    return ours, other, {c: _stat(top, c) for c in ours + other}
+
+
+def _repo(vault: Vault) -> tuple[str, str] | None:
+    """(the repo's top folder, the vault's prefix in it) from one git call, or None when the vault
+    is not in a repo."""
+    r = git_run._gitz(vault.root, "rev-parse", "--show-toplevel", "--show-prefix")
+    if r.returncode:
+        return None
+    top, _, pre = r.stdout.strip("\n").partition("\n")
+    return top.strip(), pre.strip()
 
 
 def _find_commit(top: str, message: str) -> str | None:
@@ -209,12 +212,18 @@ def _commit(
     enabled, keep_private = git_run.git_choice()
     if not enabled:  # the owner's choice: no history; an existing .git is left as it is
         return None
+    if (repo := _repo(vault)) is None:  # these git calls need no lock: they read no page
+        return None
+    top, pre = repo
     with vault.lock():
-        snapshot = _snapshot_changes(vault, mine, exclude, before, keep_private)
+        snapshot = _snapshot_changes(vault, top, pre, mine, exclude, before, keep_private)
     if snapshot is None:
         return None
-    top, ours, other, stats = snapshot
-    # The lock covered only the snapshot and the path lists; the scan, add and commit run
+    if busy := git_busy(vault.root):  # a revert or merge in progress: git would refuse anyway
+        log.warning("vault commit skipped (%s); finish or abort it in git first", busy)
+        return None
+    ours, other, stats = snapshot
+    # The lock covered only `git status` and the path lists; the scan, add and commit run
     # on those exact paths outside it, so other writers never wait on git. A file another
     # writer changed meanwhile (its stat differs from the snapshot's) is dropped right before
     # the add and stays modified for its owner's next commit, so this commit never holds

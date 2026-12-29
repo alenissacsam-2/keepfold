@@ -425,6 +425,24 @@ def test_commit_runs_git_add_and_commit_outside_the_vault_lock(root, monkeypatch
     assert git(root, "status", "--porcelain").strip() == "M inbox.md"  # not in the snapshot
 
 
+def test_commit_holds_the_vault_lock_for_one_git_call_only(root, monkeypatch):
+    """Every git process costs ~0.8 s to start on Windows (3-8 s under CI load), and a writer waits
+    5 s for the lock: the snapshot ran 5 git calls under it, so `keepfold dashboard` beside the
+    open app failed with vault_locked. Only `git status` needs the lock; the repo's top folder,
+    its prefix and the revert/merge check do not."""
+    real, under = sm_mod.git_run._run_git, []
+
+    def spy(cmd, input=None):
+        if (root / ".keepfold" / "lock").exists():
+            under.append(cmd[cmd.index("-C") + 2 :][:1])  # the git subcommand
+        return real(cmd, input=input)
+
+    monkeypatch.setattr(sm_mod.git_run, "_run_git", spy)
+    (root / "clean.md").write_text("a hand edit\n", encoding="utf-8")
+    assert sm_mod._commit(Vault(root), "keepfold: test")
+    assert under == [["status"]]
+
+
 def test_a_file_rewritten_after_the_snapshot_stays_out_of_the_commit(root, monkeypatch):
     """Race: session B rewrites a file between A's snapshot and A's add. Its text must not
     land in A's commit, or `undo A` would revert B's text."""
