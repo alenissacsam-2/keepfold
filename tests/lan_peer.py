@@ -6,6 +6,7 @@ Runs as the device whose keys are in <home> (a temp home with the file credentia
 in as `Path.home`; never the real one), listens on 127.0.0.1 with a free port and prints `PORT <n>`.
 Then reads one command per line on stdin and answers each with `OK` or `ERR <code>`:
     window                  open the pairing window
+    responder               answer pair probes on 127.0.0.1 (the app's look finds this peer)
     idle                    wait until no round of this vault is running
     code <kid>              print the session code shown for a guest
     approve <kid> <code>    approve a waiting device (`pairing.approve`); `OK <joined code>` for a
@@ -34,11 +35,18 @@ def main(home: Path, vault_path: Path, relay_path: Path) -> None:
     server = srv.Server(vault, port=0, host="127.0.0.1", folder=relay_path).start()
     print(f"PORT {server.port}", flush=True)
     done: dict = {}
+    responders: list = []
     for line in sys.stdin:
         cmd, *args = line.split()
         try:
             if cmd == "window":
                 server.open_pair_window()
+            elif cmd == "responder":  # answer pair probes, on loopback only (never a broadcast)
+                from keepfold.sync.lan import discover
+
+                responders.append(
+                    discover.Responder(server, bind="127.0.0.1", pair_only=True).start()
+                )
             elif cmd == "idle":  # wait until no round of this vault is running
                 with vault.job_lock(engine.LOCK, 120.0, "busy"):
                     pass
@@ -63,6 +71,8 @@ def main(home: Path, vault_path: Path, relay_path: Path) -> None:
             done = {}
         except VaultError as e:
             print(f"ERR {e.code}", flush=True)
+    for r in responders:
+        r.stop()
     server.stop()
 
 
