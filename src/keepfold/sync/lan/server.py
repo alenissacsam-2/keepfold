@@ -17,8 +17,11 @@ full house, a rate limit, a guest with no window) is a closed socket and nothing
 
 Address gate: before a byte is read, and again before a connection is made (`client`), the peer
 address must be in the private ranges, in `sync.lan.allow`, or in an overlay range when
-`sync.lan.overlay` is on. Limits: 4 sessions, a handshake deadline, an idle deadline, 2 GiB a
-session, a backoff per address after repeated failed handshakes, and guest rate limits."""
+`sync.lan.overlay` is on. Limits: 4 sessions, a handshake deadline (and 2 s for its first bytes),
+an idle deadline, 2 GiB a session, a backoff per address (per /64 for IPv6) after repeated failed
+handshakes, and guest rate limits (a guest session ends with its pairing window, after 2 minutes
+or 12 requests). A listener that was started while `sync.lan.listen` was on stops itself when the
+switch (or Local model only) turns it off."""
 
 from __future__ import annotations
 
@@ -38,7 +41,7 @@ from pathlib import Path
 
 from keepfold import devicekeys as dk
 from keepfold import egress, taint
-from keepfold.vault import Vault, VaultError
+from keepfold.vault import Vault, VaultError, invalid
 
 from .. import engine, mirror, pairing, relay
 from . import channel
@@ -58,6 +61,9 @@ BACKOFF_WINDOW = 600.0  # ... within this many seconds ...
 BACKOFF_BAN = 600.0  # ... and the address is refused for this long
 GUEST_GAP = 3.0  # seconds between two pair-guest attempts
 GUEST_MAX = 20  # pair-guest attempts in one window
+GUEST_SESSION = 120.0  # seconds one guest session may last (a guest needs seconds)
+GUEST_REQUESTS = 12  # requests one guest session may make (LIST, 3 GETs, PUT, DONE, a resume)
+FIRST_BYTES = 2.0  # seconds a new connection has to send the first bytes of its handshake
 PENDING_PUT_MAX = 16 << 10
 PAIR_WINDOW = 600.0  # seconds a pairing window stays open
 INBOX_TTL = 3600.0  # an inbox left by a dropped session is deleted after an hour
@@ -125,6 +131,17 @@ def address_ok(host: str, cfg: Settings, *, pairing: bool = False) -> bool:
     return any(ip in n for n in (*cfg.allow, *(OVERLAY if cfg.overlay else ())))
 
 
+def net_key(host: str) -> str:
+    """What the backoff counts `host` as: its address (IPv4), or its /64 (IPv6), since one network
+    hands out any number of IPv6 addresses."""
+    ip = parse_address(host)
+    if ip is None:
+        return host
+    if ip.version == 6:
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return str(ip)
+
+
 # ---- wire helpers (the client uses them too) -----------------------------------------------------
 
 
@@ -176,7 +193,7 @@ def session_code(ch: channel.Channel) -> str:
 
 
 class Limits:
-    """Session slots, the per-address backoff and the pairing window with its guest limits. One
+    """Session slots, the per-network backoff and the pairing window with its guest limits. One
     lock; `clock` is replaced in tests."""
 
     def __init__(self, clock=time.monotonic):
@@ -189,6 +206,10 @@ class Limits:
         self._guests = 0
         self._guest_at = -GUEST_GAP
         self._guest_busy = False
+        self._epoch = 0  # +1 whenever a window opens or closes: a guest session belongs to one
+        self._guest_tok = 0
+        self._guest_until = 0.0
+        self._guest_reqs = 0
 
     def take_slot(self) -> bool:
         with self._lock:
@@ -202,12 +223,13 @@ class Limits:
             self._slots = max(0, self._slots - 1)
 
     def blocked(self, host: str) -> bool:
+        host = net_key(host)
         with self._lock:
             return self._banned.get(host, 0.0) > self._clock()
 
     def failed(self, host: str) -> None:
-        """A handshake from `host` did not succeed."""
-        now = self._clock()
+        """A handshake from `host` (its /64 for IPv6) did not succeed."""
+        host, now = net_key(host), self._clock()
         with self._lock:
             recent = [t for t in self._fails.get(host, []) if now - t < BACKOFF_WINDOW] + [now]
             self._fails[host] = recent
@@ -216,15 +238,24 @@ class Limits:
                 self._fails.pop(host)
             if len(self._fails) > 1024:  # a scan from many addresses must not grow this forever
                 self._fails = {h: ts for h, ts in self._fails.items() if now - ts[-1] < 60}
+            if len(self._banned) > 1024:
+                self._banned = {h: end for h, end in self._banned.items() if end > now}
 
     def open_window(self, seconds: float = PAIR_WINDOW) -> None:
         with self._lock:
             self._window_end = self._clock() + seconds
             self._guests = 0
+            self._new_epoch()
 
     def close_window(self) -> None:
         with self._lock:
             self._window_end = 0.0
+            self._new_epoch()
+
+    def _new_epoch(self) -> None:
+        """A guest session ends with its window: its slot frees now, its next request is refused."""
+        self._epoch += 1
+        self._guest_busy = False
 
     def window_open(self) -> bool:
         with self._lock:
@@ -235,19 +266,40 @@ class Limits:
         with self._lock:
             return max(0.0, self._window_end - self._clock())
 
-    def guest_begin(self) -> bool:
-        """A guest finished its handshake: one at a time, one attempt in 3 s, 20 per window."""
+    def guest_begin(self) -> int:
+        """A guest finished its handshake: one at a time, one attempt in 3 s, 20 per window. The
+        session's token (truthy), or 0 when refused; the session passes it to `guest_request` and
+        `guest_end`. It lasts at most `GUEST_SESSION` seconds, the window and `GUEST_REQUESTS`."""
         now = self._clock()
         with self._lock:
             if self._guest_busy or now - self._guest_at < GUEST_GAP or self._guests >= GUEST_MAX:
-                return False
+                return 0
             self._guest_busy, self._guest_at = True, now
             self._guests += 1
-            return True
+            self._guest_tok = self._epoch + 1
+            self._guest_until = now + min(GUEST_SESSION, max(0.0, self._window_end - now))
+            self._guest_reqs = 0
+            return self._guest_tok
 
-    def guest_end(self) -> None:
+    def guest_request(self, token: int) -> bool:
+        """May the guest session `token` make another request? Not after its window closed (or was
+        reopened), its deadline or its request cap."""
+        now = self._clock()
         with self._lock:
-            self._guest_busy = False
+            self._guest_reqs += 1
+            return (
+                token == self._guest_tok == self._epoch + 1
+                and now < self._guest_until
+                and now < self._window_end
+                and self._guest_reqs <= GUEST_REQUESTS
+            )
+
+    def guest_end(self, token: int = 0) -> None:
+        """The guest session is over (every way out). A session whose window already ended does not
+        free the slot of the next window's guest."""
+        with self._lock:
+            if token in (0, self._guest_tok):
+                self._guest_busy = False
 
 
 # ---- a debounced round after a DONE --------------------------------------------------------------
@@ -284,8 +336,8 @@ def _fire(vault: Vault, folder: Path) -> None:
 class Session:
     """The verbs for one authenticated channel. `guest` is the guest's kid for a mode 1 session."""
 
-    def __init__(self, ch: channel.Channel, srv: Server, inbox: Path):
-        self.ch, self.srv, self.dir = ch, srv, inbox
+    def __init__(self, ch: channel.Channel, srv: Server, inbox: Path, token: int = 0):
+        self.ch, self.srv, self.dir, self.token = ch, srv, inbox, token
         self.guest = ch.peer_kid if ch.mode == channel.GUEST else None
         self.budget = Budget()
 
@@ -301,6 +353,8 @@ class Session:
 
     def _one(self) -> bool:
         req = recv_json(self.ch)
+        if self.guest is not None and not self.srv.limits.guest_request(self.token):
+            raise ChannelError("window")  # its window, deadline or request cap is over
         verb = req.get("v")
         if verb == "LIST":
             self._list()
@@ -446,6 +500,9 @@ class Server:
         self._sock: socket.socket | None = None
         self._stop = threading.Event()
         self._responder = None
+        # started with the egress switch on: it is read again at every accept (tests that build a
+        # Server with the switch off are not guarded)
+        self._guarded = egress.allowed(MODULE)
 
     def start(self) -> Server:
         self._sock = _listen(self.host, self.port)
@@ -474,43 +531,59 @@ class Server:
             try:
                 conn, addr = self._sock.accept()
             except TimeoutError:
-                continue
+                conn, addr = None, ("", 0)
             except OSError:
                 return
+            if self._switched_off():
+                if conn is not None:
+                    conn.close()
+                return
+            if conn is None:
+                continue
             host = str(addr[0])
-            if (
-                not address_ok(host, self.cfg)
-                or self.limits.blocked(host)
-                or not self.limits.take_slot()
-            ):
+            if not self._admit(host):
                 conn.close()
                 continue
             threading.Thread(target=self._session, args=(conn, host), daemon=True).start()
 
+    def _switched_off(self) -> bool:
+        """The switch this listener started under is off now: stop it (True)."""
+        if not self._guarded or egress.allowed(MODULE):
+            return False
+        log.info("lan: the switch is off, the listener stops")
+        self.stop()
+        return True
+
+    def _admit(self, host: str) -> bool:
+        """The address gate, the backoff and a session slot (taken here, freed by `_session`)."""
+        if not address_ok(host, self.cfg) or self.limits.blocked(host):
+            return False
+        return self.limits.take_slot()
+
     def _session(self, conn: socket.socket, host: str) -> None:
-        guest = False
+        token = 0
         try:
             window = self.limits.window_open() and address_ok(host, self.cfg, pairing=True)
             try:
-                ch = channel.respond(conn, self.vault, pair_window_open=window)
+                ch = channel.respond(_EarlySock(conn), self.vault, pair_window_open=window)
             except ChannelError:
                 self.limits.failed(host)
                 return
             if ch.peer_kid == self.me:  # a reflection: this device talking to itself
                 ok = False
             elif ch.mode == channel.GUEST:
-                guest = self.limits.guest_begin()
-                ok = guest
+                token = self.limits.guest_begin()
+                ok = bool(token)
             else:
                 ok = ch.listed
             if ok:
                 self._clean_inbox()
-                Session(ch, self, self.inbox / secrets.token_hex(8)).run()
+                Session(ch, self, self.inbox / secrets.token_hex(8), token).run()
             else:
                 ch.close()
         finally:
-            if guest:
-                self.limits.guest_end()
+            if token:
+                self.limits.guest_end(token)
             self.limits.free_slot()
 
     def _clean_inbox(self) -> None:
@@ -520,6 +593,33 @@ class Server:
             return
         for p in old:
             shutil.rmtree(p, ignore_errors=True)
+
+
+_M1_LEN = channel._M1_LEN  # noqa: SLF001
+
+
+class _EarlySock:
+    """A connection whose first handshake message must arrive within `FIRST_BYTES`: a client that
+    sends nothing cannot hold one of the 4 slots for the whole handshake deadline."""
+
+    def __init__(self, sock: socket.socket):
+        self._s, self._end, self._got = sock, time.monotonic() + FIRST_BYTES, 0
+
+    def settimeout(self, value: float | None, /) -> None:
+        if self._got < _M1_LEN and value is not None:
+            value = max(0.001, min(value, self._end - time.monotonic()))
+        self._s.settimeout(value)
+
+    def recv(self, n: int, /) -> bytes:
+        data = self._s.recv(n)
+        self._got += len(data)
+        return data
+
+    def sendall(self, data: bytes, /) -> None:
+        self._s.sendall(data)
+
+    def close(self) -> None:
+        self._s.close()
 
 
 def _listen(host: str | None, port: int) -> socket.socket:
@@ -552,8 +652,8 @@ def start_if_enabled(vault: Vault) -> Server | None:
     """Start the listener when `sync.lan.listen` is on (and sync is set up and this device is
     enrolled); None otherwise. The app calls this at start and when the switch changes."""
     global _current
-    if _current is not None or not egress.allowed(MODULE, stamp=True):
-        return _current
+    if current() is not None or not egress.allowed(MODULE, stamp=True):
+        return current()
     try:
         _current = Server(vault).start()
     except (VaultError, OSError) as e:
@@ -562,8 +662,8 @@ def start_if_enabled(vault: Vault) -> Server | None:
 
 
 def current() -> Server | None:
-    """The listener `start_if_enabled` started, or None."""
-    return _current
+    """The listener `start_if_enabled` started, or None (also after it stopped itself)."""
+    return _current if _current is not None and not _current._stop.is_set() else None  # noqa: SLF001
 
 
 def local_addresses(port: int) -> list[str]:
@@ -594,10 +694,16 @@ def stop() -> None:
 
 
 def serve_forever(vault: Vault, port: int | None = None, *, host: str | None = None) -> None:
-    """A foreground listener (`keepfold sync serve`) until Ctrl-C."""
+    """A foreground listener (`keepfold sync serve`) until Ctrl-C or until the switch turns off.
+    Refused (`VaultError`) while `sync.lan.listen` is off or Local model only is on."""
+    if not egress.allowed(MODULE, stamp=True):
+        raise invalid(
+            "Same-network sync is off (`keepfold sync lan on` turns it on), or Local model only "
+            "is on, so this cannot listen."
+        )
     server = Server(vault, port=port, host=host).start()
     try:
-        while True:
+        while not server._stop.is_set():  # noqa: SLF001
             time.sleep(1)
     except KeyboardInterrupt:
         pass
