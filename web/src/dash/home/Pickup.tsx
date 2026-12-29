@@ -23,7 +23,7 @@ export default function Pickup() {
     <MTile as="section" className="hm-pickup" aria-labelledby="pick-h" {...arrive}>
       <div>
         <h2 id="pick-h" className="t-label">{t('Pick up')}</h2>
-        <p id="pick-t" className="t-title hm-pick-t" data-user-content>{pageTitle(p.title, p.body)}</p>
+        <p id="pick-t" className="t-title hm-pick-t" data-user-content>{pageTitle(p.title, p.body, p.said)}</p>
         <p className="hm-when">{[kindWord(p.kind), when].filter(Boolean).join(', ')}</p>
       </div>
       <Btn variant="secondary" aria-describedby="pick-t" onClick={(e) => readerBus.open(p.id, e.currentTarget)}>{t('Continue')}</Btn>

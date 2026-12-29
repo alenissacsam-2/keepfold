@@ -54,7 +54,7 @@ const calm = (all: Kept[], limit: number) => [...all.filter((k) => k.kind !== 'r
 /** The newest pages: by the stamp the brain first saw them (brain.nodes.added), else the pages saved today, else the most recently dated. A source that
  *  holds only digests gives way to the next one; digests alone show only when nothing else was kept. */
 export function keptItems(h: Home, byId: Map<string, Page>, limit = 4): Kept[] {
-  const add = (p: Page, ts: string | null): Kept => ({ id: p.id, title: pageTitle(p.title, p.body), kind: p.kind, source: p.source ? String(p.source) : null, ts });
+  const add = (p: Page, ts: string | null): Kept => ({ id: p.id, title: pageTitle(p.title, p.body, p.said), kind: p.kind, source: p.source ? String(p.source) : null, ts });
   const added = h.brain?.nodes?.added as Record<string, string> | undefined;
   const dated = (p: Page) => String(p.updated || p.date || '');
   const sources: (() => Kept[])[] = [

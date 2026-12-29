@@ -8,7 +8,7 @@ import { BLOB, LIVE } from './mode';
 import { sameScene } from './brain/sameScene';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export type Page = { id: string; title: string; kind: string; cluster?: string | null; summary?: string | null; body?: string; tags?: string[]; props?: Record<string, any>; [k: string]: any };
+export type Page = { id: string; title: string; kind: string; cluster?: string | null; summary?: string | null; body?: string; excerpt?: string; said?: string; tags?: string[]; props?: Record<string, any>; [k: string]: any };
 /** One learning path of dashboard.paths; concepts are ids, joined with graph.nodes by study/paths.ts. */
 export type PathRow = {
   id: string; kind: 'placement' | 'plan' | 'coursework'; title: string; summary?: string | null; status: string; deadline?: string | null; days_left?: number | null;

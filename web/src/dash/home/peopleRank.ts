@@ -1,8 +1,8 @@
 // Who matters now, for Home's People tile: a plain function over the pages already in the Home payload (no route, no new data).
 // A person is "in" a page when the page links to them (`links`) or names them (their full title, or a first name no one else shares) in its
-// title, summary or body. Only pages of the last week or month count, so a page a night run or an import touched does not rank anyone.
+// title, summary or body (the live app's rows carry only the body's opening, `excerpt`). Only pages of the last week or month count, so a page a night run or an import touched does not rank anyone.
 
-type P = { id: string; title: string; kind: string; summary?: string | null; body?: string; links?: string[] | null; date?: string | null; updated?: string | null };
+type P = { id: string; title: string; kind: string; summary?: string | null; body?: string; excerpt?: string; links?: string[] | null; date?: string | null; updated?: string | null };
 export type Ranked<T extends P = P> = { page: T; week: number; month: number; linked: number };
 
 const DAY_MS = 864e5;
@@ -38,7 +38,7 @@ export function rankPeople<T extends P>(pages: T[], today: string, hidden: Reado
     const near = age < 30 && age > -2; // a page dated a day or two ahead (a plan) still counts as now
     const named = new Set<string>(p.links ?? []);
     const linkedHere = new Set(named);
-    if (near && re) for (const m of `${p.title}\n${p.summary ?? ''}\n${p.body ?? ''}`.matchAll(re)) { const id = names.get(m[1].toLowerCase()); if (id) named.add(id); }
+    if (near && re) for (const m of `${p.title}\n${p.summary ?? ''}\n${p.body ?? p.excerpt ?? ''}`.matchAll(re)) { const id = names.get(m[1].toLowerCase()); if (id) named.add(id); }
     for (const id of named) {
       const c = tally.get(id);
       if (!c) continue;

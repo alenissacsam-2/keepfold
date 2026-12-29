@@ -23,10 +23,10 @@ export function nextText(due: unknown, today: string): string {
   return n > 0 ? tn(n, 'refresh in {n} day', 'refresh in {n} days') : n === 0 ? t('refresh due today') : tn(-n, 'due since {n} day', 'due since {n} days');
 }
 
-// the pages that link to one page, each with the line that does (the first one), computed once per page list
+// the pages that link to one page, each with the line that does (the first one: `lines`, from the server, when the rows carry no body), computed once per page list
 type Back = { p: Page; line: string };
 const backs = new WeakMap<Page[], Map<string, Page[]>>();
-export function backlinks(home: Home, id: string): Back[] {
+export function backlinks(home: Home, id: string, lines: Record<string, string> = {}): Back[] {
   let by = backs.get(home.pages);
   if (!by) {
     by = new Map();
@@ -35,7 +35,7 @@ export function backlinks(home: Home, id: string): Back[] {
   }
   const marks = ['[[' + id + ']]', '[[' + id + '|', '[[' + id + '#'];
   return (by.get(id) ?? []).map((p) => ({
-    p, line: String(p.body ?? '').split('\n').find((l) => marks.some((k) => l.includes(k)))?.replace(/^[\s>#*+-]+/, '').slice(0, 240) ?? '',
+    p, line: lines[p.id] ?? String(p.body ?? '').split('\n').find((l) => marks.some((k) => l.includes(k)))?.replace(/^[\s>#*+-]+/, '').slice(0, 240) ?? '',
   }));
 }
 

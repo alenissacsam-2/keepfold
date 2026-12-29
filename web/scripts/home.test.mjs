@@ -72,3 +72,15 @@ test('a page with no day, and a bad today, rank no one and break nothing', () =>
   assert.equal(rankPeople(pages, 'x').length, 4);
   assert.deepEqual(rankPeople([], '2026-12-23'), []);
 });
+
+// The live app's rows carry no body: `said` names a chat, `excerpt` is the opening that a mention is read from.
+test('a live row names a chat by the server\'s `said` and still reads a snapshot\'s body', () => {
+  assert.equal(pageTitle('Gemini CLI chat 2026-12-21', undefined, 'Fix the login bug on'), 'Fix the login bug on');
+  assert.equal(pageTitle('Keepfold architecture', undefined, 'Fix the login bug'), 'Keepfold architecture'); // only a generic title is replaced
+  assert.equal(pageTitle('Gemini CLI chat 2026-12-21', undefined, ''), 'Gemini CLI chat 2026-12-21');
+});
+
+test('a mention is read from the excerpt when the row has no body', () => {
+  const pages = [person('meera', 'Meera Nair'), { id: 'n1', title: 'n1', kind: 'note', date: '2026-12-22', excerpt: 'Went through BFS with Meera Nair.', links: [] }];
+  assert.equal(rankPeople(pages, '2026-12-23').find((x) => x.page.id === 'meera').week, 1);
+});
