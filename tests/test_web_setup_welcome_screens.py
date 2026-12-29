@@ -475,7 +475,10 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
             ),
             ev(posted("/api/connect/restart")),
             click("#confirm-ok"),
-            uw(posted("/api/connect/restart") + ".length > 0", 8000),
+            uw(
+                "[...document.querySelectorAll('#wg-body .wg-found .kr-row .kr-detail')].some((d) => d.textContent === 'X restarted.')",
+                8000,
+            ),  # wait for the final row, not the POST (a slow runner read the row before the job finished)
             ev(posted("/api/connect/restart")),
             ev(
                 "[...document.querySelectorAll('#wg-body .wg-found .kr-row')].map((r) => [r.querySelector('.kr-detail').textContent, (r.querySelector('.kr-acts') || {}).textContent])"
