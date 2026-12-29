@@ -199,7 +199,7 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
                 "hm",
                 f"(() => {{ const t = new Date({NIGHT_PASSES} * 1000); return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); }})()",
             ),
-            click("button[aria-label^='Undo last night']"),
+            click("button[aria-label^='Undo last night']", DIALOG_OPEN),
             until(DIALOG_OPEN),
             N(
                 "confirm",
