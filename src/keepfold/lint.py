@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import hashlib
 import re
 from collections import Counter
 from collections.abc import Callable, Mapping
@@ -153,15 +154,39 @@ def stale_lesson(n, by_id: dict[str, list], used: dict, now: dt.datetime) -> str
     return ""
 
 
+# Pure per-page work, kept by a digest of the text it reads (so an edited page misses and a page
+# that did not change costs one hash, not a regex pass): name -> digest -> answer. Cleared whole
+# when one grows past _MEMO_MAX answers (a few hundred bytes each).
+_MEMO_MAX = 50_000
+_MEMOS: dict[str, dict] = {"links": {}, "undated": {}, "mention": {}}
+
+
+def _kept(name: str, text: str, make, salt: bytes = b""):
+    """`make()`, the pure answer for `text` (and `salt`), kept in `_MEMOS[name]`."""
+    memo = _MEMOS[name]
+    key = hashlib.blake2b(text.encode("utf-8", "surrogatepass"), digest_size=16, key=salt).digest()
+    try:
+        return memo[key]
+    except KeyError:
+        if len(memo) >= _MEMO_MAX:
+            memo.clear()
+        memo[key] = out = make()
+        return out
+
+
 def _out_edges(fields: Mapping, body: str) -> tuple[set[str], set[str]]:
     """(valid-id targets from frontmatter edges, raw wikilink targets from the body)."""
     fm = {t for k in EDGE_KEYS if k in fields for t in _edge_targets(fields[k])}
+    return fm, set(_kept("links", body, lambda: _body_links(body)))
+
+
+def _body_links(body: str) -> frozenset[str]:
     # [[people/x]] (the people hub's form) is the person note x
     # TOKEN_RE skips fenced blocks and inline code, as Obsidian does
     raw = (
         _tgt(m["t"]) for m in TOKEN_RE.finditer(body if "[[" in body else "") if m["t"] is not None
     )  # no `[[`: no link token to scan for
-    return fm, {logical(t).removeprefix(PREFIX) for t in raw if t}
+    return frozenset(logical(t).removeprefix(PREFIX) for t in raw if t)
 
 
 def lint_report(
@@ -273,7 +298,7 @@ class _Pages:
             edges=edges,
             inbound=inbound,
             mention=mention,
-            scan=_mention_scanner(mention) if mention else None,
+            scan=_kept_scanner(mention) if mention else None,
             used=used,
             people=people,
         )
@@ -358,7 +383,11 @@ def _is_imported(n) -> bool:
 
 def _check_undated_fact(found: _Findings, n) -> None:
     """A price, version or "currently" line with no date, on a page the user wrote."""
-    if n.kind in KINDS and not _is_imported(n) and (line := undated_fact(n.body)):
+    if (
+        n.kind in KINDS
+        and not _is_imported(n)
+        and (line := _kept("undated", n.body, lambda: undated_fact(n.body)))
+    ):
         found.add("undated_fact", n.id, f"'{line}' has no date, so it cannot be told stale")
 
 
@@ -655,6 +684,14 @@ def _mention_scanner(mention):
         return {m[0]: m.span() for m in fast.finditer(low)}
 
     return scan
+
+
+def _kept_scanner(mention):
+    """`_mention_scanner(mention)`, each text's answer kept under the title set's pattern: the
+    scan of one page is a function of its text and the pattern alone. The answer is shared."""
+    scan = _mention_scanner(mention)
+    salt = hashlib.blake2b(mention[0].pattern.encode("utf-8"), digest_size=16).digest()
+    return lambda text: _kept("mention", text, lambda: scan(text), salt)
 
 
 def _trie_alt(words) -> str:

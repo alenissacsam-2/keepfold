@@ -167,16 +167,21 @@ def added_days(events) -> dict[str, dt.date]:
     return out
 
 
-def resurface(vault: Vault, today: str, limit: int = 3, events=None, created_of=None) -> list[dict]:
+def resurface(
+    vault: Vault, today: str, limit: int = 3, events=None, created_of=None, *, notes=None
+) -> list[dict]:
     """Ideas due to be shown again, most overdue first. Permanent notes, decisions, and
     resources with a summary; each shown n times waits INTERVALS[n] days after the last time,
     the first time counted from the day the page was added (a harvested page keeps its old
-    `date`), else `created` (or `created_of`, a caller's memo of it)."""
+    `date`), else `created` (or `created_of`, a caller's memo of it). `notes`:
+    `list(read_notes(vault))`, when the caller has walked the pages already."""
     events = list(EventLog(vault).iter_events() if events is None else events)
     items = (
         (n, kind)
         for kind in ("note", "decision", "resource")
-        for n in read_notes(vault, kind)
+        for n in (
+            read_notes(vault, kind) if notes is None else (x for x in notes if x.kind == kind)
+        )
         if not is_private(n)
     )
     return _due_ideas(items, today, limit, events, created_of or created)

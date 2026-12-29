@@ -14,6 +14,7 @@ from datetime import date
 
 from keepfold import flags, levels
 from keepfold.catalog import Catalog
+from keepfold.events import EventLog
 from keepfold.levels import ConceptState
 from keepfold.levels.accumulator import real_question
 from keepfold.planner.assessments import exam_concepts
@@ -65,6 +66,32 @@ def current_states(
     return levels.replay(
         vault, today=today, events=events, high_retention=exam_concepts(vault, catalog, today)
     )
+
+
+_OVER_LOG: dict = {}  # (vault root, today, upto) -> (what it was folded from, the answer)
+
+
+def states_over_log(vault, today: str, catalog, events: list[dict], upto: str | None = None):
+    """`current_states(vault, today, catalog, events)` for `events` = the vault's whole log as
+    `EventLog.iter_events` gave it, or only those dated `upto` or earlier. A fold of explicit
+    events is never kept by the fold cache, and the reflect pack and the week summary each fold
+    the log twice (5 s of 7 at 7k pages): this keeps the answer while the log (its view's digest
+    and ledger), the exam set and the problems' concepts are the same. Read the answer, never
+    change it. Events that are not the whole log are folded as given."""
+    view = EventLog(vault).view()
+    if len(events) != view.n:
+        return current_states(vault, today, catalog, _upto(events, upto))
+    high = frozenset(exam_concepts(vault, catalog, today))
+    stamp = (view.token, view.digest(), high, repr(levels.problem_concepts(vault)))
+    slot = (vault.root, today, upto)
+    hit = _OVER_LOG.get(slot)
+    if hit is None or hit[0] != stamp:
+        hit = _OVER_LOG[slot] = (stamp, current_states(vault, today, catalog, _upto(events, upto)))
+    return hit[1]
+
+
+def _upto(events: list[dict], upto: str | None) -> list[dict]:
+    return events if upto is None else [e for e in events if str(e.get("day", "")) <= upto]
 
 
 def fresh_unchecked(states, day: date | str) -> list[str]:

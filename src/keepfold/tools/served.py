@@ -254,8 +254,8 @@ class Served(EngineHost):
         mine = sum(t in waiting for t in set(self.proposed))
         return max(0, min(HARVEST_CAP - mine, HARVEST_WAIT - len(waiting)))
 
-    def _resurface_rows(self, limit: int) -> list[dict]:
-        rows = loops.resurface(self.vault, local_day(self._now()), limit)
+    def _resurface_rows(self, limit: int, notes: list | None = None) -> list[dict]:
+        rows = loops.resurface(self.vault, local_day(self._now()), limit, notes=notes)
         return [
             {
                 **r,
