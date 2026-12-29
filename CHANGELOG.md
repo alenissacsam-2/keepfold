@@ -70,6 +70,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Fixed
 
+- A note you added to Keepfold keeps the day you added it, even after a sync to another computer or a restore rewrites its file. Searches by date ("this week", since/until) and Chat used the file's last-write day, so every such note looked new on the second computer. A note you typed in another editor is still dated by its file.
 - A Chinese title or alias is found by the title lookup that stops a duplicate page (`title_matches`); before, a Han title never matched.
 - A crash while an AI app saved a line about you can no longer leave that line looking like you typed it. Keepfold now records the change first and the line second, and finishes or cancels a half-done save the next time it opens the vault.
 - A progress toast no longer times out, and a failed result stays on screen.
