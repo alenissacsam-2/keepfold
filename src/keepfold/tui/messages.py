@@ -135,6 +135,28 @@ STRINGS = {
     "keys.grade": "grade the card",
     "keys.leave": "leave study",
     "keys.quit": "quit",
+    # --- search page ---
+    "search.placeholder": "Search your memory\u2026",
+    "search.hint.select": "select",
+    "search.hint.open": "open in the app",
+    "search.hint.clear": "clear",
+    "search.head.recent": "recent pages",
+    "search.head.busy": "searching\u2026",
+    "search.head.one": "1 match in {ms} ms \u00b7 {how} \u00b7 {scope}",
+    "search.head.many": "{n} matches in {ms} ms \u00b7 {how} \u00b7 {scope}",
+    "search.none": "No matches for \u201c{q}\u201d.",
+    "search.none.hint": "Try fewer words, or ask in a sentence with /recall.",
+    "search.empty": "No pages to show yet.",
+    "search.empty.hint": "Save something with /add and it shows up here.",
+    "search.noindex": "The search index is not built yet.",
+    "search.noindex.hint": "It builds itself in the background; try again in a moment.",
+    "search.error": "Search did not work ({problem}).",
+    "search.hub": "Search on the hub: press Enter",
+    "search.hub.todo": "Search on the hub is not in this build yet",
+    "search.opened": "Opened in the app",
+    "search.meta": "{kind} \u00b7 updated {when} \u00b7 {links}",
+    "search.links.one": "1 link",
+    "search.links.many": "{n} links",
 }
 
 
