@@ -393,6 +393,9 @@ def _start_threads(srv, app: App, idle: bool, echo, safe: bool) -> None:
     ).start()
     if WARM_STATUS:
         app.warm_status()
+        threading.Thread(
+            target=app.warm_routes, daemon=True, name="keepfold-app-warm-routes"
+        ).start()
         if app.entry() is not None:  # the first page: its brain built before the window asks
             threading.Thread(
                 target=app.warm_home, daemon=True, name="keepfold-app-warm-home"

@@ -167,6 +167,21 @@ class SystemRoutes(AppHost):
         self.warming = threading.Thread(target=warm, daemon=True, name="keepfold-app-warm-status")
         self.warming.start()
 
+    def warm_routes(self) -> None:
+        """The first reads of Copy details, Connect, Local model and Review, asked once in the
+        background after `warm_status`'s probes (those answer the Local model page too, so this
+        waits for them): each is seconds on a big vault, from subprocess probes (BitLocker,
+        `lms`, the GPU), the first imports and the folds, and each one's next read is kept or
+        warm. A failure is left to the page's own read; Home has its own (`warm_home`)."""
+        if self.warming not in (None, threading.current_thread()):
+            self.warming.join()
+        steps = [self.llm, self.status_report]
+        if self.entry() is not None:
+            steps = [self.connect, self.review_view, *steps]
+        for step in steps:
+            with contextlib.suppress(Exception):  # the page's own read reports a real problem
+                step()
+
     def _rooms(self) -> dict | None:
         """The Notes folder board's room-folders row: whether the vault is in the room folders,
         how many pages wait in old folders, and whether a move can be undone."""

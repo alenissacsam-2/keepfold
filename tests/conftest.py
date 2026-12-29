@@ -176,6 +176,7 @@ JOB_FREE = (
     "keepfold-app-updates",
     "keepfold-app-warm-home",
     "keepfold-app-warm-status",
+    "keepfold-app-warm-routes",
     "keepfold-app-http",
 )
 # the brain's threads after a prime answer (prefetch, the embedder warm-up): each one ends
