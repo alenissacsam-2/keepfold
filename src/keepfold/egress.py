@@ -49,7 +49,8 @@ REGISTRY: tuple[Egress, ...] = (
     ),
     Egress(
         "app/wizard.py",
-        "ollama.com, registry.ollama.ai, git-scm.com and LM Studio's catalogue",
+        "ollama.com, registry.ollama.ai, git-scm.com, github.com (Ollama's releases) and LM "
+        "Studio's catalogue",
         "the name of a local model to look up its size, and the downloads of Ollama, Git "
         "or a local model (through winget, Homebrew, ollama pull or lms get)",
         "only when you click Install, Download or Get in Setup or Local model",
@@ -57,21 +58,21 @@ REGISTRY: tuple[Egress, ...] = (
     ),
     Egress(
         "voice_memos.py",
-        "pypi.org and huggingface.co",
+        "pypi.org, files.pythonhosted.org, huggingface.co and Hugging Face's file hosts (hf.co)",
         "the faster-whisper package and the speech model for voice memos",
         "only when you run `keepfold model download --voice` or click its Download button",
         switch="click",
     ),
     Egress(
         "ann_usearch.py",
-        "pypi.org",
+        "pypi.org and files.pythonhosted.org",
         "the usearch package, which makes search fast in a very large vault",
         "only when you run `keepfold model download --ann`",
         switch="click",
     ),
     Egress(
         "gpu/pack.py",
-        "pypi.org",
+        "pypi.org and files.pythonhosted.org",
         "onnxruntime-gpu and NVIDIA's CUDA and cuDNN libraries (about 1.2 GB, once, into "
         "~/.keepfold/gpu), for embedding on an NVIDIA graphics card",
         "only when you run `keepfold model download --gpu`",
@@ -79,7 +80,7 @@ REGISTRY: tuple[Egress, ...] = (
     ),
     Egress(
         "semantic/model_load.py",
-        "huggingface.co",
+        "huggingface.co and Hugging Face's file hosts (hf.co)",
         "the search model you choose (Fast about 65 MB, Best for meaning about 200 MB, "
         "once, into ~/.keepfold/models) and, only if you force it with `keepfold model "
         "download nli --force`, the disagreement checker",
@@ -143,7 +144,7 @@ REGISTRY: tuple[Egress, ...] = (
         "sync/lan/server.py",
         "your paired devices on your own network",
         "encrypted sync bundles and the public device list, inside an encrypted connection",
-        "only while Sync on this network is on",
+        "only while Sync on this network is on, or while a pairing window you opened is open",
         switch="sync.lan.listen",
     ),
     Egress(
@@ -159,7 +160,8 @@ REGISTRY: tuple[Egress, ...] = (
         "sync/lan/discover.py",
         "your paired devices on your own network or overlay, and a broadcast on your network",
         "a broadcast probe only your own devices can recognise, and their short answer",
-        "only while looking for your devices on this network is on",
+        "only while looking for your devices on this network is on, or while a pairing window you "
+        "opened is open",
         switch="sync.lan.discover",
     ),
     Egress(
