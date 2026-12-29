@@ -78,6 +78,18 @@ class Api:
         finally:
             conn.close()
 
+    def setup_until(self, done, timeout: float = 60) -> dict:
+        """GET /api/setup until `done(setup)`, asking the runner probes again each time: the app
+        gives Ollama 0.5 s to answer, so a busy PC misses one and the page reads "not there" for
+        the 30 s the app keeps an answer. The last read when `timeout` passes."""
+        deadline = time.monotonic() + timeout
+        while True:
+            _, setup = self.call("GET", "/api/setup")
+            if done(setup) or time.monotonic() > deadline:
+                return setup
+            self.call("GET", "/api/status?fresh=1")  # "Check again": drops the kept answers
+            time.sleep(0.5)
+
     def job(self, method: str, path: str, body: dict, timeout: float = 60) -> dict:
         """Start a job and wait until it ends; its view (result or error)."""
         code, started = self.call(method, path, body)
@@ -181,11 +193,11 @@ def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
         assert code == 200 and st["first_run"] is False and st["vault"] == str(vault.resolve())
         job = api.job("POST", "/api/setup/vault", {"path": str(vault)})
         assert job["error"] is None and job["result"]["ok"], job
-        _, setup = api.call("GET", "/api/setup")
+        setup = api.setup_until(lambda s: s["vault"]["done"] and s["runner"]["ollama"]["serving"])
         assert setup["vault"]["done"] and setup["runner"]["ollama"]["serving"], setup["runner"]
         job = api.job("POST", "/api/setup/test", {"model": "2b", "runner": "ollama"})
         assert job["error"] is None and job["result"]["ok"], job
-        _, setup = api.call("GET", "/api/setup")
+        setup = api.setup_until(lambda s: s["test"]["done"])
         assert setup["test"] == {"done": True, "model": "qwen3.5:2b", "runner": "ollama"}
 
         data = chatgpt_zip(tmp_path / "exports").read_bytes()
