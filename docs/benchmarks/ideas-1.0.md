@@ -1300,3 +1300,24 @@ as apart already).
 Wall times: lifecycle current bm25 403 s, Fast 485 s; slot bm25 395 s, Fast 389 s; abstain current
 110 s, slot 130 s (timing numbers are not bar 5: the PC was busy). Raw files: `.bench/results/` of each
 worktree (git-ignored).
+
+## LIFEBENCH results (prereg docs/benchmarks/prereg/LIFEBENCH.md)
+
+**Verdict: PASS on the prereg rules (no regression, no non-asks item moved). One deviation: `w6-cas-02` moved on bge-small, which the prereg said would stay failing.**
+
+Commit under test: d18334343 (harness change only, no product file). Baseline: commit 0b69cd2a6 (the FACTSUP `current` arm, same code without the harness change), `--runs 5`, `--models` bm25 and bge-small, 214 questions in 7 worlds. Per-item pass counts out of 5.
+
+| model | run wall time | total passes (base to new, of 1070) | items whose count changed | regressions |
+|---|---|---|---|---|
+| bm25 | 395 s | 956 to 1010 | 11 (all `ask=prime`, cascade) | none |
+| bge-small | 466 s | 966 to 1025 | 12 (the same 11 plus `w6-cas-02`) | none |
+
+Changed items, bm25: w1-cas-02, w2-cas-02, w2-cas-05, w3-cas-02, w3-cas-05, w4-cas-02, w5-cas-03, w7-cas-03, w7-cas-04, w7-cas-08 (0 to 5 each); w7-cas-07 (1 to 5).
+Changed items, bge-small: the same 11 as bm25, plus w6-cas-02 (0 to 5).
+
+- Expected asks items: all 11 moved to 5/5 as predicted. `w6-cas-02` was predicted to stay failing (LIFEFIX: fails asked alone, plan rests on an unpaired `//fact`); it stayed 0/5 on bm25 and moved to 5/5 on bge-small. Not investigated here: it is an `asks` item, so per the rules it is not a product gain, and its cause needs a separate look before anyone reads bge-small's w6 result as a fix.
+- No base 5/5 item fell below 5/5 in either model. No non-asks item changed.
+- Headline with and without the changed items: bm25 955/1015 before and after excluding them (0.941 both ways; the reported 0.893 to 0.944 includes the artefact). bge-small 965/1010 both ways.
+- Per the prereg, the lifecycle headline is reported with and without these items: the gain is the artefact removal, not a product gain.
+
+Raw outputs: the two runs wrote their result files into the worktree's results folder (not committed); the per-item comparison script is kept outside the repo.
