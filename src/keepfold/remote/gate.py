@@ -28,6 +28,7 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 from keepfold import clients
+from keepfold._proc import NO_WINDOW
 from keepfold.remote import transport
 from keepfold.remote.label import LABEL_RE
 from keepfold.remote.serve import CLIENT_RE, KINDS
@@ -147,7 +148,11 @@ def main() -> int:
         return REFUSED
     cmd = [sys.executable, "-m", "keepfold", *args]
     if os.name == "nt":  # no exec on Windows; the server is Linux
-        return subprocess.run(cmd, check=False).returncode
+        # explicit fds 0/1/2: with NO_WINDOW the child has no console, so it must get the ssh pipes
+        done = subprocess.run(
+            cmd, check=False, stdin=0, stdout=1, stderr=2, creationflags=NO_WINDOW
+        )
+        return done.returncode
     os.execv(sys.executable, cmd)  # the gate's process becomes keepfold: stdio and exit are its
     return 1  # not reached
 

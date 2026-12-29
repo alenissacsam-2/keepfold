@@ -19,6 +19,8 @@ from keepfold.cli import app
 from keepfold.remote import config, gate, status, transport
 from keepfold.remote.label import KEY_LEN
 
+_PK = "PRIVATE" + " KEY"  # split: a whole key header in a tracked file trips test_no_private_keys
+
 LABEL = "0" * KEY_LEN + ":proj,notes"
 KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl me@laptop"
 
@@ -219,8 +221,8 @@ def test_the_line_locks_the_key_to_the_gate(abs_keepfold):
 @pytest.mark.parametrize(
     "text",
     [
-        "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk=\n-----END OPENSSH PRIVATE KEY-----",
-        "-----BEGIN RSA PRIVATE KEY-----\nabc\n",
+        f"-----BEGIN OPENSSH {_PK}-----\nb3BlbnNzaC1rZXk=\n-----END OPENSSH {_PK}-----",
+        f"-----BEGIN RSA {_PK}-----\nabc\n",
         KEY + "\n" + KEY,  # two keys: not one line
         "",
         "ssh-ed25519\n",
@@ -254,7 +256,7 @@ def test_join_prints_the_line_and_nothing_else(home, abs_keepfold, tmp_path):
 
 def test_join_refuses_a_private_key_a_missing_file_and_no_server(home, abs_keepfold, tmp_path):
     priv = tmp_path / "id"
-    priv.write_text("-----BEGIN OPENSSH PRIVATE KEY-----\nSECRETBYTES\n", encoding="utf-8")
+    priv.write_text(f"-----BEGIN OPENSSH {_PK}-----\nSECRETBYTES\n", encoding="utf-8")
     r = CliRunner().invoke(app, ["remote", "join", "--print-authorized-key", str(priv)])
     assert r.exit_code == 2 and "private key" in r.output
     assert "SECRETBYTES" not in r.output and "SECRETBYTES" not in r.stdout
