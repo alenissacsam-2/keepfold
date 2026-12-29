@@ -210,6 +210,7 @@ ignore_imports = [
     "keepfold.redteam -> keepfold.**",
     "keepfold.brain_mcp -> keepfold.**",
     "keepfold.mcp_proxy -> keepfold.**",
+    # the shell is an interface: it may import anything (its gate stays stdlib + taint)
     # the ssh stream is a mcp_proxy._Child; imported on first use, not at start-up
     "keepfold.remote.transport -> keepfold.mcp_proxy",
     # `keepfold remote mcp` is the proxy's relay with a remote stream (as mcp_proxy, a front door)

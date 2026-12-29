@@ -37,6 +37,7 @@
  "rules",
  "runner",
  "search_model",
+ "shell",
  "study",
  "sync",
  "truncation_side",

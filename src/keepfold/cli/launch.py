@@ -11,7 +11,7 @@ import typer
 from keepfold import (
     taint,
 )
-from keepfold.cli.common import JsonOpt, VaultOpt, echo_json
+from keepfold.cli.common import JsonOpt, VaultOpt, _needs_terminal, echo_json
 
 
 def app_cmd(
@@ -84,3 +84,18 @@ def tui_data_cmd(vault: VaultOpt = None, as_json: JsonOpt = False) -> None:
         typer.echo(f"{e} Run `keepfold app` or `keepfold setup` first.", err=True)
         raise typer.Exit(3) from None
     echo_json(data.home(root, datetime.now(UTC)))
+
+
+def shell_cmd(
+    no_motion: Annotated[
+        bool, typer.Option("--no-motion", help="Static logo and boot log: no animation.")
+    ] = False,
+) -> None:
+    """Open the Keepfold shell: a terminal app for search, study, your brain and settings.
+
+    It needs a real terminal. Bare `keepfold` opens it too, unless `shell.open: help` is set in
+    the config or `KEEPFOLD_NO_SHELL=1` is in the environment."""
+    from keepfold.tui import app as tui_app
+
+    _needs_terminal(None, soft=False)  # exit 2 with the ssh -t hint when there is no terminal
+    raise SystemExit(tui_app.main(force=True, no_motion=no_motion))

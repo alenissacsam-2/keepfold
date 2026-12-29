@@ -9,7 +9,6 @@ no command module.
 
 import functools
 import json
-import os
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
@@ -17,6 +16,7 @@ from typing import TYPE_CHECKING, Annotated
 import typer
 
 from keepfold import i18n, taint
+from keepfold.tui import gate
 
 if TYPE_CHECKING:
     from keepfold.vault import Vault
@@ -199,24 +199,8 @@ PassStdin = Annotated[
 ]
 
 
-def is_terminal() -> bool:
-    """stdin and stdout are both a real terminal (E3: a pipe or an AI app's runner is not; nor
-    is NUL, which Windows calls a tty, so stdin must also be a console)."""
-    try:
-        if not (sys.stdin.isatty() and sys.stdout.isatty()):
-            return False
-        if os.name != "nt":
-            return True
-        import ctypes
-        import msvcrt
-
-        return bool(
-            ctypes.windll.kernel32.GetConsoleMode(
-                msvcrt.get_osfhandle(sys.stdin.fileno()), ctypes.byref(ctypes.c_ulong())
-            )
-        )
-    except AttributeError, ValueError, OSError:  # no stream, or a closed one
-        return False
+# the body lives in keepfold.tui.gate (stdlib only, so the entry can use it without typer)
+is_terminal = gate.is_terminal
 
 
 def _needs_terminal(flag: str | None, soft: bool) -> None:
