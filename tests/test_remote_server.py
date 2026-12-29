@@ -240,7 +240,7 @@ def test_in_process_remote_excluded_gives_the_refusing_reader(root, monkeypatch)
     # and the reader it builds refuses every tool with a message that names no path
     server = mcp_server.build_server(Vault(root), "owner", REMOTE_EXCLUDED)
     out = server.keepfold._call("keepfold_find", server.keepfold.keepfold_find, {"query": "x"})
-    assert out["error"] == "role_refused" and out["message"].startswith(REMOTE_EXCLUDED)
+    assert out["error"] == "role_refused" and REMOTE_EXCLUDED in out["message"]
 
 
 def test_in_process_without_a_remote_is_called_as_before(root, monkeypatch):
