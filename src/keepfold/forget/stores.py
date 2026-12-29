@@ -75,6 +75,7 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     text; without it (a restore's re-apply, a browse forget) there is nothing to scrub."""
     from keepfold import ann, brainmap, foldcache, quarantine, semantic
     from keepfold.events import EventLog
+    from keepfold.prime import preferences
 
     # approximate-tier index files hold page vectors: deleted. A tier that fails must not stop the
     # forget half way: every step below runs, then the first error is raised
@@ -84,6 +85,7 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     except Exception as e:  # noqa: BLE001
         ann_error = e
     foldcache.drop(vault)  # the fold checkpoints hold question text: deleted, rebuilt by a refold
+    preferences.drop(vault)  # the preference line vectors: rebuilt, line by line, by the next prime
     prefetch.clear(vault.root)  # the brain's kept prime selections hold page text, as the maps do
     # the files the sweep left clean are recorded so, so later reads (the prime hook's too) skip
     # them instead of redacting a big log again

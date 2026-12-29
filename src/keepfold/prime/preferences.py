@@ -7,6 +7,9 @@ prime hook stays light. Part of `keepfold.prime`.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import json
 import sys
 
 from keepfold import claims, xray
@@ -15,6 +18,7 @@ from keepfold.vault import Vault
 from . import claimlines, matching
 
 __all__ = [
+    "PATH",
     "VEC_CACHE",
     "PREF_NEAR",
     "PREF_DROP",
@@ -23,10 +27,12 @@ __all__ = [
     "warm",
     "_VECS",
     "_VECS_OF",
+    "drop",
     "similarity",
     "pref_rows",
 ]
 
+PATH = ".keepfold/pref-vec.json"  # device-local cache of the line vectors, like toolkit-vec.json
 VEC_CACHE = 5000  # line vectors kept for a long-running server; past it the cache starts over
 # A preference line under semantic.min_cos() still counts as a match by meaning when its cosine is
 # within PREF_NEAR of the prompt's best line and at most PREF_DROP under the floor (measured on the
@@ -52,10 +58,55 @@ _VECS: dict = {}  # line text -> unit vector, from the embedder in _VECS_OF[0]
 _VECS_OF: list = [None]
 
 
-def similarity(prompt: str, texts: list[str]) -> list[float] | None:
+def _hash(text: str) -> str:
+    return hashlib.sha1(text.encode()).hexdigest()[:16]
+
+
+def _disk(vault: Vault, preset: str) -> dict:
+    """{text hash: base64 float32 unit vector} saved for this model; {} when none or unreadable."""
+    try:
+        data = json.loads((vault.root / PATH).read_text("utf-8"))
+    except OSError, ValueError:
+        return {}
+    rows = data.get("rows") if isinstance(data, dict) and data.get("model") == preset else None
+    return rows if isinstance(rows, dict) else {}
+
+
+def _fill(sem, embed, vault: Vault | None, new: list[str], texts: list[str]) -> None:
+    """Put a vector in `_VECS` for each of `new`: from the saved cache when its text hash is
+    there, else embedded and saved (so only a new or edited line ever costs an embed). The file
+    keeps the rows of `texts` only: a line that is gone leaves it at the next write."""
+    import numpy as np
+
+    preset = str(getattr(embed, "preset", "fake"))
+    rows = _disk(vault, preset) if vault else {}
+    todo = []
+    for t in new:
+        try:
+            _VECS[t] = np.frombuffer(base64.b64decode(rows[_hash(t)]), dtype=np.float32)
+        except KeyError, ValueError, TypeError:
+            todo.append(t)
+    if not todo:
+        return
+    for t, v in zip(todo, sem._embed(embed, todo), strict=True):
+        _VECS[t] = v
+        rows[_hash(t)] = base64.b64encode(v.astype(np.float32).tobytes()).decode()
+    if vault:
+        keep = {_hash(t): rows[_hash(t)] for t in texts if _hash(t) in rows}
+        vault.write_text(vault.root / PATH, json.dumps({"model": preset, "rows": keep}))
+
+
+def drop(vault: Vault) -> None:
+    """Delete the saved vectors and this process's copy (a forget: no vector outlives its line)."""
+    _VECS.clear()
+    vault.remove(vault.root / PATH)
+
+
+def similarity(prompt: str, texts: list[str], vault: Vault | None = None) -> list[float] | None:
     """Cosine of `prompt` to each of `texts` with the bge embedder, only if this process has it
     loaded already (the MCP server's warm-up): it never imports keepfold.semantic, so the prime
-    hook stays light, and never loads a model. None when it is not warm or fails."""
+    hook stays light, and never loads a model. None when it is not warm or fails. With `vault`,
+    line vectors come from (and new ones go to) the device-local `.keepfold/pref-vec.json`."""
     sem = sys.modules.get("keepfold.semantic")
     embed = getattr(sem, "_embedder", None)
     if embed is None:
@@ -65,7 +116,7 @@ def similarity(prompt: str, texts: list[str]) -> list[float] | None:
             _VECS.clear()
             _VECS_OF[0] = embed
         if new := [t for t in dict.fromkeys(texts) if t not in _VECS]:
-            _VECS.update(zip(new, sem._embed(embed, new), strict=True))
+            _fill(sem, embed, vault, new, texts)
         q = sem._embed(embed, [sem.QUERY_PREFIX + prompt])[0]
         return [float(_VECS[t] @ q) for t in texts]
     except Exception:  # a model error must never cost the prime: word overlap serves
@@ -128,11 +179,11 @@ def _preference_rows(
     return rows
 
 
-def _rank_by_meaning(rows: list[list], prompt: str) -> None:
+def _rank_by_meaning(rows: list[list], prompt: str, vault: Vault) -> None:
     """Re-rank `rows` in place when this process's embedder is warm: cosine times the tier
     weight, a line under semantic.min_cos() counting as no match; else the prompt words a line
     shares stay its rank."""
-    if (sims := similarity(prompt, [r[5] for r in rows])) is None:
+    if (sims := similarity(prompt, [r[5] for r in rows], vault)) is None:
         return
     floor = sys.modules["keepfold.semantic"].min_cos()
     # a short line scores under the floor tuned on pages, so the best lines count too
@@ -180,7 +231,7 @@ def pref_rows(
         use=use,
     )
     if meaning and rows:
-        _rank_by_meaning(rows, prompt)
+        _rank_by_meaning(rows, prompt, vault)
     for r in rows:  # the owner's X-ray pins lead, still within the preferences cap
         if r[6] in xs["pin"]:
             r[0] = float("-inf")
