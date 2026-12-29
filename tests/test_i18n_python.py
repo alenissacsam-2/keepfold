@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import i18n
+from keepfold import fde, i18n
 from keepfold.app import actions, desktop, status, wizard
 from keepfold.app.routes import setup as setup_routes
 
@@ -255,7 +255,12 @@ def stub_slow_rows(monkeypatch):
         monkeypatch.setattr(status, fn, lambda *a, **k: [])
     monkeypatch.setattr(status, "git_row", lambda: {"id": "git", "label": "Git"})
     monkeypatch.setattr(status, "moved_row", lambda root: {"value": "nothing to move"})
-    monkeypatch.setattr(status, "kept", lambda key, fn: [])
+    # the disk row asks `kept` for the probe (slow=True) and reads .on; the other callers read a list
+    monkeypatch.setattr(
+        status,
+        "kept",
+        lambda key, fn, slow=False: fde.Status("on", "LUKS", "/") if key[0] == "fde" else [],
+    )
     monkeypatch.setattr(
         status,
         "embedding",
