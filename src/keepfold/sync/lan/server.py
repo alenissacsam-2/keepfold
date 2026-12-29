@@ -666,18 +666,64 @@ def current() -> Server | None:
     return _current if _current is not None and not _current._stop.is_set() else None  # noqa: SLF001
 
 
-def local_addresses(port: int) -> list[str]:
-    """`host:port` of this computer's addresses the gate accepts (private ranges, and the overlay
-    ranges when switched on), for show. Loopback is left out; empty if the name does not resolve."""
-    cfg = settings()
+OWN_TTL = 30.0  # seconds `own_ips` keeps its answer
+LOOKUP_WAIT = 1.0  # seconds a request waits for the hostname lookup (macOS mDNS can hang)
+_own: tuple[float, tuple] | None = None
+_by_name: tuple = ()  # the last hostname lookup that finished
+_lookup: threading.Thread | None = None
+_own_lock = threading.Lock()
+
+
+def _name_lookup() -> None:
+    global _by_name
     try:
         infos = socket.getaddrinfo(socket.gethostname(), None, type=socket.SOCK_STREAM)
     except OSError:
-        return []
+        return
+    _by_name = tuple(ip for i in infos if (ip := parse_address(str(i[4][0]))) is not None)
+
+
+def _outbound_ips() -> list:
+    """The address the OS would send from toward a private IPv4 and a ULA IPv6 destination. A UDP
+    connect only picks a route (no packet leaves), with no name lookup; empty without a route."""
     found = []
-    for info in infos:
-        ip = parse_address(str(info[4][0]))
-        if ip is None or ip.is_loopback or not address_ok(str(ip), cfg):
+    for family, dest in ((socket.AF_INET, "10.255.255.255"), (socket.AF_INET6, "fd00::1")):
+        try:
+            with socket.socket(family, socket.SOCK_DGRAM) as s:
+                s.connect((dest, 9))
+                ip = parse_address(str(s.getsockname()[0]))
+        except OSError:
+            continue
+        if ip is not None and not ip.is_unspecified:
+            found.append(ip)
+    return found
+
+
+def own_ips() -> tuple:
+    """This computer's interface addresses (ipaddress objects, loopback included, primary first):
+    the outbound routes plus what the hostname resolves to. The lookup runs on a daemon thread and
+    is waited for `LOOKUP_WAIT` seconds at most; its last result is kept, so a hanging resolver
+    never blocks a request. Cached for `OWN_TTL` seconds."""
+    global _own, _lookup
+    with _own_lock:
+        if _own is not None and time.monotonic() - _own[0] < OWN_TTL:
+            return _own[1]
+        if _lookup is None or not _lookup.is_alive():  # a lookup still hanging is not waited for
+            _lookup = threading.Thread(target=_name_lookup, daemon=True)
+            _lookup.start()
+            _lookup.join(LOOKUP_WAIT)
+        found = tuple(dict.fromkeys([*_outbound_ips(), *_by_name]))
+        _own = (time.monotonic(), found)
+        return found
+
+
+def local_addresses(port: int) -> list[str]:
+    """`host:port` of this computer's addresses the gate accepts (private ranges, and the overlay
+    ranges when switched on), for show. Loopback is left out."""
+    cfg = settings()
+    found = []
+    for ip in own_ips():
+        if ip.is_loopback or not address_ok(str(ip), cfg):
             continue
         text = f"[{ip}]:{port}" if ip.version == 6 else f"{ip}:{port}"
         if text not in found:

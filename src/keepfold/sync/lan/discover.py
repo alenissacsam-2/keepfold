@@ -104,12 +104,8 @@ def _ip(text: str):
 
 
 def local_ips() -> frozenset:
-    """The addresses this PC's hostname resolves to (one lookup per pass)."""
-    try:
-        infos = socket.getaddrinfo(socket.gethostname(), None)
-    except OSError:
-        return frozenset()
-    return frozenset(ip for i in infos if (ip := _ip(str(i[4][0]))) is not None)
+    """This PC's own addresses (`server.own_ips`: no blocking name lookup, cached)."""
+    return frozenset(srv.own_ips())
 
 
 def is_own(host: str, port: int, own_port: int, local: frozenset) -> bool:
@@ -124,13 +120,8 @@ def broadcast_targets() -> list[str]:
     """255.255.255.255 and, for each private address of this PC, its /24 directed broadcast.
     shortcut: assumes a /24 network, enough for homes and hostels; upgrade with the real mask."""
     found = ["255.255.255.255"]
-    try:
-        infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
-    except OSError:
-        return found
-    for info in infos:
-        ip = str(info[4][0])
-        if egress.is_private(ip) and not ip.startswith("127."):
+    for ip in map(str, srv.own_ips()):
+        if "." in ip and egress.is_private(ip) and not ip.startswith("127."):
             found.append(ip.rsplit(".", 1)[0] + ".255")
     return list(dict.fromkeys(found))
 
