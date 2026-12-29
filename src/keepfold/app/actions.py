@@ -767,7 +767,9 @@ def _preview_source(kind: str, path: Path, v, tier, counted) -> dict:
     src = _source(kind, path)
     r = _readable(sources.run, v, src, counted, True, sources.caps())
     return _preview(
-        r["imported"] + r["updated"], tier, [_found(r), importers.report_line(src.label, r)]
+        r["imported"] + r["updated"],
+        tier,
+        [_found(r), importers.report_line(src.label, r, reader="app")],
     )
 
 
@@ -789,7 +791,7 @@ def _preview_notes(path: Path, v, tier, counted) -> dict:
                 else ""
             )
             + ".",
-            importers.report_line(importers.LABELS[r["source"]], r),
+            importers.report_line(importers.LABELS[r["source"]], r, reader="app"),
         ],
     )
 
@@ -942,7 +944,7 @@ def _run_source(run: _TieredRun, kind: str, path: Path) -> dict:
         {kind: r["imported"] + r["updated"]},
         [
             f"{_found(r).replace('Found', 'Imported', 1)} Pages are in {run.root / 'resources'}.",
-            importers.report_line(src.label, r),
+            importers.report_line(src.label, r, reader="app"),
             *run.told,
         ],
     )
@@ -963,7 +965,7 @@ def _run_notes(run: _TieredRun, path: Path) -> dict:
             f"Imported {r['new']:,} {_notes(r['source'], r['new'])} into "
             f"{run.root / 'resources'}"
             + (f"; {r['same']:,} were already in." if r["same"] else "."),
-            importers.report_line(importers.LABELS[r["source"]], r),
+            importers.report_line(importers.LABELS[r["source"]], r, reader="app"),
             *run.told,
         ],
     )
@@ -981,7 +983,7 @@ def _run_calendar(run: _TieredRun, path: Path) -> dict:
         [
             f"Imported {r['new']:,} new event{_plural_s(r['new'])} into the calendar-YYYY-MM month "
             f"pages in {run.root / 'resources'}.",
-            importers.report_line("Calendar", r),
+            importers.report_line("Calendar", r, reader="app"),
             *run.told,
         ],
     )
@@ -1017,7 +1019,7 @@ def _run_chats(job, path: Path, root: Path | None) -> dict:
         [
             f"Imported {n:,} {chats.GUIDES[got]['name']} conversation{_plural_s(n)} into {where}. "
             + _keepfold_hint(),
-            importers.report_line(chats.GUIDES[got]["name"], res.report()),
+            importers.report_line(chats.GUIDES[got]["name"], res.report(), reader="app"),
         ],
     )
 
