@@ -56,6 +56,7 @@ ALLOWED = {
     "127.0.0.1; nothing leaves the PC",
     "toolkit/clean.py": "the words curl and wget as regexes over a third-party skill's text, to "
     "flag a hostile description; it runs no command and opens no connection",
+    "remote/app_link.py": "binds 127.0.0.1:0 only to find a free port for `remote app`'s tunnel",
     "brain_mcp.py": "the brain's `mcp` op (R71 G): TCP_NODELAY on a connection the brain "
     "accepted on 127.0.0.1; it opens no connection",
 }

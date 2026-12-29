@@ -198,7 +198,7 @@ def test_leave_asks_and_without_a_terminal_exits_2(env):
 
 
 def test_stubs_exit_1(env):
-    for name in ("status", "test", "app"):
+    for name in ("status", "test"):
         assert run(env, name).exit_code == 1
 
 
