@@ -149,3 +149,23 @@ def test_a_tool_call_never_downloads_even_with_a_mirror_set(monkeypatch):
     monkeypatch.setattr(huggingface_hub, "snapshot_download", fail)
     monkeypatch.setattr(model_load, "_snapshot", fail)
     assert semantic.embedder_at(None) is None  # not downloaded: no model, and no fetch
+
+
+def test_a_failed_hash_check_leaves_a_folder_that_is_not_downloaded(hub):
+    state, _ = hub
+    state["data"]["a.bin"] = b"evil"
+    r = CliRunner().invoke(app, ["model", "download", "--preset", "fast"])
+    assert r.exit_code == 1
+    assert not semantic.downloaded("fast")  # b.json is left, a.bin deleted: not whole
+    state["data"]["a.bin"] = GOOD["a.bin"]  # a good retry clears the failure
+    r = CliRunner().invoke(app, ["model", "download", "--preset", "fast"])
+    assert r.exit_code == 0 and semantic.downloaded("fast")
+
+
+def test_an_older_whole_unmarked_download_still_reads_downloaded(hub):
+    _, models = hub
+    snap = models / semantic._folder(semantic.PRESETS["fast"]["hf"]) / "snapshots" / "old"
+    snap.mkdir(parents=True)
+    (snap / "model.onnx").write_bytes(b"x")  # a pre-marker download: no marker, no pin
+    semantic.forget_downloaded()
+    assert semantic.downloaded("fast")

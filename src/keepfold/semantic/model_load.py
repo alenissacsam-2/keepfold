@@ -126,6 +126,9 @@ def prefetch(preset: str) -> None:
     _snapshot(s.get("hf", s["model"]), s["revision"], list(s["sha256"]))
 
 
+FAILED = "verify-failed.incomplete"  # left in the model folder by a failed verify()
+
+
 def verify(preset: str) -> None:
     """Hash every pinned file of every snapshot folder of `preset` against its sha256; the
     pinned revision's folder must hold them all. A bad file is deleted and VaultError raised."""
@@ -139,8 +142,16 @@ def verify(preset: str) -> None:
                 f.unlink(missing_ok=True)
                 bad = True
     pinned = snaps / s["revision"]
+    flag = snaps.parent / FAILED
     if bad or not all((pinned / rel).is_file() for rel in s["sha256"]):
+        # The unmarked-folder walk of an older fast download counts any folder without
+        # `*.incomplete`; leave one (and drop a stale marker) so this half folder never reads whole.
+        if snaps.parent.is_dir():
+            flag.touch()
+        (presets.models_dir() / presets.marker(preset)).unlink(missing_ok=True)
+        presets.forget_downloaded()
         raise VaultError("model_mismatch", presets.MISMATCH)
+    flag.unlink(missing_ok=True)
 
 
 def seal(preset: str) -> None:
