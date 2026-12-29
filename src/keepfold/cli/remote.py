@@ -134,7 +134,7 @@ def _refuse_if_blocked() -> None:
 
 
 @remote_app.command(
-    epilog=examples("keepfold remote join me@vps.example.com", "keepfold remote join vps --dry-run")
+    epilog=examples("keepfold remote join me@my-vps", "keepfold remote join vps --dry-run")
 )
 def join(
     target: Target,
