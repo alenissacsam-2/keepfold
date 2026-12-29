@@ -84,6 +84,55 @@ def zone(request):
     set_zone("UTC0")
 
 
+def process_state() -> dict:
+    """Process-wide state a test must hand back: the clock functions (memlife's wallclock shim
+    swaps them), the zone, the pinned config, a rebuild's shared view and `events.local_day`."""
+    import datetime as dt
+
+    from keepfold import events, levels, taint
+
+    return {
+        "time.time": time.time,
+        "datetime.datetime": dt.datetime,
+        "datetime.date": dt.date,
+        "TZ": os.environ.get("TZ"),
+        "taint pinned config": taint._PINNED.get(),
+        "levels.sharing() block": levels.shared(),
+        "events.local_day": events.local_day,
+    }
+
+
+def restore_process_state(before: dict) -> None:
+    """Put `process_state()`'s values back."""
+    import datetime as dt
+
+    from keepfold import events, taint
+    from keepfold.levels import items
+
+    time.time = before["time.time"]
+    dt.datetime, dt.date = before["datetime.datetime"], before["datetime.date"]
+    events.local_day = before["events.local_day"]
+    set_zone(before["TZ"] or "UTC0")
+    items._share.set(before["levels.sharing() block"])
+    taint._PINNED.set(before["taint pinned config"])
+
+
+@pytest.fixture(autouse=True)
+def _aa_no_leaked_process_state(request):
+    """Fails the test that leaves the clock, zone, pinned config, shared view or `local_day`
+    changed, and puts them back: an xdist worker runs many tests in one process, and a leak
+    would otherwise fail some later test (test_planner's failed-assessment boost, 28 Dec).
+    pytest sets up a conftest's autouse fixtures in name order, so the `_aa` prefix puts this
+    one before `_keep_model_settings` and the others that create `monkeypatch`: it is then torn
+    down after `monkeypatch` undoes the test's patches (CI 52399482525: 179 false failures)."""
+    before = process_state()
+    yield
+    now = process_state()
+    if bad := [k for k in now if now[k] is not before[k] and now[k] != before[k]]:
+        restore_process_state(before)
+        pytest.fail(f"{request.node.nodeid} left process state changed: {', '.join(bad)}")
+
+
 FIXTURES = Path(__file__).parent / "fixtures"
 CONTRACT = "# Teaching contract\n\n- Ask before you teach.\n- Keep **answers** short — ✓\n"
 
