@@ -744,7 +744,7 @@ Every multiplicative factor on a hit's score, read from the code. Factors below 
 
 The own-page boost (`semantic/rank.py:_boost_own`) adds the top score to the user's own page. That is addition, not a product, so it is not in the range below.
 
-Range of the page-factor product (`page_weights._w_max` gives the same top): the largest is 1.30, a dated page with no lowering factor under an `is_current` query. The smallest non-zero is 0.20, a harvested chat page with `quiet` 0.4 and an older version (0.4 x 0.5 = 0.20), before any recency factor, which only raises it. A `quiet` weight of 0 drops the hit (product 0). Some factors cannot meet: a proposed decision is never superseded, and a topic hub is a note, not a decision, so no two of them stack.
+Range of the page-factor product (`page_weights._w_max` gives the same top): the largest is 1.30, a dated page with no lowering factor under an `is_current` query. The smallest single non-zero factor is `quiet` 0.4; factors multiply when one page meets several conditions, and the recency factors only raise a page. A `quiet` weight of 0 drops the hit (product 0). Some factors cannot meet: a proposed decision is never superseded, and a topic hub is a note, not a decision, so no two of them stack.
 
 ## Per-language table
 
