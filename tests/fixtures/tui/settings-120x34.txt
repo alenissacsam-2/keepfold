@@ -1,0 +1,34 @@
+ ◆ KEEPFOLD                                                                                        ○ brain off   09:41
+  Home   Today   Search   Brain   Hub ○   Settings
+──────────────────────────────────────────━━━━━━━━──────────────────────────────────────────────────────────────────────
+
+  Settings   7 settings · saved in ~/.keepfold/config.yaml                   ↑↓ choose   ←→ change   enter next value
+
+  ▌ Language      auto                       │  Language
+                                             │  The language the screens use. Auto follows this computer.
+    Edition       student                    │
+                                             │  ● auto
+    Start with    shell                      │    Follow this computer's language.
+                                             │  ○ en
+    Intro         always                     │
+                                             │  ○ hi
+    Motion        full                       │
+                                             │  ○ ml
+    Colour        auto                       │
+                                             │
+    Accent        vermilion                  │
+                                             │
+                                             │
+                                             │
+                                             │
+                                             │
+                                             │
+                                             │
+                                             │
+                                             │
+                                             │
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ ›  Ask your memory, or type / for commands                                                                         │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+   / commands   ? keys   ctrl+c quit                                                            on this computer only

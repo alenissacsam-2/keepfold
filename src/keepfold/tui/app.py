@@ -15,9 +15,10 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
-from keepfold.tui import boot, commands, fold, intro, jobs
+from keepfold.tui import boot, commands, fold, intro, jobs, prefs
 from keepfold.tui import keys as keys_mod
 from keepfold.tui import term as term_mod
 from keepfold.tui.canvas import CREASE, Canvas, Screen, Style, detect_depth
@@ -57,11 +58,13 @@ class Settings:
     motion: str
     style: Style
     intro: bool
+    day: date | None = None  # `shell.intro: daily` and it plays: this day is recorded
 
 
-def read_settings(env: dict[str, str], *, no_motion: bool) -> Settings:
+def read_settings(env: dict[str, str], *, no_motion: bool, today: date | None = None) -> Settings:
     """`shell.motion`, `shell.colour`, `shell.accent` and `shell.intro` from the config; the
-    `--no-motion` flag and KEEPFOLD_NO_MOTION=1 switch the motion off. Bad values fall back."""
+    `--no-motion` flag and KEEPFOLD_NO_MOTION=1 switch the motion off. Bad values fall back.
+    `today` is the local day (default: now); `daily` plays the intro once on each."""
     from keepfold import taint
 
     block = taint.config().get("shell")
@@ -74,7 +77,15 @@ def read_settings(env: dict[str, str], *, no_motion: bool) -> Settings:
         str(block.get("accent")) if block.get("accent") in ("vermilion", "ink") else "vermilion"
     )
     colour = str(block.get("colour")) if block.get("colour") in ("auto", "16", "none") else "auto"
-    return Settings(motion, Style(detect_depth(env, colour), accent), block.get("intro") != "never")
+    mode = block.get("intro")
+    today = today or date.today()
+    play = prefs.intro_due(mode, today)
+    return Settings(
+        motion,
+        Style(detect_depth(env, colour), accent),
+        play,
+        today if play and mode == "daily" else None,
+    )
 
 
 def _print_help() -> int:
@@ -142,6 +153,8 @@ def _open(
     whether the intro played (it leaves the screen folded shut, ready to unfold onto Home)."""
     if not settings.intro:
         return _wait_for_boot(main, session, joined=joined), False
+    if settings.day:
+        prefs.mark_intro_played(settings.day)
     typed = intro.play(
         session.screen, session.keys, main, joined=joined, mode=settings.motion, warm=warm
     )
@@ -201,6 +214,10 @@ def _loop(shell: Shell, session: Session) -> None:
             dirty = True
         size = session.size()
         signature = shell.signature(now, size)
+        if shell.style and shell.style != session.screen.style:  # Settings changed the colours
+            session.screen.style = shell.style
+            session.screen.invalidate()
+            dirty = True
         if dirty or signature != last:
             session.screen.show(shell.canvas(*size, now))
             last, dirty = signature, False
@@ -236,7 +253,14 @@ def _run(session: Session, settings: Settings) -> None:
         with boot.fast_switch():
             typed, played = _open(main, warm, session, settings, joined=joined)
         spawner = jobs.Spawner(threaded=session.seams.threaded)
-        shell = Shell(ctx, warm=warm, motion=settings.motion, spawner=spawner, version=_version())
+        shell = Shell(
+            ctx,
+            warm=warm,
+            motion=settings.motion,
+            spawner=spawner,
+            version=_version(),
+            style=settings.style,
+        )
         shell.set_text(typed, session.now())
         if (_unfold(shell, session) if played else None) != commands.QUIT:
             _loop(shell, session)
@@ -250,7 +274,8 @@ def main(force: bool = False, no_motion: bool = False, *, seams: Seams | None = 
     shell`; whether bare `keepfold` may open the shell at all is decided before this is called."""
     del force  # the entry and the `shell` command have already passed the gate
     seams = seams or Seams()
-    settings = read_settings(dict(os.environ), no_motion=no_motion)
+    today = date.fromtimestamp(seams.clock())
+    settings = read_settings(dict(os.environ), no_motion=no_motion, today=today)
     term = seams.term or term_mod.Term()
     keys = seams.keys or keys_mod.open_keys()
     try:
