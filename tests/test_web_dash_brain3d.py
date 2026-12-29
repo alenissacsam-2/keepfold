@@ -491,6 +491,9 @@ def test_the_3d_labels_never_overlap_one_another_while_the_brain_idles(tmp_path,
             {"op": "wait", "ms": 3000},
             *sample,
         ],
+        # the watchdog spans the whole run, and each `until` gets 3x its time on CI (60 s each): a
+        # run that spent ~117 s in them tripped the default 120 s at the 3 s wait
+        limit=240,
     )
     seen = [out["by"][f"s{i}"] for i in range(5)]
     assert max(s["n"] for s in seen) >= 3, seen  # labels did show
