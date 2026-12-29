@@ -17,6 +17,7 @@ DOCS = [
         "docs/GUIDE.md",
         "docs/INSTALL.md",
         "docs/AGENT-INSTALL.md",
+        "docs/INSTALL-ZH.md",
         "README.md",
         "docs/PRIVACY.md",
         "docs/TEAM.md",

@@ -22,6 +22,7 @@
  "mcp",
  "model",
  "model_max_length",
+ "models",
  "outcome",
  "pad_token",
  "padding_side",
