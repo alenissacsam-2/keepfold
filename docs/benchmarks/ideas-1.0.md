@@ -1598,6 +1598,6 @@ What was timed (one run, a fresh `uv` virtual environment under a temp folder, w
 | total | 20.6 |
 
 How the throwaway home was made without touching HOME: the tests patch `Path.home` and the home variables inside the test process (`tests/conftest.py`, fixture `home`); `keepfold demo` does the same in its own process (`cli/demo.py`, `own_home`: only
-`Path.home` is patched, the environment is left alone). The run uses a 6-line launcher, outside the repo, that patches `Path.home` to a folder under `D:/tmp/pt` and then calls `keepfold.entry.main()`; it sets no HOME or USERPROFILE, and APPDATA and LOCALAPPDATA point at
+`Path.home` is patched, the environment is left alone). The run uses a 6-line launcher, outside the repo, that patches `Path.home` to a scratch folder on another drive and then calls `keepfold.entry.main()`; it sets no HOME or USERPROFILE, and APPDATA and LOCALAPPDATA point at
 empty folders in the same temp home for that process only. `--no-model`, `--no-desktop` and `--no-code` keep setup from fetching the model or editing the Claude configs. The recall ran without the Fast model (the model is not set up), so the search time with the model
 is not in this number; the model's own cold start is L42 (1.9 s). Not checked: whether any child process `setup` starts read the real home; the real `~/.keepfold` was not opened or listed.
