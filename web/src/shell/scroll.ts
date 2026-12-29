@@ -24,6 +24,7 @@ export const leaveGroup = (group: string) => leave(placeOf[group]?.() ?? null);
 export function arrive(id: string | null) {
   const y = back && id ? saved.get(id) ?? 0 : 0;
   back = false;
+  delete document.documentElement.dataset.toasted; // the toasts' room (shell.css) ends with the place it was kept for
   const go = () => window.scrollTo({ top: y, behavior: 'instant' });
   if (y) requestAnimationFrame(go); // the place is drawn by then, so the page is tall enough
   else go();
