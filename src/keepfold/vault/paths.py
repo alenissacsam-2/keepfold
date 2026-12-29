@@ -64,16 +64,24 @@ def inside(root: Path, path: Path) -> bool:
     return plainly_inside(root, path) or path.resolve().is_relative_to(root)
 
 
-def relative_in(root: Path, value: object) -> Path | None:
-    """`root / value` when `value` is a plain relative path in either flavour (a str, no drive,
-    root or `..`) that resolves under `root` (a resolved folder), else None. For a path that
-    comes out of a file a sync tool can bring in (a journal, a marker): it is data, not trusted."""
+def plain_relative(value: object) -> bool:
+    """Whether `value` is a plain relative path in either OS's reading (a str, no drive, root,
+    UNC or `..`): a zip made on one OS must not write outside its folder on another."""
     if not isinstance(value, str) or not value or "\0" in value:
-        return None
+        return False
     for flavour in (PurePosixPath, PureWindowsPath):
         p = flavour(value)
         if p.anchor or getattr(p, "drive", "") or ".." in p.parts:
-            return None
+            return False
+    return True
+
+
+def relative_in(root: Path, value: object) -> Path | None:
+    """`root / value` when `value` is a plain relative path in either flavour (see
+    `plain_relative`) that resolves under `root` (a resolved folder), else None. For a path that
+    comes out of a file a sync tool can bring in (a journal, a marker): it is data, not trusted."""
+    if not plain_relative(value):
+        return None
     path = root / value
     return path if inside(root, path) else None
 

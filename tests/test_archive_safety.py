@@ -216,7 +216,16 @@ def test_a_reader_never_fails_in_an_unplanned_way(results) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["/abs/evil.txt", "C:/evil.txt", "..\\evil.txt", "a/../../evil.txt"]
+    "name",
+    [
+        "/abs/evil.txt",
+        "C:/evil.txt",
+        "C:\\evil.txt",
+        "..\\evil.txt",
+        "\\rooted.txt",
+        "\\\\host\\share\\evil.txt",
+        "a/../../evil.txt",
+    ],
 )
 def test_the_ollama_unzip_refuses_names_outside_the_folder(tmp_path, name) -> None:
     from keepfold.app import wizard
@@ -225,8 +234,6 @@ def test_the_ollama_unzip_refuses_names_outside_the_folder(tmp_path, name) -> No
     with zipfile.ZipFile(tmp_path / "s.zip", "w") as z:
         z.writestr("ok.txt", "x")
         z.writestr(name, "x")
-    if name.startswith("..\\") and os.sep == "/":
-        pytest.skip("a backslash is a plain file name on POSIX")
     with pytest.raises(ValueError, match="outside"):
         wizard._unpack(tmp_path / "s.zip", to)
     assert not (to / "ok.txt").exists() and not (tmp_path / "evil.txt").exists()

@@ -852,6 +852,7 @@ def _unpack_zip(src: Path, to: Path) -> None:
     programs need their executable bits; never setuid, setgid or sticky) and its symlinks (app
     frameworks use them). Every path and link is checked before the first write."""
     from keepfold.importers import files
+    from keepfold.vault.paths import plain_relative
 
     root = to.resolve()
 
@@ -867,6 +868,10 @@ def _unpack_zip(src: Path, to: Path) -> None:
                 raise ValueError(str(bomb))
         links = {i.filename: z.read(i).decode() for i, mode in members if stat.S_ISLNK(mode)}
         for i, _ in members:  # all checked before the first write
+            if not plain_relative(i.filename):  # on POSIX "C:/x" would pass `inside`
+                raise ValueError(
+                    f"Refused the archive: it would write outside {to} ({i.filename})."
+                )
             inside(root / i.filename)
             if i.filename in links:
                 inside((root / i.filename).parent / links[i.filename])
