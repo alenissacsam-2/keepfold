@@ -15,7 +15,14 @@ USB drive, the sync folder, a git remote: its host name only) and `last_round`; 
 /api/devices/sync-now runs one round over every way as a job; POST /api/devices/lan and
 /api/devices/lan/overlay are the two switches (the listener starts and stops with the first);
 POST /api/devices/lan/pair-window opens the 10-minute window; POST /api/devices/usb/setup
-makes a drive a sync drive."""
+makes a drive a sync drive.
+
+A new computer joins over the network from the page: POST /api/devices/lan/look finds the
+computers with an open pairing window (short IDs and addresses only; it turns `sync.lan.discover`
+on, the same rule as `keepfold devices pair --lan`), POST /api/devices/lan/join starts the join
+as a job (the steps of `sync.lan.joining`), GET /api/devices/lan/join is its state for the
+page to poll, POST /api/devices/lan/join/code takes the joined code typed from the first
+computer, and POST /api/devices/lan/discover is the switch for looking on the network."""
 
 from __future__ import annotations
 
@@ -98,6 +105,7 @@ def _lan_row(me: str | None, names: dict[str, str], last: dict | None) -> dict:
     return {
         "listen": cfg.listen,
         "overlay": cfg.overlay,
+        "discover": cfg.discover,
         "blocked_hint": blocked,
         "blocked_at": last["at"] if blocked else None,
         "listening": live is not None,
@@ -160,7 +168,7 @@ def _last_round() -> dict | None:
 
 
 class DevicesRoutes(AppHost):
-    GET = {"/api/devices": "devices_view"}
+    GET = {"/api/devices": "devices_view", "/api/devices/lan/join": "devices_lan_join_view"}
     POST = {
         "/api/devices/pair": "devices_pair",
         "/api/devices/pair/code": "devices_pair_code",
@@ -171,6 +179,10 @@ class DevicesRoutes(AppHost):
         "/api/devices/lan": "devices_lan",
         "/api/devices/lan/overlay": "devices_lan_overlay",
         "/api/devices/lan/pair-window": "devices_lan_window",
+        "/api/devices/lan/discover": "devices_lan_discover",
+        "/api/devices/lan/look": "devices_lan_look",
+        "/api/devices/lan/join": "devices_lan_join",
+        "/api/devices/lan/join/code": "devices_lan_join_code",
         "/api/devices/usb/setup": "devices_usb_setup",
         "/api/review/sync-copies": "review_sync_copies",
     }
@@ -362,6 +374,113 @@ class DevicesRoutes(AppHost):
             raise ValueError("Turn on Same network first.")
         live.open_pair_window()
         return {"ok": True, "label": dk.label(live.me), "left": round(live.limits.window_left())}
+
+    @_refuse
+    def devices_lan_discover(self, body: dict) -> dict:
+        """{"on": bool}: `sync.lan.discover` (probes on this network, and answers to them). The
+        listener restarts to read it, when it runs. Computers named by `keepfold sync lan peer`
+        sync either way."""
+        from keepfold.sync.lan import server
+
+        on, v = _bool(body, "on"), self._vault()
+        _lan_config(discover=on)
+        if server.current() is not None:
+            server.stop()
+            server.start_if_enabled(v)
+        return {"ok": True}
+
+    def _not_on_the_list(self) -> None:
+        """A computer already on a device list never joins another: the join would replace its
+        sync folder."""
+        from keepfold import devicekeys as dk
+
+        if self.entry() is None:
+            return
+        devs = dk.devices(self._vault())
+        me = dk.my_kid() if devs else None
+        if any(d["kid"] == me and d["revoked_at"] is None for d in devs):
+            raise ValueError("This computer is already on your list of devices.")
+
+    @_refuse
+    def devices_lan_look(self, body: dict) -> dict:
+        """{}: the computers on this network with an open pairing window, as {found: [{label:
+        short ID, host: address:port}], discover_turned_on}. The person pressed a button, so it
+        turns `sync.lan.discover` on first (the same rule as `pair --lan`); Local model only
+        refuses. No key, kid or fingerprint is in the answer."""
+        from keepfold.sync.lan import client, discover, joining, server
+
+        joining.refuse_if_off()
+        self._not_on_the_list()
+        turned_on = joining.turn_on_discover()
+        found = discover.find_pair_windows(server.settings().port)
+        return {
+            "discover_turned_on": turned_on,
+            "found": [
+                {"label": label, "host": client.format_hostport(addr, port)}
+                for addr, port, label in found
+            ],
+        }
+
+    def _join_folder(self) -> Path:
+        """Where the vault of a join is restored: this app's notes folder, or the default one when
+        none is set up. It must be new or empty: a vault is never restored over notes."""
+        root = self.root or Path.home() / "Keepfold"
+        if root.exists() and (not root.is_dir() or any(root.iterdir())):
+            raise ValueError(
+                f"{root} already has files in it, and a vault is never restored over them. Choose "
+                "an empty notes folder in Setup first, or run `keepfold devices pair --lan --into "
+                "<an empty folder>`."
+            )
+        return root
+
+    @_refuse
+    def devices_lan_join(self, body: dict) -> dict:
+        """{"host": address:port from the look}: join the computer with the open window, as a
+        job. The page polls GET /api/devices/lan/join: the session code to compare, then the
+        joined code to type (POST .../join/code). The vault goes into this app's own (empty)
+        notes folder, which the app then uses."""
+        from keepfold import devicekeys as dk
+        from keepfold import taint
+        from keepfold.sync.lan import client, joining
+
+        host = body.get("host")
+        if not isinstance(host, str):
+            raise ValueError("host must be the address from the list")
+        address, port = client.parse_hostport(host)
+        joining.refuse_if_off()
+        self._not_on_the_list()
+        into, session = self._join_folder(), joining.Join()
+
+        def run(job) -> dict:
+            out = session.run(address, port, dk.host_name(), into, job.cancelled)
+            self.root = into.resolve()
+            taint.write_config(lambda cfg: {"vault": str(into)})
+            return out
+
+        started = self.jobs.start("Joining a computer", "devices", run, cancellable=True)
+        self.lan_join = (self.jobs.cur, session)
+        return started
+
+    def devices_lan_join_view(self) -> dict:
+        """The join's state for the page: state (none, asking, code, approved, joined, failed), the
+        session code and the short IDs to compare, the tries left and the error."""
+        job, session = getattr(self, "lan_join", (None, None))
+        if session is None:
+            return {"state": "none"}
+        return {**session.view(), "running": job is not None and job.running}
+
+    @_refuse
+    def devices_lan_join_code(self, body: dict) -> dict:
+        """{"code": the joined code the first computer shows after it approved}: a wrong one counts
+        (a refusal with the tries left); the right one lets the join finish."""
+        job, session = getattr(self, "lan_join", (None, None))
+        code = body.get("code")
+        if session is None or job is None or not job.running:
+            raise ValueError("No join is running.")
+        if not isinstance(code, str):
+            raise ValueError("code must be the 6 digits")
+        session.submit(code)
+        return {"ok": True}
 
     @_refuse
     def devices_usb_setup(self, body: dict) -> dict:
