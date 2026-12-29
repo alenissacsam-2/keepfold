@@ -101,7 +101,19 @@ def test_a_new_topic_brings_only_its_new_lines_once(vault):
     assert len(rows) == 2 and len(rows[1]["served"]["preferences"]) == 2  # the delta's ids
 
 
-@pytest.mark.parametrize("prompt", ["thanks!", "ok", "Hello", "yes please", "/keepfold email"])
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "thanks!",
+        "ok",
+        "Hello",
+        "yes please",
+        "/keepfold email",
+        "thanks a lot",
+        "hello there",
+        "how are you doing today",
+    ],
+)
 def test_greetings_acks_and_slash_commands_add_nothing(vault, prompt):
     hook("Revise DBMS normalisation")
     assert hook(prompt) == ""

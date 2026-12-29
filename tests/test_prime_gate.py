@@ -101,6 +101,12 @@ def test_a_short_prompt_is_never_gated(root, cuts):
     assert "[[p-beta]]" in related(out) and "New ground" not in out["next"]
 
 
+def test_a_three_word_new_subject_is_gated_a_two_word_one_is_not(root, cuts):
+    k = brain(root, SPREAD)
+    assert "## Related" not in k.keepfold_prime("zephyr ridge dune")["context"]  # 3 content words
+    assert "[[p-beta]]" in related(k.keepfold_prime("zephyr ridge"))  # 2: still never gated
+
+
 def test_a_model_with_no_cuts_serves_as_before(root, monkeypatch):
     monkeypatch.setitem(fusion_table.FUSION, MODEL, fusion_table.FUSION[MODEL]._replace(peak=None))
     monkeypatch.setattr(semantic, "_embedder", Axes())

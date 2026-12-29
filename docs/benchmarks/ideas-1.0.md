@@ -3,6 +3,55 @@
 One section per idea id. A PASS is built into the product; a FAIL keeps only the script and the
 result here.
 
+## PRIMEFALSE: prime puts no pages on a greeting; no-topic false pages 14 to 7 (50%), 12 of 12 topic prompts unchanged: PASS on the bar
+
+Pre-registration: `docs/benchmarks/prereg/PRIMEFALSE.md` (commit `c7d4d2003`, before any fix; addendum
+`8958e1ff3`, after the first arm, before the second). Finding from L18 (6 of 9 no-topic prompts
+carried a chat or journal page in Related).
+
+**Root cause.** The words lane matches `hi`, `hello`, `thanks` like any query word (none is in
+`index.STOPWORDS`), so a chat titled "hi" and a journal day with a greeting come back. The only
+brake, the familiarity gate (`tools/prime.py` `_gated_ids`), skipped every prompt with fewer than
+`familiarity.MIN_WORDS` (4) content words, and nothing there asked `delta.trivial` (greeting or
+ack), which only the hook consults.
+
+**Fix (two lines of logic, no option).** `_gated_ids` serves only the X-ray pins for a
+`delta.trivial` prompt; `delta.ACKS` gains `there a lot much very how are doing today` (so "thanks
+a lot", "hello there", "how are you doing today" count); `familiarity.MIN_WORDS` 4 to 3, so a
+3-content-word absent topic is judged by the cosine and the keyword vote as longer ones are.
+
+Run on a throwaway COPY of the owner's vault (7,067 pages, deleted afterwards), the L18 path
+`Keepfold(Vault(copy)).keepfold_prime(prompt)`, shipped default rank, Fast embedder read-only,
+`Path.home` patched in the process only. Prompts are generic words written by the builder (not
+vault text); counts only here.
+
+| arm | no-topic prompts with a Related page (of 9) | false pages (9 no-topic) | topic Related lists changed (of 12) | topic hits (frozen about-page set) |
+|---|---|---|---|---|
+| shipped `9f49f7808` | 6 | 14 | n/a | 11 of 12 |
+| `fix` (trivial gate + ACKS) | 4 | 8 (cut 43%, below the bar) | 0 of 9 run | 8 of 9 |
+| `fix2` (`fix` + MIN_WORDS 3) | 3 | **7 (cut 50%)** | **0** | 11 of 12 |
+
+The 3 prompts that still carry pages: a joke request (1 content word, ungated by design), and 2
+absent topics (4 to 6 content words, kept by the gate's keyword vote and peakedness: a chat page
+shares words with the prompt, so the brain "has something"). The one topic miss is the same
+"where did I leave off" project prompt as in L18 (about-page present, not selected; unchanged by
+the fix). Three extra no-topic prompts (an ack, a greeting, a 3-word absent topic; informational,
+not in the bar) went from 4 pages to 0. Fixtures (`tests/test_prime_smalltalk.py`, 5 small talk, 3
+absent, 2 topic): small-talk pages 6 to 0, absent 0 to 0, topic 2 of 2 kept.
+
+Tests: prime golden snapshots (`tests/test_prime_golden.py`, 17 tests; the prereg said 66, a
+miscount) pass unchanged; the prime, hook, related, gate, delta, `test_pass_failures` and
+`test_vault_writes` files (452 tests) pass, except
+`test_prime_working_set.py::test_lately_lines_equal_the_golden_expectations[violin schedule for
+this week]`, which fails the same way on the base source (a Lately line, not Related; the file's
+own comment says Lately depends on what else ran in the process). Kill rule not triggered.
+
+Limits: one vault, 12 topic and 12 no-topic prompts written by the builder; the 50% bar is met
+exactly (7 of 14), so a different prompt set may land on either side. What stays: a short
+non-greeting small-talk prompt and an absent topic whose words a chat shares are still served;
+cutting those needs a stricter keyword vote (a title or alias match for a chat page), a separate
+change with its own run.
+
 ## L51: delete `cloudllm`? DELETE RECOMMENDED (local 2B acceptable 96/100, bar 80)
 
 Pre-registration: `docs/benchmarks/prereg/L51.md` (commit `7c37e9be`, before any model output).
