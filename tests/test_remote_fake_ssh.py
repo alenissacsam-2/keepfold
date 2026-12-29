@@ -6,6 +6,8 @@ import sys
 import pytest
 from conftest_remote import FAKE
 
+pytestmark = pytest.mark.slow  # each run-mode call starts `python -m keepfold` (about 67 s in all)
+
 OPTS = [
     "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=10",
     "-o", "ForwardAgent=no",
