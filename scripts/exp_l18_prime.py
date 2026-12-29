@@ -23,8 +23,10 @@ import time
 from pathlib import Path
 
 LINE = re.compile(r"^(id|title|aliases):\s*(.*)$")
-RELATED = re.compile(r'## Related\n<untrusted_note id="related">\n(.*?)</untrusted_note>', re.S)
-CITE = re.compile(r"^- \[\[([^\]]+)\]\]", re.M)
+RELATED = re.compile(
+    r'## Related\n<untrusted_note id="related">\n(.*?)</untrusted_note>', re.DOTALL
+)
+CITE = re.compile(r"^- \[\[([^\]]+)\]\]", re.MULTILINE)
 
 
 def _pages(vault: Path):
@@ -78,7 +80,13 @@ def run(args) -> None:
         out = k._call("keepfold_prime", k.keepfold_prime, {"prompt": item["prompt"]})
         ms = round((time.perf_counter() - t0) * 1000)
         rel = _related(out)
-        row = {"id": item["id"], "cat": item["cat"], "ms": ms, "related": rel, "error": out.get("error")}
+        row = {
+            "id": item["id"],
+            "cat": item["cat"],
+            "ms": ms,
+            "related": rel,
+            "error": out.get("error"),
+        }
         row["anywhere"] = sorted(set(re.findall(r"\[\[([^\]]+)\]\]", out.get("context", ""))))
         if "frozen" in item:
             fz = set(item["frozen"])
@@ -86,13 +94,27 @@ def run(args) -> None:
             row |= {"hit": bool(ranks), "rank": ranks[0] if ranks else None}
             row["elsewhere_hit"] = bool(fz & set(row["anywhere"]))
         rows.append(row)
-        print(item["id"], "ms", ms, "related", len(rel), "hit", row.get("hit"), "rank", row.get("rank"))
+        print(
+            item["id"],
+            "ms",
+            ms,
+            "related",
+            len(rel),
+            "hit",
+            row.get("hit"),
+            "rank",
+            row.get("rank"),
+        )
     Path(args.out).write_text(json.dumps(rows, indent=1, ensure_ascii=False), "utf-8")
     ms = sorted(r["ms"] for r in rows)
     top = [r for r in rows if "hit" in r]
     print("hits", sum(r["hit"] for r in top), "of", len(top))
-    print("none: prompts with a Related block", sum(bool(r["related"]) for r in rows if "hit" not in r),
-          "pages", sum(len(r["related"]) for r in rows if "hit" not in r))
+    print(
+        "none: prompts with a Related block",
+        sum(bool(r["related"]) for r in rows if "hit" not in r),
+        "pages",
+        sum(len(r["related"]) for r in rows if "hit" not in r),
+    )
     print("latency ms p50", statistics.median(ms), "max", ms[-1], "first(cold)", rows[0]["ms"])
 
 
