@@ -12,6 +12,8 @@ phonetic`); there is no coverage threshold. Model Fast (bge-small, product loade
 `tests/fixtures/bench`, 687 answerable questions, nDCG@10 (the bench's own primary), fill = share of
 chunk vectors in `fill_later` order, paired bootstrap 10,000 draws seed 0. Quality only.
 
+Lead decision (29 Dec): the rule stays as shipped. Taking it out (arm C) costs 4 to 9.5 pt at every partial fill, and the 80% miss comes from the fusion itself, which is already 0.99 pt under keyword-only at full fill (arm D). The fusion weights at high fill belong to the search work, not to this rule.
+
 | coverage | A keyword only | B rule ON | C rule OFF | B-A (95% interval) | B-C (95% interval) |
 |---|---|---|---|---|---|
 | 20% | 0.690 | 0.693 | 0.600 | +0.31 pt (-0.23 to +0.85) | +9.33 pt (+7.25 to +11.56) |
