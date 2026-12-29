@@ -18,6 +18,8 @@ ALLOWED = {
     "copies) between <vault>/.keepfold and ~/.keepfold/local-state under the vault and move "
     "locks, and writes its pointer and moved.json there; never a page",
     "atomic.py": "the one temp file + os.replace helper every data write goes through",
+    "remote/hooks.py": "empty stamp files (forwarded, nudged, failed) under ~/.keepfold/remote, "
+    "this computer's state for `keepfold remote`; never the vault",
     "vault/txn.py": "Vault.transaction's journal in .keepfold/txn: one fsynced append per saved "
     "file under the vault lock, deleted at commit; never a page",
     "cachedir.py": "moves a vault's caches into this device's ~/.keepfold/cache/<hash> (the "
