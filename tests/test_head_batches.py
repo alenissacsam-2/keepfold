@@ -40,3 +40,9 @@ def test_vectors_equal_to_unsorted_per_text_embed():
         by_id.update(zip(b, embed(t), strict=True))
     want = embed([texts[i] for i in texts])
     assert all(np.array_equal(by_id[i], want[k]) for k, i in enumerate(texts))
+
+
+def test_window_of_one_batch_keeps_priority_order():
+    texts = _texts(20)
+    got = [i for b, _ in vector_fill._head_batches(list(texts), texts.get, 8, 8) for i in b]
+    assert got == list(texts)
