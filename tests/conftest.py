@@ -881,3 +881,6 @@ def _ui_language_en(monkeypatch):
     """The OS UI language never leaks into a test: Python UI strings resolve to English unless a
     test sets its own KEEPFOLD_LANG (keepfold.i18n)."""
     monkeypatch.setenv("KEEPFOLD_LANG", "en")
+
+
+from conftest_remote import fake_remote  # noqa: E402,F401  (the keepfold remote fake-ssh fixture)
