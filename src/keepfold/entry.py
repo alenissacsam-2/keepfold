@@ -227,15 +227,18 @@ def _mcp_options(args: list[str]) -> dict | None:
     """`keepfold mcp`'s options in the forms AI apps' entries use (`--vault PATH`, `--role R`,
     `--private`), so the server starts without importing the CLI (typer and every command's
     modules: about half a second of each connect). None runs the CLI: anything else (--help,
-    `--x=y`, a repeat, a value typer would expand on Windows: ~ $ % * ? [) or shell completion."""
+    `--x=y`, a repeat, a value typer would expand on Windows: ~ $ % * ? [) or shell completion.
+    `--remote-protocol N`, `--remote-label L` and `--remote-excluded` (what `keepfold remote`
+    sends: the client's folder label, see keepfold.remote) add a "remote" entry; a bad one
+    ends the process here with its exit code (2 bad, 3 unsupported protocol), never silently."""
     if any(k.upper().startswith("_KEEPFOLD") for k in os.environ):  # typer's _KEEPFOLD_COMPLETE
         return None
     got, rest = {}, iter(args)
     for a in rest:
-        if a == "--private" and "private" not in got:
-            got["private"] = True
+        if a in ("--private", "--remote-excluded") and a[2:] not in got:
+            got[a[2:]] = True
         elif (
-            a in ("--vault", "--role")
+            a in ("--vault", "--role", "--remote-protocol", "--remote-label")
             and a[2:] not in got
             and (v := next(rest, ""))
             and v[0] != "-"
@@ -245,8 +248,32 @@ def _mcp_options(args: list[str]) -> dict | None:
         else:
             return None
     vault = got.get("vault") or os.environ.get("KEEPFOLD_VAULT")  # typer: an empty one is unset
+    remote = remote_args(
+        got.get("remote-protocol"),
+        got.get("remote-label"),
+        got.get("remote-excluded", False),
+        got.get("private", False),
+    )
     return {
         "vault": Path(vault) if vault else None,
         "role": got.get("role", "owner"),
         "private": got.get("private", False),
+        **({} if remote is None else {"remote": remote}),  # absent: the options as before
     }
+
+
+def remote_args(protocol: str | None, label: str | None, excluded: bool, private: bool):
+    """The RemoteArgs the `--remote-*` options of `keepfold mcp` give, or None when there are
+    none. A refusal prints its one line on stderr and exits (the typer command uses this too)."""
+    if protocol is None and label is None and not excluded:
+        return None
+    from keepfold.remote.label import RemoteArgs, RemoteArgsError
+
+    try:
+        remote = RemoteArgs.parse(protocol, label, excluded)
+        if private:  # the local-model search over browsing stays on this computer, by rule
+            raise RemoteArgsError("keepfold: --remote-* cannot be used with --private", 2)
+    except RemoteArgsError as e:
+        print(e, file=sys.stderr)
+        raise SystemExit(e.code) from None
+    return remote

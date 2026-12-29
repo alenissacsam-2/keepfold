@@ -118,6 +118,7 @@ class Engine:
         role: str = "owner",
         build: bool | None = True,
         cwd: str | None = None,
+        remote_key: str | None = None,
     ):
         if role not in ROLES:
             raise invalid(f"role must be one of {', '.join(ROLES)}.")
@@ -133,8 +134,9 @@ class Engine:
         self._uid = next(_UIDS)  # keeps this core's K memo of the index-bound cascade its own
         self._lesson_memo: tuple | None = None  # _withheld_lessons: (store gen, log token), ids
         # `cwd`: the folder of the client this core serves (a brain client's, from its preamble);
-        # None is this process's own. The taint markers of the client's chats match against it.
-        self.sessions = session_mod.SessionManager(vault, cwd=cwd)
+        # None is this process's own. The taint markers of the client's chats match against it,
+        # and against `remote_key` (a `keepfold remote` client's folder key) when it has one.
+        self.sessions = session_mod.SessionManager(vault, cwd=cwd, remote_key=remote_key)
         self.session: session_mod.Session | None = None
         self.log = self.sessions.log
         # build the index off the start-up path so the MCP handshake is not kept

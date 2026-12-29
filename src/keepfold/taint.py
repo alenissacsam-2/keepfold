@@ -504,18 +504,24 @@ def _related(a, b) -> bool:
     return x == y or x in y.parents or y in x.parents
 
 
-def marker_times(root, cwd) -> list[float]:
+def marker_times(root, cwd, label=None) -> list[float]:
     """The mtimes of the markers that expose a server running in folder `cwd`: the vault-wide
-    one, and every chat marker whose folder is `cwd`, inside it or holding it. Unreadable or
-    half-written files are skipped."""
+    one, and every chat marker whose folder is `cwd`, inside it or holding it. A remote client's
+    session (`keepfold remote`) also counts every chat marker carrying its `label` key: its hooks
+    forward that key, never a folder. The two rules are a union, so a label only ever adds
+    markers: a wrong or forged one exposes more sessions, never fewer, and nothing here deletes or
+    back-dates a marker. Unreadable or half-written files are skipped."""
     root, found = Path(root), []
     with suppress(OSError):
         found.append((root / MARKER).stat().st_mtime)
     with suppress(OSError):
         for p in (root / MARKER_DIR).iterdir():
             try:
-                folder = json.loads(p.read_text(encoding="utf-8")).get("cwd")
-                if isinstance(folder, str) and _related(folder, cwd):
+                marker = json.loads(p.read_text(encoding="utf-8"))
+                folder = marker.get("cwd")
+                if (isinstance(folder, str) and _related(folder, cwd)) or (
+                    label is not None and marker.get("label") == label
+                ):
                     found.append(p.stat().st_mtime)
             except OSError, ValueError, AttributeError:
                 continue

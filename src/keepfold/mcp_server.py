@@ -22,6 +22,8 @@ if TYPE_CHECKING:  # the SDK takes ~1.6 s to import, so build_server imports it:
     # prime hook's //tags use Keepfold without it
     from mcp.server.mcpserver import MCPServer
 
+    from keepfold.remote.label import RemoteArgs
+
 from keepfold import (
     crashlog,
     events,
@@ -118,6 +120,7 @@ def build_server(
     hooks: ServerHooks | None = None,
     call_lock: threading.Lock | None = None,
     cwd: str | None = None,
+    remote: RemoteArgs | None = None,
 ) -> MCPServer:
     """Build the server with one core. The index build and the owner's start-up work (the
     format stamp, then the orphan sweep and catalog sync: `_start_work`) run on threads once
@@ -132,14 +135,23 @@ def build_server(
     one lock, shared by every client of the process, and its threads carry this call's context
     (the client's preamble, keepfold.brain_mcp).
     `cwd` (the brain's): the client's folder, which its chats' taint markers are matched against;
-    None is this process's own folder."""
+    None is this process's own folder.
+    `remote` (`keepfold mcp --remote-*`: a client on another computer): its folder key, which its
+    chats' taint markers are matched by as well. It only adds exposure, never removes it."""
     if excluded:
         role = "reader"
     from mcp.server import mcpserver as sdk
 
     inject_sdk_names(Keepfold)
     core = _make_core(
-        vault, role, excluded, private=private, hooks=hooks, call_lock=call_lock, cwd=cwd
+        vault,
+        role,
+        excluded,
+        private=private,
+        hooks=hooks,
+        call_lock=call_lock,
+        cwd=cwd,
+        remote=remote,
     )
     server = sdk.MCPServer(
         "keepfold",
@@ -185,9 +197,17 @@ def _make_core(
     hooks: ServerHooks | None,
     call_lock: threading.Lock | None,
     cwd: str | None = None,
+    remote: RemoteArgs | None = None,
 ) -> Keepfold:
     """The one `Keepfold` core of a server, set up for its hooks or the brain's shared lock."""
-    core = Keepfold(vault, role, build=None, cwd=cwd)  # the index build waits for the handshake
+    key = None
+    if remote is not None and remote.label:  # a `keepfold remote` client: its folder key
+        from keepfold.remote.label import split
+
+        key = split(remote.label)[0]
+    core = Keepfold(
+        vault, role, build=None, cwd=cwd, remote_key=key
+    )  # the index waits for the handshake
     core.excluded = excluded
     core.private = private
     if hooks is not None:
@@ -684,23 +704,34 @@ def _start_work(vault: Vault) -> None:
             logging.getLogger(__name__).warning("start-up %s skipped: %s", name, type(e).__name__)
 
 
-def main(vault: Path | None, role: str = "owner", private: bool = False) -> None:
+def main(
+    vault: Path | None,
+    role: str = "owner",
+    private: bool = False,
+    remote: RemoteArgs | None = None,
+) -> None:
     """`keepfold mcp`: the CLI command runs it, and so does the console script without importing
     the CLI (keepfold.entry.main). `vault`: --vault or KEEPFOLD_VAULT, else config.yaml's; with
     neither on a joined computer, `keepfold business bridge` serves the team instead.
     By default (KEEPFOLD_NO_BRAIN=1 or KEEPFOLD_BRAIN=0 opts out) the proxy tries the
     vault's brain first and falls back to `main_inproc`
-    (all of the rest) when it cannot or must not use it."""
+    (all of the rest) when it cannot or must not use it. `remote`: `--remote-*`, a client on
+    another computer (see keepfold.remote)."""
     from keepfold import mcp_proxy  # stdlib only
 
     if mcp_proxy.wanted(private):
-        if code := mcp_proxy.main(vault, role, private):
+        if code := mcp_proxy.main(vault, role, private, remote):
             raise SystemExit(code)
         return
-    main_inproc(vault, role, private)
+    main_inproc(vault, role, private, remote)
 
 
-def main_inproc(vault: Path | None, role: str = "owner", private: bool = False) -> None:
+def main_inproc(
+    vault: Path | None,
+    role: str = "owner",
+    private: bool = False,
+    remote: RemoteArgs | None = None,
+) -> None:
     """`main` without the brain: this process serves the vault, as `main` did before the brain."""
     from keepfold.vault import vault_dir
 
@@ -729,16 +760,25 @@ def main_inproc(vault: Path | None, role: str = "owner", private: bool = False) 
                 "browsing, so turn on 'Local AI access (LM Studio only)' in "
                 "`keepfold app` (browse.private_mcp: true) first.",
             )
-    if folder := taint.excluded(*taint.session_dirs()):
+    from keepfold import brain_mcp
+
+    if folder := brain_mcp.excluded_folder(remote, *taint.session_dirs()):
         print(f"keepfold: {folder} is excluded; refusing every tool.", file=sys.stderr)
-    serve(Vault(vault_dir(vault)), role, folder, private=private)
+    # a call with no remote is the call as before the flag existed
+    extra = {} if remote is None else {"remote": remote}
+    serve(Vault(vault_dir(vault)), role, folder, private=private, **extra)
 
 
 def serve(
-    vault: Vault, role: str = "owner", excluded: str | None = None, *, private: bool = False
+    vault: Vault,
+    role: str = "owner",
+    excluded: str | None = None,
+    *,
+    private: bool = False,
+    remote: RemoteArgs | None = None,
 ) -> None:
     """`excluded`: the `exclude:` folder this server runs in; it then refuses every tool."""
-    server = build_server(vault, role, excluded, private=private)
+    server = build_server(vault, role, excluded, private=private, remote=remote)
     if role == "owner" and not excluded:  # a forget synced in is applied, in the background
         from keepfold import forget
         from keepfold.night import tick
