@@ -255,7 +255,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
     )
     clean(out)
     v = out["v"]
-    editions = ["Studying", "My own life and work", "My team or company"]
+    editions = ["Keepfold Tutor", "My own life and work", "My team or company"]
     picks = [
         "I’m a student",
         "Learning something new",
@@ -265,7 +265,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
         "I want my AI apps to remember me",
     ]
     assert v[0] == [[x, "false"] for x in picks] and v[1] == [
-        [x, "true" if x == "Studying" else "false"] for x in editions
+        [x, "true" if x == "Keepfold Tutor" else "false"] for x in editions
     ]  # no pick yet: Studying shows selected, as an unset edition behaves
     assert (
         v[2]
@@ -290,13 +290,13 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
         v[7]
     ) == sorted(["I’m a student", "Working on something", "I have goals to reach"])
     assert v[8] == [
-        ["Studying", "true"],
+        ["Keepfold Tutor", "true"],
         ["My own life and work", "false"],
         ["My team or company", "false"],
     ]  # studying picks map to Studying
     assert v[9] == "You can switch any time in About you."
     assert v[10] == [
-        ["Studying", "false"],
+        ["Keepfold Tutor", "false"],
         ["My own life and work", "true"],
         ["My team or company", "false"],
     ]  # the user's own answer wins

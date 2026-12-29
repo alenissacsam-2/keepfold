@@ -346,16 +346,6 @@
     ],
     "plural": false
   },
-  "A teacher and friend that grows with you: it knows what you know, what you don’t, and what is due.": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/state.ts"
-    ],
-    "plural": false
-  },
   "A weekly rhythm for a long entrance exam, plus an error log for your mistakes.": {
     "where": [
       "app"
@@ -5570,6 +5560,16 @@
     ],
     "plural": false
   },
+  "For studying: a teacher and friend that grows with you. It knows what you know, what you don’t, and what is due.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/state.ts"
+    ],
+    "plural": false
+  },
   "Forget": {
     "where": [
       "app"
@@ -7721,6 +7721,17 @@
     ],
     "files": [
       "src/shell/Sidebar.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold Tutor": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/ShellStory.tsx",
+      "src/state.ts"
     ],
     "plural": false
   },
@@ -16848,17 +16859,6 @@
     ],
     "files": [
       "src/dash/store.ts"
-    ],
-    "plural": false
-  },
-  "Studying": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/ShellStory.tsx",
-      "src/state.ts"
     ],
     "plural": false
   },

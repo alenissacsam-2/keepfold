@@ -168,7 +168,7 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
             chip("My own life and work"),
             ev(LIT),
             ev("document.querySelector('#about-ed-what').textContent"),
-            chip("Studying"),
+            chip("Keepfold Tutor"),
             ev(LIT),
             typ("#about-goal-new", "Pass OS"),
             ev(LIT),
@@ -213,7 +213,7 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
     ]
     assert load == [] and pick == [] and unpick == []  # a pick applies at once: no Save button
     assert radios == [
-        ["Studying", "true", False],
+        ["Keepfold Tutor", "true", False],
         ["My own life and work", "false", False],
         ["My team or company", "false", False],
     ]
@@ -249,7 +249,7 @@ def test_saving_a_new_edition_shows_and_hides_the_rail_business_item(tmp_path, u
             ev(RAIL),
             ev(POSTS),
             run("window.__stub['/api/about/edition'] = {edition: 'student'}; 0"),
-            chip("Studying"),
+            chip("Keepfold Tutor"),
             wait(500),
             ev(RAIL),
         ],
