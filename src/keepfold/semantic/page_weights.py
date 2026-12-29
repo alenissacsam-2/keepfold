@@ -78,11 +78,12 @@ def is_chat(n: dict) -> bool:
 
 
 def _chat_page(index: Index, id: str, n: dict) -> bool:
-    """`is_chat(n)`; a lazy index (its bodies are store reads) remembers it per page until a page
-    changes, so ranking a few thousand resource candidates reads each body once, not per query."""
-    if n["kind"] != "resource" or not index.lazy_bodies:
+    """`is_chat(n)`; remembered per page until a page changes (a lazy index keeps it in the store,
+    its bodies being store reads; another keeps it per index generation), so ranking a few
+    thousand resource candidates reads each body once, not per query."""
+    if n["kind"] != "resource":
         return is_chat(n)
-    seen = index._store._memo("is_chat", dict)
+    seen = index._store._memo("is_chat", dict) if index.lazy_bodies else index.memo("is_chat", dict)
     if id not in seen:
         seen[id] = is_chat(n)
     return seen[id]

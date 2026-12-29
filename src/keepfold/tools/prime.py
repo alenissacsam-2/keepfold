@@ -29,7 +29,7 @@ from keepfold import (
     voice,
     xray,
 )
-from keepfold.events import local_day
+from keepfold.events import local_day, pinned_view
 from keepfold.index import _wrap
 from keepfold.prime import PRIME_PROMPT, teacher
 from keepfold.prime_hook import OFF_LINE
@@ -243,61 +243,64 @@ class PrimeTools(ToolHost):
         returned as `chat`). Nothing else is written but the X-ray's row of served ids (no
         text, keepfold.xray), never a recall-log row. X-ray pins lead Related, mutes are left
         out."""
-        if not isinstance(prompt, str) or not prompt.strip():
-            raise invalid("prompt must be the user's message.")
-        prompt = prompt[:PRIME_PROMPT]
-        # //off serves nothing and logs or saves nothing for this chat (LogTools._go_off);
-        # no `chat` id, so its turns are never logged; other chats on this server go on
-        if tags.off(prompt) or (related_only and self._chat and self._chat[0] in self._chats_off()):
-            # a full prime is a new chat; related_only goes on with the current one
-            self._go_off(self._chat[0] if related_only and self._chat else None)
-            self._owed.primed(None)
-            return {"context": "", "next": OFF_LINE}
-        chat = self._chat_log(prompt, new=not related_only)
-        self._owed.primed(chat)
-        self._prime_close_ambient(related_only)
-        tagged = self._tags(prompt, hooked=related_only)
-        parts, xr, hits = self._prime_picked(prompt, related_only)
-        context = "\n\n".join(parts)
-        if chat and not related_only:  # a later turn's delta never repeats these
-            self._served(chat).update(c for c, _ in delta.claim_lines(self.vault, parts))
-        settle = ([], []) if related_only else self._settle_picks()
-        xray.record(
-            self.vault,
-            "keepfold_prime",
-            self.sessions.client,
-            xr["served"],
-            xr["trimmed"],
-            len(context),
-            # the ids the AI app is asked about: `_asked_lately` reads them back, not the X-ray
-            extra=_xray_extra(settle, chat, xr),
-        )
-        touch = xr["served"]["hub"]
-        new_ground = _new_ground(self, xr, chat)
-        attempt, offer = self._prime_attempt_or_offer(prompt, parts, hits, related_only)
-        teach = xr.get("teach")  # the moment; set only for the Student edition (prime_teacher)
-        return self._said(
-            self._query(prompt),
-            {  # what a date or an order was read as
-                "context": context,
-                "touch": touch,
-                **({"chat": chat} if chat else {}),
-                **({"tags": tagged} if tagged else {}),
-                **({"teach": teach} if teach else {}),
-                "next": self._prime_next(
-                    touch,
-                    offer,
-                    attempt=attempt,
-                    related_only=related_only,
-                    tagged=tagged,
-                    chat=chat,
-                    settle=settle,
-                    teach=teach,
-                    hits=hits,
-                    new_ground=new_ground,
-                ),
-            },
-        )
+        with pinned_view():
+            if not isinstance(prompt, str) or not prompt.strip():
+                raise invalid("prompt must be the user's message.")
+            prompt = prompt[:PRIME_PROMPT]
+            # //off serves nothing and logs or saves nothing for this chat (LogTools._go_off);
+            # no `chat` id, so its turns are never logged; other chats on this server go on
+            if tags.off(prompt) or (
+                related_only and self._chat and self._chat[0] in self._chats_off()
+            ):
+                # a full prime is a new chat; related_only goes on with the current one
+                self._go_off(self._chat[0] if related_only and self._chat else None)
+                self._owed.primed(None)
+                return {"context": "", "next": OFF_LINE}
+            chat = self._chat_log(prompt, new=not related_only)
+            self._owed.primed(chat)
+            self._prime_close_ambient(related_only)
+            tagged = self._tags(prompt, hooked=related_only)
+            parts, xr, hits = self._prime_picked(prompt, related_only)
+            context = "\n\n".join(parts)
+            if chat and not related_only:  # a later turn's delta never repeats these
+                self._served(chat).update(c for c, _ in delta.claim_lines(self.vault, parts))
+            settle = ([], []) if related_only else self._settle_picks()
+            xray.record(
+                self.vault,
+                "keepfold_prime",
+                self.sessions.client,
+                xr["served"],
+                xr["trimmed"],
+                len(context),
+                # the ids the AI app is asked about: `_asked_lately` reads them back, not the X-ray
+                extra=_xray_extra(settle, chat, xr),
+            )
+            touch = xr["served"]["hub"]
+            new_ground = _new_ground(self, xr, chat)
+            attempt, offer = self._prime_attempt_or_offer(prompt, parts, hits, related_only)
+            teach = xr.get("teach")  # the moment; set only for the Student edition (prime_teacher)
+            return self._said(
+                self._query(prompt),
+                {  # what a date or an order was read as
+                    "context": context,
+                    "touch": touch,
+                    **({"chat": chat} if chat else {}),
+                    **({"tags": tagged} if tagged else {}),
+                    **({"teach": teach} if teach else {}),
+                    "next": self._prime_next(
+                        touch,
+                        offer,
+                        attempt=attempt,
+                        related_only=related_only,
+                        tagged=tagged,
+                        chat=chat,
+                        settle=settle,
+                        teach=teach,
+                        hits=hits,
+                        new_ground=new_ground,
+                    ),
+                },
+            )
 
     def _prime_close_ambient(self, related_only: bool) -> None:
         """A full prime starts a new chat, so it closes this owner process's open ambient

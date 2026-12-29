@@ -637,7 +637,7 @@ def _question_vector(vault: Vault, text: str, meaning: bool):
     return q, model, embed
 
 
-def _visible_items(
+def _visible_picks(
     vault: Vault,
     con,
     scored: list[tuple],
@@ -647,8 +647,9 @@ def _visible_items(
     k: int,
     viewer: str,
     switches: dict,
-) -> list[dict]:
-    """The first `k` sorted candidates `viewer` may see, built as passages."""
+) -> list[tuple]:
+    """(key, row, day, hidden, cosine, keyword share) of the first `k` sorted candidates
+    `viewer` may see: the privacy verdicts, the costly part of `search`."""
     judge, out = None, []
     for _, key, i, cos, kw in scored:
         if len(out) >= k:
@@ -665,21 +666,36 @@ def _visible_items(
             viewer, access.Audience.LOCAL if h else access.Audience.CLOUD, "browse", switches
         ):
             continue
-        day = on[key] if on is not None else r["last"]
-        out.append(
-            _item(
-                vault,
-                r,
-                key=key,
-                day=day,
-                h=h,
-                cos=cos,
-                kw=kw,
-                viewer=viewer,
-                switches=switches,
-            )
-        )
+        out.append((key, r, on[key] if on is not None else r["last"], h, cos, kw))
     return out
+
+
+_PICKS: dict[tuple, list[tuple]] = {}  # search's inputs and the stores' state -> its picks
+_PICKS_MAX = 64
+
+
+def _stat(path) -> tuple:
+    try:
+        st = path.stat()
+        return st.st_size, st.st_mtime_ns
+    except OSError:
+        return (0, 0)
+
+
+def _state(vault: Vault, embed) -> tuple:
+    """What a search reads besides its arguments: the browsing store (items, verdicts, day
+    counts: its file and WAL stamp), the settings, the local model's site cache, the item
+    vector files and the embedder. A pick kept under an equal state is what a fresh one gives."""
+    vec = cachedir.at(vault.root, CACHE).parent
+    return (
+        store.version(vault),
+        repr(privacy.load_settings()),
+        _stat(vault.root / sites.CACHE),
+        tuple(sorted((f.name, *_stat(f)) for f in vec.glob("vectors-items*")))
+        if vec.is_dir()
+        else (),
+        id(embed),
+    )
 
 
 def search(
@@ -712,6 +728,42 @@ def search(
     ):
         return []
     today = today or date.fromisoformat(local_day(datetime.now(UTC)))
+    ck = (
+        str(vault.root),
+        text,
+        k,
+        viewer,
+        tuple(sorted(switches.items())),
+        between,
+        tuple(sorted(domains)) if domains else None,
+        today,
+        meaning,
+        _state(vault, semantic.embedder_at(vault.root) if meaning else None),
+    )
+    if (picks := _PICKS.get(ck)) is None:
+        picks = _search_picks(
+            vault,
+            text,
+            k,
+            viewer=viewer,
+            switches=switches,
+            between=between,
+            domains=domains,
+            today=today,
+            meaning=meaning,
+        )
+        if len(_PICKS) >= _PICKS_MAX:
+            _PICKS.clear()
+        _PICKS[ck] = picks
+    return [
+        _item(vault, r, key=key, day=day, h=h, cos=cos, kw=kw, viewer=viewer, switches=switches)
+        for key, r, day, h, cos, kw in picks
+    ]
+
+
+def _search_picks(
+    vault, text, k, *, viewer, switches, between, domains, today, meaning
+) -> list[tuple]:
     want = {w for w in words(text) if not w.isdigit() and len(w) > 1} - _SKIP
     q, model, embed = _question_vector(vault, text, meaning)
     if not want and q is None:
@@ -744,7 +796,7 @@ def search(
             today=today,
         )
         scored.sort()
-        return _visible_items(
+        return _visible_picks(
             vault, con, scored, rows=rows, on=on, k=k, viewer=viewer, switches=switches
         )
 

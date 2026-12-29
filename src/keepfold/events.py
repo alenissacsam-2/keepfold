@@ -48,6 +48,8 @@ from keepfold.vault import (
     is_private,
     scan_secrets,
 )
+from keepfold.viewpin import PIN as _PIN
+from keepfold.viewpin import pinned_view  # noqa: F401  (re-exported)
 
 log = logging.getLogger(__name__)
 
@@ -179,6 +181,8 @@ _PARSED: dict[str, _Parsed] = {}  # by path as os.scandir spells it
 _VIEWS: dict[str, tuple[tuple, list[dict]]] = {}
 _BUILDS: dict[str, View] = {}
 _VIEW_LOCK = threading.RLock()  # one view build at a time: each builds on the one before
+
+
 _UIDS = itertools.count(1)
 # Windows' folder listing lags a file while another program holds it open for appending without
 # a flush to disk (measured on NTFS: stale size and mtime until it closes or fsyncs; Keepfold's
@@ -671,6 +675,15 @@ class EventLog:
         """The merged, redacted log as a shared View. After an append it adds the new events to
         the one before (no merge, no sort of the rest) unless they sort before the last one."""
         d = str(self._dir())
+        pin, last = getattr(_PIN, "slot", None), _LAST_ID
+        if pin is not None and pin[2] is not None and pin[0] == d and pin[1] == last:
+            return pin[2]
+        view = self._build_view(d)
+        if pin is not None:
+            pin[:] = [d, last, view]
+        return view
+
+    def _build_view(self, d: str) -> View:
         with _VIEW_LOCK:
             files = self._files()
             tomb = _ledger(files)
