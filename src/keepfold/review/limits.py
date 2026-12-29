@@ -5,6 +5,7 @@ package read them as `limits.NAME`, so a test that patches `review.NAME` reaches
 from __future__ import annotations
 
 from keepfold import claims
+from keepfold.events import PLAYBOOK_TAG  # the one definition; events must not import review
 
 __all__ = (
     "STALE_DAYS",
@@ -119,7 +120,6 @@ WINDOW = 40  # The latest primes a crowded line is judged over
 CROWD_MIN = 5  # primes that must have offered a line before it counts as crowded out
 UNUSED_DAYS = 60  # A playbook's file this old and served by no X-ray call; Keep's quiet days
 SPARE_CARDS = ("crowded", "unhealthy", "unused")  # the card stamps that spend the monthly cap
-PLAYBOOK_TAG = "playbook"  # mcp_server.PLAYBOOK_TAG (it imports this module)
 REINFORCE = "reinforce"  # A change's note when a new line repeated a live one
 PROMOTE = "promote_core"  # The "Pin it to Core?" card's stamp and its Not now's id
 PROMOTE_PROOFS, PROMOTE_APPS = 4, 2  # sessions and AI apps a line came back in, to be offered
