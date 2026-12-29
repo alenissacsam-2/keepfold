@@ -33,7 +33,7 @@ export function usePeople() {
   const { home, today } = useCtx();
   const hiddenIds = useHiddenPeople();
   const hidden = useMemo(() => new Set(hiddenIds), [hiddenIds]);
-  const ranked = useMemo(() => rankPeople(home.pages, today, hidden), [home.pages, today, hidden]);
+  const ranked = useMemo(() => rankPeople(home.pages, today, hidden, home.mentions), [home.pages, today, hidden, home.mentions]);
   const away = useMemo(() => home.pages.filter((p) => p.kind === 'person' && hidden.has(p.id)).length, [home.pages, hidden]);
   const active = ranked.filter((r) => r.month || r.linked); // a person nothing names is shown only when no one else is
   return { shown: (active.length ? active : ranked).slice(0, FACES), away };

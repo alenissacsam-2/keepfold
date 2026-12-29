@@ -344,11 +344,20 @@ class HomeCache:
         `excerpt` (home_pages): what the live page is sent. The page's text comes from `page`."""
         pages = home.get("pages")
         if isinstance(pages, list):
-            return {**home, "pages": self.views.rows(pages)}
+            return {**home, "pages": self.views.rows(pages), "mentions": self._mentions(pages)}
         if isinstance(pages, dict):  # a delta's pages: {"upsert", "removed", "order"}
             up = [self.views.row(p) for p in pages["upsert"]]
-            return {**home, "pages": {**pages, "upsert": up}}
+            return {**home, "pages": {**pages, "upsert": up}, **self._mention_section(home)}
         return home
+
+    def _mentions(self, pages: list[dict]) -> dict[str, list[str]]:
+        """The People tile's mentions: which people each recent page names (home_pages)."""
+        return self.views.mentions(pages, (self._scan or {}).get("day"))
+
+    def _mention_section(self, delta: dict) -> dict:
+        """A delta's `sections` with the mentions, which change when any page or person does."""
+        sections = {**delta.get("sections", {}), "mentions": self._mentions(self._shown_pages())}
+        return {"sections": sections}
 
     def _shown_pages(self) -> list[dict]:
         """The page rows of the home last built, with no listing (a first ask, after a restart

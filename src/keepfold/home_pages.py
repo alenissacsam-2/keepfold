@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import re
 import threading
+import unicodedata
+from datetime import date
 
 from keepfold.render import plain
 
@@ -33,6 +35,11 @@ _GENERIC_TITLE = re.compile(
     r".+ chat \d{4}-\d{2}-\d{2}"
 )  # the importer's title when it found no first line
 _SENTENCE_END = re.compile(r"[.!?]\s|\n")
+NOT_PEOPLE = frozenset({"person", "rollup", "browse"})  # pages that are no sign someone matters
+MENTION_BACK, MENTION_AHEAD = (
+    31,
+    3,
+)  # days before and after today a page can still count (the tile's 30 and 2, with a day to spare)
 _TAG = re.compile(
     r"<[^>]*>"
 )  # render.plain's rule; it must run before `>` is dropped from the text
@@ -122,6 +129,62 @@ def back_line(body: str, page_id: str) -> str:
     return ""
 
 
+# ---- who a page names (web/src/dash/home/peopleRank.ts) -----------------------------------
+
+
+def person_names(pages: list[dict]) -> dict[str, str]:
+    """The names that point at each person page: the full title, and the first name when it is
+    at least 3 letters and no other person's (peopleRank.ts `namesOf`)."""
+    out: dict[str, str] = {}
+    first: dict[str, list[str]] = {}
+    for p in pages:
+        if p.get("kind") != "person":
+            continue
+        full = str(p.get("title") or "").strip().lower()
+        if full:
+            out[full] = p["id"]
+        head = full.split()[0] if full.split() else ""
+        if head and head != full and len(head) >= 3:
+            first.setdefault(head, []).append(p["id"])
+    out.update({f: ids[0] for f, ids in first.items() if len(ids) == 1 and f not in out})
+    return out
+
+
+def _shadow(text: str) -> str:
+    """`text` with each mark made a letter and each underscore a space, so Python's `\\w` is
+    the page's letter, mark or digit (same length, so positions agree)."""
+    if text.isascii():
+        return text.replace("_", " ")
+    return "".join(
+        "a" if unicodedata.category(c).startswith("M") else " " if c == "_" else c for c in text
+    )
+
+
+def _name_pattern(names: dict[str, str]) -> re.Pattern | None:
+    """One pattern for every name, longest first, that must stand alone (no letter, mark or
+    digit either side): the page's `edge(...)` pattern."""
+    if not names:
+        return None
+    alt = "|".join(re.escape(_shadow(n)) for n in sorted(names, key=len, reverse=True))
+    return re.compile(rf"(?<!\w)(?:{alt})(?!\w)", re.IGNORECASE)
+
+
+def mentioned(row: dict, pattern: re.Pattern, names: dict[str, str]) -> list[str]:
+    """The person ids `row` names in its title, summary or text (any place in it), in order."""
+    text = f"{row.get('title') or ''}\n{row.get('summary') or ''}\n{row.get('body') or ''}"
+    found = (names.get(text[m.start() : m.end()].lower()) for m in pattern.finditer(_shadow(text)))
+    return list(dict.fromkeys(i for i in found if i))
+
+
+def _near(row: dict, today: date) -> bool:
+    """True when the row's day is within the window of `today` the People tile counts."""
+    try:
+        at = date.fromisoformat(str(row.get("date") or row.get("updated") or "")[:10])
+    except ValueError:
+        return False
+    return -MENTION_AHEAD < (today - at).days < MENTION_BACK
+
+
 # ---- the views -----------------------------------------------------------------------------
 
 
@@ -143,6 +206,7 @@ class PageViews:
 
     def __init__(self) -> None:
         self._derived: dict[str, _Derived] = {}
+        self._named: dict[str, tuple] = {}  # page id -> (body, names key, person ids)
         self._lock = threading.RLock()  # the app's request threads share one cache
 
     def _of(self, row: dict) -> _Derived:
@@ -168,6 +232,32 @@ class PageViews:
             if len(self._derived) > len(pages):
                 ids = {p["id"] for p in pages}
                 self._derived = {i: d for i, d in self._derived.items() if i in ids}
+        return out
+
+    def mentions(self, pages: list[dict], day: str | None) -> dict[str, list[str]]:
+        """{page id: the people it names} for the pages the People tile counts (not a person,
+        rollup or browsing page, dated near `day`), only those that name someone. Cached per page
+        while its body and the names stay the same."""
+        names = person_names(pages)
+        pattern = _name_pattern(names)
+        try:
+            today = date.fromisoformat(day or "")
+        except ValueError:
+            return {}
+        if pattern is None:
+            return {}
+        key, out, seen = tuple(names.items()), {}, set()
+        with self._lock:
+            for p in pages:
+                if p.get("kind") in NOT_PEOPLE or not _near(p, today):
+                    continue
+                seen.add(p["id"])
+                hit = self._named.get(p["id"])
+                if hit is None or hit[0] is not p.get("body") or hit[1] != key:
+                    hit = self._named[p["id"]] = (p.get("body"), key, mentioned(p, pattern, names))
+                if hit[2]:
+                    out[p["id"]] = hit[2]
+            self._named = {i: h for i, h in self._named.items() if i in seen}
         return out
 
     def seek(self, pages: list[dict], query: str) -> list[dict]:

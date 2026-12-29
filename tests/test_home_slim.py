@@ -4,6 +4,7 @@ page it opens, and the palette's word search runs on the server. The exported sn
 bodies (it has no server). Made-up vaults only."""
 
 import json
+from pathlib import Path
 
 import pytest
 from test_app import _serve, call
@@ -225,3 +226,62 @@ def test_the_backlink_line_is_the_first_line_naming_the_page():
     body = "Intro\n- see [[t]] for more\n[[t|again]]"
     assert home_pages.back_line(body, "t") == "see [[t]] for more"
     assert home_pages.back_line(body, "u") == ""
+
+
+# ---- the People tile's mentions (web/src/dash/home/peopleRank.ts) ----
+
+FIXTURE = json.loads(
+    (Path(__file__).parent / "fixtures" / "people_mentions.json").read_text("utf-8")
+)
+
+
+def test_mentioned_agrees_with_the_pages_names_matcher_on_the_shared_cases():
+    """The same cases web/scripts/home.test.mjs runs through `namedIn`."""
+    pages = [{**p, "kind": "person"} for p in FIXTURE["people"]]
+    names = home_pages.person_names(pages)
+    pattern = home_pages._name_pattern(names)
+    for case in FIXTURE["cases"]:
+        got = home_pages.mentioned(
+            {"title": "", "summary": "", "body": case["text"]}, pattern, names
+        )
+        assert got == case["ids"], case["text"]
+
+
+def test_the_live_home_counts_a_person_named_deep_in_a_recent_note(root):
+    from datetime import UTC, datetime
+
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    _note(
+        root,
+        "people",
+        "rohan",
+        {"id": "rohan", "title": "Rohan Pillai", "kind": "person", "private": False},
+        "# Rohan\n",
+    )
+    deep = "Filler sentence about paging. " * 80 + "Then Rohan Pillai explained it.\n"
+    _note(
+        root, "notes", "deep", {"id": "deep", "title": "Deep", "kind": "note", "date": today}, deep
+    )
+    _note(
+        root,
+        "notes",
+        "old",
+        {"id": "old", "title": "Old", "kind": "note", "date": "2020-01-01"},
+        deep,
+    )
+    cache = _cache(root)
+    cache._clock = lambda: datetime.now(UTC)
+    slim = cache.slim(cache.get())
+    assert slim["mentions"] == {"deep": ["rohan"]}  # not the old note, whatever it names
+    again = cache.slim(cache.get())
+    assert again["mentions"] == slim["mentions"]
+    # a delta carries them in its sections
+    delta = cache.slim(
+        {
+            "v": "x",
+            "full": False,
+            "sections": {},
+            "pages": {"upsert": [], "removed": [], "order": []},
+        }
+    )
+    assert delta["sections"]["mentions"] == {"deep": ["rohan"]}
