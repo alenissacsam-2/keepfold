@@ -387,7 +387,7 @@ class _Relay:
     server `conn`: the pump's bookkeeping (client to server) and the failover (server ended) never
     overlap; the pump's send itself runs outside it (see `up`)."""
 
-    def __init__(self, conn, stdout, reopen, message=None, strict=False, local=None):
+    def __init__(self, conn, stdout, reopen, *, message=None, strict=False, local=None):
         self.conn, self.out, self.reopen = conn, stdout, reopen
         # the remote relay's extras (keepfold.remote.relay); the brain path leaves them off:
         self.message = message  # () -> the text of the error for requests in flight
@@ -664,7 +664,7 @@ def relay(conn, stdin, stdout, reopen=None, *, message=None, strict=False, local
     flight get when the server ends; `strict` drops server lines that are not JSON and the client's
     roots notification, and kills a server that has not ended CLOSE_GRACE_S after the client did;
     `local(request)` answers a server's request here (a result dict) or returns None."""
-    r = _Relay(conn, stdout, reopen, message, strict, local)
+    r = _Relay(conn, stdout, reopen, message=message, strict=strict, local=local)
 
     def pump() -> None:
         try:

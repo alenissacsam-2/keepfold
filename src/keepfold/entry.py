@@ -86,7 +86,7 @@ def main() -> None:
     if (code := migrate.at_start(sys.argv)) is not None:
         raise SystemExit(code)
     # `--client codex|gemini` (keepfold.ai_apps writes it into those apps' hooks)
-    client = sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
+    client = _client_arg()
     if raw is not None:  # taint's, or skill-hook's: nothing on stdout, exit 0
         _run_exposure_hook(raw)
     elif sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
@@ -94,17 +94,29 @@ def main() -> None:
     elif sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
         _announce()
         _serve_mcp(opts)
-    elif sys.argv[1:] == ["remote", "mcp"]:  # the AI apps' entry on a joined computer: no typer
-        _relay_to_server()
-    elif sys.argv[1:] == ["--version"]:  # the same line as cli/root.py's, with no CLI build
-        from importlib.metadata import version
-
-        print(f"keepfold {version('keepfold')}")
+    elif sys.argv[1:] in (["--version"], ["remote", "mcp"]):  # two commands with no CLI build
+        _bare_command()
     else:
         _announce()
         from keepfold.cli import app
 
         app()
+
+
+def _bare_command() -> None:
+    """`keepfold --version` (the same line as cli/root.py's) and `keepfold remote mcp` (the AI
+    apps' entry on a joined computer: the relay to its server)."""
+    if sys.argv[1] == "remote":
+        _relay_to_server()
+        return
+    from importlib.metadata import version
+
+    print(f"keepfold {version('keepfold')}")
+
+
+def _client_arg() -> str | None:
+    """The value of a `--client X` that directly follows the command, else None."""
+    return sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
 
 
 def _announce() -> None:
