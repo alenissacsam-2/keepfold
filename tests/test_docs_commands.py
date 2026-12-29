@@ -20,6 +20,7 @@ DOCS = [
         "README.md",
         "docs/PRIVACY.md",
         "docs/TEAM.md",
+        "docs/REMOTE.md",
     )
     if (ROOT / p).is_file()
 ]
