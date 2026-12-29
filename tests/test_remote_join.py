@@ -197,8 +197,8 @@ def test_leave_asks_and_without_a_terminal_exits_2(env):
     assert r.exit_code == 2 and remote.joined()
 
 
-def test_stubs_exit_1(env):
-    for name in ("status", "test", "app"):
+def test_app_stub_exits_1(env):
+    for name in ("app",):
         assert run(env, name).exit_code == 1
 
 

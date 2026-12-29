@@ -5,6 +5,7 @@
 Exit codes: 2 bad usage, 3 not set up, 1 everything else that went wrong.
 """
 
+import json
 import secrets
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -238,16 +239,45 @@ def _later(name: str) -> None:
     raise typer.Exit(1)
 
 
-@remote_app.command("status")
-def status_cmd() -> None:
-    """Show the joined server and whether it answers (coming)."""
-    _later("status")
+AsJson = Annotated[bool, typer.Option("--json", help="Print one JSON object and nothing else.")]
 
 
-@remote_app.command("test")
-def test_cmd() -> None:
-    """Check the whole path to the server (coming)."""
-    _later("test")
+def _finish(out: dict, lines: list[str], code: int, as_json: bool) -> None:
+    if as_json:
+        typer.echo(json.dumps(out, indent=2))
+    else:
+        for line in lines:
+            typer.echo(line)
+    if code:
+        raise typer.Exit(code)
+
+
+@remote_app.command(
+    "status", epilog=examples("keepfold remote status", "keepfold remote status --json")
+)
+def status_cmd(*, as_json: AsJson = False) -> None:
+    """Show the joined server and whether it answers.
+
+    Exit 0 all good, 3 not joined, 75 the server could not be reached in time, 1 anything else."""
+    from keepfold.remote import status
+
+    data = status.collect()
+    _finish(data, status.render(data), status.exit_code(data), as_json)
+
+
+@remote_app.command("test", epilog=examples("keepfold remote test", "keepfold remote test --json"))
+def test_cmd(*, as_json: AsJson = False) -> None:
+    """Check the whole path to the server: an MCP round trip and a hook round trip.
+
+    Calls no tool and writes nothing. Exit codes as for `status`."""
+    from keepfold.remote import status
+
+    out, code = status.run_test()
+    lines = status.render(out["status"])
+    for name in ("mcp", "hook"):
+        if out[name]:
+            lines.append(status.render_trip(name, out[name]))
+    _finish(out, lines, code, as_json)
 
 
 @remote_app.command("app")
