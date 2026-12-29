@@ -17,6 +17,7 @@ EPILOG = "Run `keepfold COMMAND --help` for one command's options and examples."
 PANELS = {
     "Start here": (
         "app",
+        "shell",
         "setup",
         "remote",
         "init",

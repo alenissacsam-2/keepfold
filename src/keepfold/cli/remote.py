@@ -1,7 +1,7 @@
 """The `remote` group: this computer's AI apps use a Keepfold vault on a server reached over ssh.
 
 `join` checks the server, shows what it will change and points the apps at `keepfold remote mcp`;
-`leave` undoes exactly that. `status` and `test` are placeholders until their steps land.
+`leave` undoes exactly that. `status` and `test` check the link and both round trips.
 Exit codes: 2 bad usage, 3 not set up, 1 everything else that went wrong.
 """
 

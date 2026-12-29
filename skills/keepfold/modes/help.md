@@ -88,6 +88,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `doctor` / `lint` / `relink` | Health check / notes folder problems / fix Obsidian links |
 | `status` (`--json`) / `version` (`--json`) | How Keepfold stands here (notes folder, search, sync, app; changes nothing) / the version, Python, edition and install mode |
 | `remote` (`join`, `leave`, `status`, `test`, `app`) | Use a Keepfold vault on your own server over ssh from this computer's AI apps (see docs/REMOTE.md) |
+| `shell` | Open the full-screen Keepfold shell in the terminal (bare `keepfold` opens it too) |
 | `vault release` / `vault move-to-rooms` | Turn a Keepfold Business team folder back into a plain notes folder / move your notes into room folders (a dry run until `--apply`, `--undo` goes back) |
 | `migrate` | Move what Cortex (0.6.1 and older) left: settings, notes folder, AI-app connections |
 | `agent-text` | Every fixed text Keepfold shows an AI app, with its size per app |
