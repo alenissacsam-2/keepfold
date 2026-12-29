@@ -854,6 +854,24 @@ def test_a_device_never_talks_to_itself(w):
     assert code(cr) == "self"  # a reflection: the client leaves it out of the report (LANSELF)
 
 
+def test_a_spoofer_naming_our_kid_must_prove_it_before_it_counts_as_a_reflection(w):
+    """Mode 0 (L1, 29 Dec): `self` is silent, so it needs a signature that verifies with our own
+    listed key. A stranger's key under our kid is a refused peer, on either side."""
+    _, cr, _, _ = run(
+        (w.home["a"], lambda s: raw_initiator(s, w.kid["a"], w.key["x"])),
+        (w.home["a"], lambda s: ch.respond(s, w.vault["a"])),
+    )
+    assert code(cr) == "bad_signature"
+    ci, _, _, _ = run(
+        (w.home["a"], lambda s: ch.initiate(s, w.vault["a"])),
+        (w.home["b"], lambda s: raw_responder(s, w.kid["a"], w.key["x"], w.kid["a"])),
+    )
+    assert code(ci) == "bad_signature"
+    # the true reflection stays quiet, on both sides
+    ci, cr, _, _ = sync(w, "a", "a")
+    assert code(ci) == "self" and isinstance(cr, ChannelError)
+
+
 def test_no_key_shows_in_a_repr(w):
     ci, _, _, _ = pair_up(w)
     for k in (ci._k.send, ci._k.recv):

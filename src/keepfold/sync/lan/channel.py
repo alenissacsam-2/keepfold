@@ -271,9 +271,14 @@ def _peer_key(ident: _Identity, mode: int, kid: bytes, pub: bytes | None) -> byt
     if not _KID.fullmatch(kid):
         raise ChannelError("handshake")
     name = kid.decode("ascii")
-    if name == ident.kid:  # our own kid: a reflection only with our own key (the list's in mode 0)
-        own = mode == SYNC or (pub is not None and dk.kid_of(pub) == name)
-        raise ChannelError("self" if own else "handshake")  # another key claiming us: refused
+    if name == ident.kid:
+        if mode == SYNC:  # a reflection only if the signature verifies with our own listed key:
+            own = ident.live.get(name)  # the caller raises "self" after `_verify` (`_reflected`)
+            if own is None:
+                raise ChannelError("handshake")
+            return own
+        # mode 1: a reflection only with our own key; another key claiming us is refused
+        raise ChannelError("self" if pub is not None and dk.kid_of(pub) == name else "handshake")
     if name in ident.revoked:
         raise ChannelError("revoked")
     listed = ident.live.get(name)
@@ -286,6 +291,13 @@ def _peer_key(ident: _Identity, mode: int, kid: bytes, pub: bytes | None) -> byt
     if listed is not None and listed != pub:
         raise ChannelError("unknown_peer")
     return pub
+
+
+def _reflected(ident: _Identity, kid: bytes) -> None:
+    """After a peer's signature verified: a mode 0 peer that proved our own key is our own
+    connection coming back (a reflection), not a peer."""
+    if kid.decode("ascii") == ident.kid:
+        raise ChannelError("self")
 
 
 # ---- the handshake ----------------------------------------------------------------------------
@@ -363,6 +375,7 @@ def _initiate(sock: _Sock, ident: _Identity, mode: int, deadline: float) -> Chan
         kid_r,
         extra=seal_r or b"",
     )
+    _reflected(ident, kid_r)
 
     th3 = sha256(m1 + m2).digest()
     kid_i = ident.kid.encode("ascii")
@@ -432,6 +445,7 @@ def _respond(sock: _Sock, who: Callable[[], _Identity], window: bool, deadline: 
     th3 = sha256(m1 + m2).digest()
     extra = rest[32:96] if guest else b""
     _verify(Ed25519PublicKey.from_public_bytes(pub), rest[-64:], _LABEL_I, th3, kid_i, extra=extra)
+    _reflected(ident, kid_i)
     keys = _session_keys(dh, m1, m2, m3, initiator=False)
     name = kid_i.decode("ascii")
     sas = _sas(m1, m2, m3, r_i) if guest else None
