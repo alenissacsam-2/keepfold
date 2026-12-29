@@ -29,24 +29,29 @@ RELATED = re.compile(
 CITE = re.compile(r"^- \[\[([^\]]+)\]\]", re.MULTILINE)
 
 
+def _head(f, stem: str) -> tuple[str, list[str]]:
+    """(id, title/id/alias values) from the frontmatter at the top of open file `f`."""
+    pid, head = stem, []
+    if f.readline().strip() != "---":
+        return pid, [stem]
+    for _, line in zip(range(40), f, strict=False):
+        if line.strip() == "---":
+            break
+        if not (m := LINE.match(line)):
+            continue
+        head.append(m[2].strip().strip('"'))
+        if m[1] == "id":
+            pid = m[2].strip().strip('"') or pid
+    return pid, head
+
+
 def _pages(vault: Path):
     """(id, searchable head text) of every page: id, title and aliases lines of the frontmatter."""
     for p in vault.rglob("*.md"):
         if ".keepfold" in p.parts:
             continue
-        pid, head = p.stem, []
         with p.open(encoding="utf-8", errors="replace") as f:
-            first = f.readline()
-            if first.strip() != "---":
-                head.append(p.stem)
-            else:
-                for _, line in zip(range(40), f, strict=False):
-                    if line.strip() == "---":
-                        break
-                    if m := LINE.match(line):
-                        head.append(m[2].strip().strip('"'))
-                        if m[1] == "id":
-                            pid = m[2].strip().strip('"') or pid
+            pid, head = _head(f, p.stem)
         yield pid, " ".join(head).lower()
 
 
