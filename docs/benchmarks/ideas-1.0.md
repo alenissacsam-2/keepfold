@@ -3,6 +3,51 @@
 One section per idea id. A PASS is built into the product; a FAIL keeps only the script and the
 result here.
 
+## L18 (X5.15): prime carries a page about the message: 8 of 9 hits, PASS on the bar; FAIL on the false-page guard (6 of 9)
+
+Pre-registration: `docs/benchmarks/prereg/L18.md` (commit `be0422835`, before any prime call).
+Script: `scripts/exp_l18_prime.py` (`freeze`, `run`). Run on a throwaway COPY of the owner's vault
+(7,067 pages, 12,669 files, deleted afterwards), through the product path
+`Keepfold(Vault(copy)).keepfold_prime(prompt)` (one core, a new chat per prompt, `related_only`
+false), the shipped default rank (words), Fast embedder read-only, nothing downloaded. The prompts,
+the by-hand about-page sets and the per-prompt ids stay outside the repo (private); only counts are
+here. The prompt file's SHA-256 is in the prereg.
+
+| arm | result | bar |
+|---|---|---|
+| 9 topic prompts: a frozen about-page is in the Related block | **8 of 9** | >= 7 (PASS) |
+| rank of the first about-page in Related | 1 in 7 prompts, 2 in 1 prompt, miss in 1 | |
+| about-page anywhere in the prime context (informational) | 8 of 9 (the same 8) | |
+| 9 no-topic prompts with at least one false page (guard) | **6 of 9** (13 false pages) | <= 3 (FAIL) |
+
+The 9 topic prompts: 5 study topics (algorithms, databases, operating systems, networks, system
+design), 1 devops study topic, 1 machine-learning project plus topic, 1 career-prep case study, 1
+project ("where did I leave off"). Frozen sets (pages whose id, title or alias holds a topic term)
+held 1 to 21 pages per prompt; one economics prompt was swapped before the run because it had no
+page. The one miss is the project prompt: its single about-page exists, and `keepfold_find` returns
+it at rank 1 for the keyphrase of the message, but not for the whole message, and prime's Related
+block (3 lines: the resume page, a session, a journal day) carried none of them. Class of cause:
+about-page present and reachable by words, not selected; not a prime error.
+
+No-topic prompts (5 small talk, 4 absent-topic): Related blocks
+were empty for 3 (2 absent-topic, 1 small talk) and carried 1 to 3 pages for the
+other 6, 13 in all: 10 chat-archive pages and 3 journal pages. Under the registered rule every
+page of a no-topic prompt is false; three of them are chats titled with the greeting itself, so
+the false pages are word echoes of the message, not matches of a topic.
+
+Latency (shared PC, indicative): p50 2.6 s, max 50.0 s over the 18 calls; the first (cold: index
+refresh of the copy, embedder load) was 50.0 s, the next worst 16.7 s (second call); warm p50 2.5
+s, min 1.0 s. Topic prompts were slower than no-topic ones (warm p50 4.3 s versus 1.9 s). No call
+errored.
+
+Verdict: the 7-of-9 bar passes (8 of 9). The guard added in the prereg fails (6 of 9 no-topic
+prompts carry at least one false page against <= 3), so the lead decides: the words lane puts chat
+and journal pages on greetings and on topics the vault does not hold. Limits: one run, one
+vault, 9 prompts written by the builder; the frozen set is a title match, so a page about the
+topic with none of the terms in its title could not score (informational check: no such page in
+the one miss); the 2.6 s p50 is far above the hook's budget and was not investigated here.
+No product code changed.
+
 ## L51: delete `cloudllm`? DELETE RECOMMENDED (local 2B acceptable 96/100, bar 80)
 
 Pre-registration: `docs/benchmarks/prereg/L51.md` (commit `7c37e9be`, before any model output).
