@@ -257,7 +257,7 @@ hours. The 48-hour window is not built.
 | Lately lines equal the pre-registered expectation | 16 of 20 | hypothesis: all 20 empty | hypothesis not confirmed |
 | Change line useful, under 1 of 10 or over 150 characters | not measured | see below | open |
 
-The four prompts that differ from the expectation (kept as strict xfail in `tests/test_prime_working_set.py`,
+The prompts that differ from the expectation (kept as xfail in `tests/test_prime_working_set.py`,
 expectations not edited):
 - "kubernetes basics", "sourdough hydration ratio", "tax deadlines": the Lately block shows the recent page that
   shares a title word and that Related did not return. This is the rule working as written; the
@@ -277,6 +277,16 @@ Run-to-run note (X2.11): the same golden vault gave different Lately lines in tw
 (fresh process, several hash seeds), the four prompts above come out as recorded. In the shared-process
 gate run (`-n 1` with the other gate modules), "kubernetes basics" and "tax deadlines" came out empty (two of the three rule cases), the
 pre-registered expectation. The cause is not found. Until it is, those four xfails are non-strict. Open.
+
+Date-rule note (X2.11, 29 Dec 2026): "violin schedule for this week" (page on Sunday 27 Dec, clock Monday 28 Dec)
+began to fail on 29 Dec. Cause: a note has no `date` field, so its day is its file's mtime (`page_day`), the wall
+clock, not the session clock the golden core freezes. Every golden page was therefore dated on the day the suite
+ran; from 04:00 local on 29 Dec (the day rolls over at 04:00) the pages read 29 Dec, after the clock's today, and
+fell out of every date window. CI passed at 02:00 UTC 29 Dec because that was still 28 Dec on its UTC clock. The
+test now pins each page's mtime to its fixture day (the product is unchanged: its two clocks agree). With the days
+real, "this week" on a Monday is that Monday alone (`dates.py`), so the Sunday page is outside Related's window and
+Lately shows it, as the rule says: the expectation (empty) is wrong by the date rule, so the prompt joins
+`KNOWN_MISMATCH` (expectation not edited). The run-to-run note above is probably the same mtime clock; not proven.
 
 ## X5.5: contradiction pass on a vault copy (D-050), FAIL
 

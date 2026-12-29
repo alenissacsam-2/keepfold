@@ -7,6 +7,7 @@ of prompts (displacement at most 5 percent)."""
 
 import contextlib
 import json
+import os
 import re
 from pathlib import Path
 from unittest import mock
@@ -42,9 +43,14 @@ def _core(root: Path):
     cli._init(root, layout="legacy")
     c = Core(Vault(root))
     for p in GOLDEN["pages"]:
-        c.at(p["day"], 9).do(
+        out = c.at(p["day"], 9).do(
             "keepfold_add", kind="note", title=p["title"], fields={"summary": p["summary"]}
         )
+        # a note's day is its file's mtime (topics.page_date: no `date` field), the wall clock and
+        # not the session clock; pin it to the page's day so a prompt's date window ("this week")
+        # does not depend on the day the suite runs
+        stamp = c.now[0].timestamp()
+        os.utime(root / out["path"], (stamp, stamp))
     return c.at(GOLDEN["now"], 9)
 
 
@@ -75,7 +81,13 @@ def embed(monkeypatch):
 # cases came out empty (as the hypothesis said) in the shared-process gate run, so Lately
 # output depends on what else ran in the process; open, see docs/benchmarks/ideas-1.0.md.
 RULE = "Related misses the recent page; Lately shows it, as the rule says"
+DATE_RULE = (
+    "'this week' on Monday 28 Dec is that Monday alone (dates.py), so the Sunday 27 Dec page is "
+    "outside Related's window and Lately shows it, as the rule says; the expectation held only "
+    "while the wall clock dated every page (file mtime) on the clock's own day"
+)
 KNOWN_MISMATCH = {
+    "violin schedule for this week": DATE_RULE,
     "kubernetes basics": RULE,
     "sourdough hydration ratio": RULE,
     "tax deadlines": RULE,
@@ -111,6 +123,20 @@ def golden_texts(tmp_path_factory):
         mock.patch("pathlib.Path.home", classmethod(lambda cls: root / "home")),
     ):
         return _prime_all(root / "on", lately=True)
+
+
+def test_golden_pages_are_dated_by_their_fixture_day_not_the_wall_clock(tmp_path, embed):
+    from keepfold.tools.read.filters import page_day
+
+    c = _core(tmp_path / "on")
+    c("p", "keepfold_prime", prompt="hello")  # builds the index
+    ix, days = c.k.index, {p["title"]: p["day"] for p in GOLDEN["pages"]}
+    got = {
+        n["title"]: page_day(ix, i, n, next(q for q in ix._stats if q.name == f"{i}.md"))
+        for i, n in ix._notes.items()
+        if n["kind"] == "note"
+    }
+    assert got == days
 
 
 def test_working_set_displaces_related_on_at_most_five_percent(tmp_path, embed):
