@@ -164,7 +164,8 @@ def test_the_pair_command_joins_a_new_computer_over_the_window(world, tmp_path, 
         client.sync_peers(w.vault("a"), folder=w.relay, addrs=[peer.addr])
     assert wait_for(lambda: a_ev in event_ids(w.paths["b"]))
     assert peer.cmd("idle") == "OK"
-    monkeypatch.setattr(cli_devices, "LAN_POLL", 2.0)  # a window lets a guest in 20 times
+    # a window lets a guest in 20 times, 17 looks at 4 s (over the 3 s guest gap) give a slow PC 68 s
+    monkeypatch.setattr(cli_devices, "LAN_POLL", 4.0)
     assert peer.cmd("window") == "OK"
     approved = {}
     helper = threading.Thread(target=lambda: approved.update(ok=peer.cmd("approve-any")))
