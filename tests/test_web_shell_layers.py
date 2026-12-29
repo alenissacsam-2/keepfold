@@ -673,6 +673,12 @@ def test_a_manage_page_wears_the_same_privacy_pill_and_private_lock_as_home_and_
 # 4.3-4: the palette's selection pill glides between rows for a pointer (a layoutId pill, spring `lens`) and jumps under reduced motion or a key
 PILL = "(() => { const p = document.querySelector('.apal-pill'), r = document.querySelector('.apal [aria-selected=true]'); return [!!p, document.querySelectorAll('.apal-pill').length, Math.round(p.getBoundingClientRect().top - r.getBoundingClientRect().top)]; })()"
 
+AFTER_FRAMES = (
+    "new Promise((ok) => { let n = 3; const f = () => (--n ? requestAnimationFrame(f) : ok("
+    + PILL
+    + ")); requestAnimationFrame(f); })"
+)
+
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
@@ -696,7 +702,9 @@ def test_the_palette_selection_pill_glides_for_a_pointer_and_jumps_when_reduced(
             wait(600),
             {"op": "move", "sel": ".apal-group:nth-of-type(2) .apal-row:nth-of-type(3)"},
             wait(40),
-            ev(PILL),  # mid-flight: the pill has not reached the row yet (unless reduced)
+            # mid-flight: the pill has not reached the row yet (unless reduced: it jumps on the next frames; a Mac runner with no GPU paints the glass
+            # palette slowly, so wait for three frames instead of a clock time, a glide still shows after them)
+            ev(PILL if not reduced else AFTER_FRAMES),
             wait(900),
             ev(PILL),  # settled: one pill, on the selected row
             ev("document.querySelector('.apal-row[aria-selected=true]').textContent"),

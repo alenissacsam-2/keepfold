@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
+    ANIMS_DONE,
     READY,
     STUB,
     TOASTS,
@@ -21,6 +22,7 @@ from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
     live,
     run_page,
     until,
+    until_skip,
     url,
     wait,
 )
@@ -941,7 +943,7 @@ def test_the_open_field_the_test_result_and_the_saved_mark_pass_axe_in_light_and
         for scheme, mode in (("light", LIGHT), ("dark", DARK)):
             if scheme == "light":
                 steps += open_steps
-            steps += [mode, wait(150), ev(AXE_RUN)]
+            steps += [mode, wait(150), until_skip(ANIMS_DONE), ev(AXE_RUN)]
         steps += [LIGHT]
     out = page(
         tmp_path,

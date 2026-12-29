@@ -94,6 +94,9 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_k
         ),
         until("(" + MARKER + ") === 'two'", 6000),
         wait(200),
+        until_skip(
+            "getComputedStyle(document.querySelector('.body')).opacity === '1'"
+        ),  # the dim fades back out
         ev(BODY),
         # the body was redrawn (keyed by the answer): focus came back to the same control
         ev("document.activeElement.id"),
