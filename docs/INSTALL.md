@@ -10,6 +10,8 @@ In paths below, `~` means your home folder: `C:\Users\<you>` on Windows, `/Users
 
 Prefer your AI assistant to do the steps? Paste one line from [AGENT-INSTALL.md](AGENT-INSTALL.md).
 
+Cannot reach huggingface.co (common in China)? The search model download can use a mirror you choose: see [INSTALL-ZH.md](INSTALL-ZH.md).
+
 ## Windows: the installer (easiest)
 
 On Windows you can skip sections 3 and 4: one program installs everything.
@@ -337,7 +339,7 @@ keepfold doctor
 | Claude Code shows the Keepfold server as failed, or a hook error naming `keepfold` | Check that `keepfold --version` works in a new terminal, then restart Claude Code |
 | The first reply of a Claude Code chat is slow | The plugin's hook is loading your context. It waits at most 3 seconds; if your context is not ready by then, it asks Claude to load it instead |
 | Chat shows `keepfold` as failed | Use the full path to `keepfold` in the config (section 7), then fully quit and reopen |
-| The model download failed | Search still works with keywords. Retry later with `keepfold model download` |
+| The model download failed | Search still works with keywords. Retry later with `keepfold model download`. If huggingface.co is blocked for you, set a mirror ([INSTALL-ZH.md](INSTALL-ZH.md)) |
 | Doctor warns about two Keepfold servers | Normal if you use both the plugin and the desktop entry. The desktop app's Code tab then shows two copies |
 | Doctor warns about cloud sync | Move the vault out of OneDrive, Dropbox, Google Drive or iCloud. Sync can break Keepfold's file lock and copies private pages off your machine |
 | `git push` is refused | On purpose: the vault's pre-push hook keeps it local |

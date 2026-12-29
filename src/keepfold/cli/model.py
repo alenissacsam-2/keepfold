@@ -76,7 +76,11 @@ _DOWNLOAD_ERRORS = (  # (words in the error, in lower case; the plain sentence),
 
 
 def _download_error(
-    e: BaseException, seen: list[str], model: str = "search model", size: str = "about 150 MB"
+    e: BaseException,
+    seen: list[str],
+    model: str = "search model",
+    size: str = "about 150 MB",
+    mirror: str | None = None,
 ) -> str:
     """One plain sentence for a failed model download. fastembed swallows the network error and
     raises a bare ValueError, so `seen` (its logged errors) is read along with the chain."""
@@ -84,7 +88,8 @@ def _download_error(
 
     if isinstance(e, VaultError) and e.code == "model_mismatch":
         return str(e)  # already a plain sentence
-    return _download_sentence(e, seen).format(model=model, size=size)
+    sentence = _download_sentence(e, seen).format(model=model, size=size)
+    return sentence.replace("huggingface.co", mirror) if mirror else sentence
 
 
 def _download_sentence(e: BaseException, seen: list[str]) -> str:
@@ -155,6 +160,25 @@ def _download_setup() -> None:
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 
+def _use_mirror() -> str | None:
+    """The opt-in mirror's host (VaultError when `models.mirror` is not an https address),
+    said before the download starts; None while the default huggingface.co is used. The pinned
+    hashes are checked whatever the host, so a mirror cannot swap the model."""
+    from urllib.parse import urlsplit
+
+    from keepfold import semantic
+
+    url = semantic.mirror()
+    if url is None:
+        return None
+    host = urlsplit(url).netloc
+    typer.echo(
+        f"downloading through your mirror {host} instead of huggingface.co; the files are "
+        "checked against Keepfold's pinned hashes"
+    )
+    return host
+
+
 def _download_nli(force: bool) -> None:
     """`keepfold model download nli`: the edition's pinned disagreement model, hash-checked.
     Nothing reads it while every form is gated off, so it is refused unless `force`."""
@@ -162,6 +186,7 @@ def _download_nli(force: bool) -> None:
     from keepfold.vault import VaultError
 
     s = nli_model.spec()
+    mirror = _use_mirror()
     if not any(nli_model.GATE.values()):
         unused = (
             f"The disagreement model ({s.size_mb} MB) is not used yet: no language passed "
@@ -178,7 +203,9 @@ def _download_nli(force: bool) -> None:
         _download_setup()
         nli_model.download(s)
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
-        typer.echo(_download_error(e, [], "disagreement model", f"about {s.size_mb} MB"), err=True)
+        typer.echo(
+            _download_error(e, [], "disagreement model", f"about {s.size_mb} MB", mirror), err=True
+        )
         raise typer.Exit(1) from None
     typer.echo(f"disagreement model ready: {s.size_mb} MB in {semantic.models_dir()}")
 
@@ -300,12 +327,15 @@ def _fetch_search_model(p: str, models_dir: Path):
     return embed
 
 
-def _stop_download(e: Exception, seen: list[str], p: str) -> None:
+def _stop_download(e: Exception, seen: list[str], p: str, mirror: str | None) -> None:
     """Say why the download stopped in one plain sentence and exit 1."""
     from keepfold import semantic
 
     sentence = _download_error(
-        e, seen, size="about 150 MB" if p == semantic.DEFAULT else semantic.PRESETS[p]["size"]
+        e,
+        seen,
+        size="about 150 MB" if p == semantic.DEFAULT else semantic.PRESETS[p]["size"],
+        mirror=mirror,
     )
     try:
         log = _log_download_error(e, seen)
@@ -322,6 +352,7 @@ def _download_search_model(vault: Path | None, preset: str | None) -> None:
     from keepfold.vault import VaultError
 
     p = _preset(preset or semantic.chosen())
+    mirror = _use_mirror()
     seen: list[str] = []
     try:
         from loguru import logger  # fastembed's logger, where its download errors go
@@ -342,7 +373,7 @@ def _download_search_model(vault: Path | None, preset: str | None) -> None:
             _disable_xet()
             embed = _fetch_search_model(p, semantic.models_dir())
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
-        _stop_download(e, seen, p)
+        _stop_download(e, seen, p, mirror)
     finally:
         if sink is not None:
             logger.remove(sink)

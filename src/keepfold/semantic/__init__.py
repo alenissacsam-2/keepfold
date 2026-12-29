@@ -198,6 +198,7 @@ if TYPE_CHECKING:
         _sha256,
         _snapshot,
         _text_embedding,
+        mirror,
         prefetch,
         seal,
         session_options,

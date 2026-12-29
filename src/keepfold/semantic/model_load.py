@@ -9,10 +9,14 @@ import)."""
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import logging
+import os
+import re
 from pathlib import Path
 from typing import cast
+from urllib.parse import urlsplit, urlunsplit
 
 from keepfold._lazynp import lazy_np
 from keepfold.vault import VaultError
@@ -25,6 +29,7 @@ log = logging.getLogger(__name__)
 __all__ = [
     "_sha256",
     "_snapshot",
+    "mirror",
     "prefetch",
     "verify",
     "seal",
@@ -49,12 +54,69 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+MIRROR_ENV = "KEEPFOLD_MODEL_MIRROR"  # overrides `models.mirror` in config.yaml
+_MIRROR_HOST = re.compile(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?")
+_NOT_MIRROR = (
+    "The model mirror must be an https web address such as https://hf-mirror.com (no user "
+    f"name, password, query or IP number). Fix `models.mirror` in config.yaml or {MIRROR_ENV}, "
+    "or remove it to download from huggingface.co."
+)
+
+
+def mirror() -> str | None:
+    """The opt-in download mirror for the pinned model files, `https://host[:port][/path]`
+    without a trailing slash, or None (the default: huggingface.co). From the env var
+    KEEPFOLD_MODEL_MIRROR, else `models.mirror` in config.yaml (never from tool input). Any
+    other value raises VaultError invalid_argument, and the text never repeats it (it may hold
+    a password). The pinned hashes are checked after the download whatever the host."""
+    raw = os.environ.get(MIRROR_ENV)
+    if raw is None:
+        from keepfold import taint
+
+        models = taint.config().get("models")  # the literal key keeps `unknown_keys` quiet
+        raw = models.get("mirror") if isinstance(models, dict) else None
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None
+    bad = VaultError("invalid_argument", _NOT_MIRROR)
+    if not isinstance(raw, str) or len(raw) > 200:
+        raise bad
+    try:
+        parts = urlsplit(raw.strip())
+        host, _port = (parts.hostname or "").lower(), parts.port  # a bad port raises ValueError
+    except ValueError:
+        raise bad from None
+    if (
+        parts.scheme != "https"
+        or "@" in parts.netloc
+        or parts.query
+        or parts.fragment
+        or not re.fullmatch(r"[\w/.~-]*", parts.path)
+        or not _MIRROR_HOST.fullmatch(host)
+        or _is_ip(host)
+    ):
+        raise bad
+    return urlunsplit(("https", parts.netloc.lower(), parts.path.rstrip("/"), "", ""))
+
+
+def _is_ip(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
 def _snapshot(repo: str, revision: str, files: list[str]) -> None:
-    """Fetch `files` of `repo` at `revision` into models_dir() (tests replace it)."""
+    """Fetch `files` of `repo` at `revision` into models_dir() (tests replace it), from the
+    mirror when one is set; the caller hashes the files (`seal`) either way."""
     from huggingface_hub import snapshot_download
 
     snapshot_download(
-        repo, revision=revision, allow_patterns=files, cache_dir=str(presets.models_dir())
+        repo,
+        revision=revision,
+        allow_patterns=files,
+        cache_dir=str(presets.models_dir()),
+        endpoint=mirror(),
     )
 
 

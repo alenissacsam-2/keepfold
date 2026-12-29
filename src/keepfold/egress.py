@@ -80,9 +80,11 @@ REGISTRY: tuple[Egress, ...] = (
     ),
     Egress(
         "semantic/model_load.py",
-        "huggingface.co and Hugging Face's file hosts (hf.co)",
+        "huggingface.co and Hugging Face's file hosts (hf.co), or, only if you set "
+        "models.mirror, the one https mirror host you name (for example hf-mirror.com)",
         "the search model you choose (Fast about 65 MB, Best for meaning about 200 MB, "
-        "once, into ~/.keepfold/models) and, only if you force it with `keepfold model "
+        "once, into ~/.keepfold/models; from a mirror too, which cannot change it: the pinned "
+        "file hashes are checked) and, only if you force it with `keepfold model "
         "download nli --force`, the disagreement checker",
         "only when you run `keepfold model download` or click Use this model in Setup; "
         "searches never download",
