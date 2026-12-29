@@ -135,6 +135,7 @@ class Engine:
         self._index_error: BaseException | None = None
         self._ready = threading.Event()
         self._start_lock = threading.Lock()
+        self._catalog_lock = threading.Lock()
         self._scan_seen = -1  # the store's scan_gen this core's view has settled for
         self._build_later = build is None  # build_server's: see start_index
         # build_server's hooks: its threads run in a copy of `_ctx` (its builder's context,
@@ -168,8 +169,13 @@ class Engine:
     @functools.cached_property
     def catalog(self) -> Catalog:
         """catalog.yaml, parsed at first use (the index build's, or a tool's): not on the
-        `initialize` reply's path, where ~500 entries took ~0.6 s. `_call` reloads it."""
-        return Catalog.load(self.vault)
+        `initialize` reply's path, where ~500 entries took ~0.6 s. `_call` reloads it. One
+        object per core: cached_property takes no lock, so the index thread and a caller asking
+        together each built one and the later store won."""
+        with self._catalog_lock:
+            if "catalog" not in self.__dict__:  # stored here, before the lock lets the next in
+                self.__dict__["catalog"] = Catalog.load(self.vault)
+            return self.__dict__["catalog"]
 
     def _build_index(self) -> None:
         try:
