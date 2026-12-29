@@ -397,6 +397,8 @@ THREADS = {
     "the prime (WB4)",
     ("foldcache.py", "_commit"): "writes a fold checkpoint slot off the call (R72 T6); a failure "
     "is logged once and the fold runs in memory",
+    ("sync/lan/server.py", "_name_lookup"): "this computer's hostname lookup for its LAN "
+    "addresses, so a slow resolver (mDNS on macOS) never blocks a request (1 s wait at most)",
     ("sync/lan/server.py", "self._accept_loop"): "the LAN sync listener's accept loop "
     "(sync.lan.listen), off the caller",
     ("sync/lan/server.py", "self._session"): "one paired device's LAN sync session, so a slow "
