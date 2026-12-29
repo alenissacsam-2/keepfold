@@ -309,7 +309,7 @@ The shell needs a real terminal. Pipes, scripts, AI apps and CI runs get the pla
 | F2 | Today | Today's plan in sections, a 7-day chart, and Study mode (one card at a time: space shows the answer, 1 to 4 grades it). |
 | F3 | Search | Type to search your notes. Matches update as you type, with a preview. |
 | F4 | Brain | Your topic map. Pick a topic to see its pages. |
-| F5 | Hub | Not ready in this build. It shows a "Coming in this build" note. Use the app for the hub. |
+| F5 | Hub | The hub you joined: its address, version and a live latency chart (it checks only while this page is open), and the devices when the list is on this computer. With no hub, the three steps to join one. |
 | F6 | Settings | The shell settings and a few others (language, edition). A change applies on the next frame. |
 
 **Slash commands.** Type `/` to open the command list. Tab completes the name. Up and Down move through the list. A line with no slash is a `/recall` question.
@@ -338,6 +338,7 @@ A command that prints runs as a separate `keepfold` command. Its output goes on 
 | F1 to F6 | Jump to a page |
 | Ctrl+Left, Ctrl+Right | Previous or next page |
 | `/` | Start a slash command |
+| Ctrl+K | Open the command palette: type to filter every page and command, Enter runs it, Esc closes |
 | `?` | Show the key list (not while you type a line, and not on Search) |
 | Enter | Run the line, or search |
 | Tab | Complete a command name |

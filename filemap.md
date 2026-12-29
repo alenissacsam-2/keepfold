@@ -59,7 +59,7 @@
 - `src/keepfold/tui/keys.py`: keyboard input as one token per key, on Windows and POSIX; pastes never press Enter
 - `src/keepfold/tui/mascot.py`: the pixel mascot as data (its frames come from `assets/mascot.json`)
 - `src/keepfold/tui/messages.py`: every sentence the shell shows, by id, in English
-- `src/keepfold/tui/overlays.py`: the key list (`?`, `/help`) and the toast, drawn over a page
+- `src/keepfold/tui/overlays.py`: the key list (`?`, `/help`), the Ctrl+K command palette and the toast, drawn over a page
 - `src/keepfold/tui/prefs.py`: the settings the Settings page edits (`shell:` block, language, edition) and the intro's once-a-day memory
 - `src/keepfold/tui/state.py`: the shell's state (page, input line, transcript, overlay, toast) and how one key changes it
 - `src/keepfold/tui/study.py`: Today's plan read off the draw loop, and Study mode; grades go through `owner_call` as the app's Review does
@@ -67,11 +67,12 @@
 - `src/keepfold/tui/transcript.py`: the Home transcript: what each typed command printed
 - `src/keepfold/tui/widgets.py`: small drawing helpers shared by the chrome, pages and overlays
 - `src/keepfold/tui/pages/__init__.py`: the six tabs in F-key order (Home, Today, Search, Brain, Hub, Settings)
-- `src/keepfold/tui/pages/base.py`: the page protocol: name, label, F-key, head, hints, tick, keys, draw; `Stub` for a tab not built yet
+- `src/keepfold/tui/pages/base.py`: the page protocol: name, label, F-key, head, hints, tick, keys, draw
 - `src/keepfold/tui/pages/home.py`: the Home tab (welcome and the transcript of typed commands)
 - `src/keepfold/tui/pages/today.py`: the Today tab: the plan, a 7-day chart, Study mode
 - `src/keepfold/tui/pages/search.py`: the Search tab: matches as you type, read in a worker, with a preview
 - `src/keepfold/tui/pages/brain.py`: the Brain tab: the topic map and a side panel for the selected topic
+- `src/keepfold/tui/pages/hub.py`: the Hub tab: the joined hub's facts, a latency chart sampled only while it shows, devices read only
 - `src/keepfold/tui/pages/settings.py`: the Settings tab: the setting list, what each choice does, saved to config.yaml
 - `tests/fixtures/tui/`: golden screen text at 120 by 34 (the intro at five times, and Home, Brain, Search, Today and Settings) that `tests/test_tui_*.py` compare against
 - `src/keepfold/syllabus.py` (G28: `keepfold syllabus <file>`: a syllabus .pdf/.docx/.ics/.md/.txt read for topic and dated-assessment proposals, saved as a `syllabus-*` resource the quotes check against, answered in Review through `night.proposals` types `syllabus_topic` and `syllabus_assessment`; `tests/test_syllabus.py`)
