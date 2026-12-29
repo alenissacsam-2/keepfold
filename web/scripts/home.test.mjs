@@ -27,7 +27,7 @@ test('a long or part-cut title ends at a word with an ellipsis, never mid-word',
 });
 
 // People: who matters now (peopleRank.ts), over plain page rows.
-import { namesOf, rankPeople } from '../src/dash/home/peopleRank.ts';
+import { namedIn, namesOf, rankPeople } from '../src/dash/home/peopleRank.ts';
 
 const person = (id, title) => ({ id, title, kind: 'person' });
 const note = (id, day, body, links = []) => ({ id, title: id, kind: 'note', date: day, body, links });
@@ -71,4 +71,26 @@ test('a page with no day, and a bad today, rank no one and break nothing', () =>
   assert.equal(rankPeople(pages, '2026-12-23').find((x) => x.page.id === 'meera').month, 0);
   assert.equal(rankPeople(pages, 'x').length, 4);
   assert.deepEqual(rankPeople([], '2026-12-23'), []);
+});
+
+// The live app's rows carry no body: `said` names a chat, `excerpt` is the opening that a mention is read from.
+test('a live row names a chat by the server\'s `said` and still reads a snapshot\'s body', () => {
+  assert.equal(pageTitle('Gemini CLI chat 2026-12-21', undefined, 'Fix the login bug on'), 'Fix the login bug on');
+  assert.equal(pageTitle('Keepfold architecture', undefined, 'Fix the login bug'), 'Keepfold architecture'); // only a generic title is replaced
+  assert.equal(pageTitle('Gemini CLI chat 2026-12-21', undefined, ''), 'Gemini CLI chat 2026-12-21');
+});
+
+test('a live home names the people on the server: `mentions` counts like a body read here', () => {
+  const pages = [person('meera', 'Meera Nair'), { id: 'n1', title: 'n1', kind: 'note', date: '2026-12-22', links: [] }, { id: 'n2', title: 'n2', kind: 'note', date: '2026-11-01', links: [] }];
+  const r = rankPeople(pages, '2026-12-23', new Set(), { n1: ['meera'], n2: ['meera'] }).find((x) => x.page.id === 'meera');
+  assert.deepEqual([r.week, r.month], [1, 1]); // the page of 1 Nov is not this month, whoever it names
+});
+
+// The names a page mentions: the cases tests/test_home_slim.py runs through the server's port (home_pages.mentioned) too.
+import { readFileSync } from 'node:fs';
+
+test('the people a text names are those the server finds: the shared fixture', () => {
+  const fx = JSON.parse(readFileSync(new URL('../../tests/fixtures/people_mentions.json', import.meta.url), 'utf8'));
+  const names = namesOf(fx.people.map((p) => person(p.id, p.title)));
+  for (const c of fx.cases) assert.deepEqual(namedIn(c.text, names), c.ids, c.text);
 });

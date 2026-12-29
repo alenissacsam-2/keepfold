@@ -5,26 +5,30 @@ import type { Home, Page } from './store';
 // shortcut: a linear scan over a precomputed lower-case index; ~5k pages scan in tens of ms (as
 // the old dashboard script). The index is built once per `pages` array, so a delta that changes the pages
 // builds a new one and one that does not reuses it. The body it reads is the page's text without its importer header lines (title.ts).
+// The live app's rows carry no body (they would be most of the notes folder): there `b` is empty, and the pages whose text holds the words come from the
+// server (POST /api/home/find, `Found`), which the caller passes in and which only adds pages the title, alias and summary scan did not find. A snapshot has the bodies.
 type Hay = { p: Page; t: string; a: string; s: string; b: string };
-const index = new WeakMap<Page[], Hay[]>();
-function hay(pages: Page[]): Hay[] {
+const index = new WeakMap<Page[], Map<string, Hay>>();
+function hay(pages: Page[]): Map<string, Hay> {
   let h = index.get(pages);
   if (!h) {
-    h = pages.map((p) => ({
+    h = new Map(pages.map((p) => [p.id, {
       p, t: String(p.title ?? '').toLowerCase(),
       a: [].concat((p.props?.aliases as never) || []).join(' ').toLowerCase(),
       s: String(p.summary ?? '').toLowerCase(), b: searchText(String(p.body ?? '')).toLowerCase(),
-    }));
+    }]));
     index.set(pages, h);
   }
   return h;
 }
 
-export type Hit = { h: Hay; words: string[]; score: number };
-export function search(home: Home, q: string): Hit[] {
+export type Found = { id: string; snippet: string };
+export type Hit = { h: Hay; words: string[]; score: number; snip?: string };
+export function search(home: Home, q: string, found: Found[] = []): Hit[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hits: Hit[] = [];
-  for (const h of hay(home.pages ?? [])) {
+  const all = hay(home.pages ?? []);
+  for (const h of all.values()) {
     let score = 0;
     for (const w of words) {
       const s = h.t.includes(w) ? 4 : h.a.includes(w) ? 3 : h.s.includes(w) ? 2 : h.b.includes(w) ? 1 : 0;
@@ -36,12 +40,18 @@ export function search(home: Home, q: string): Hit[] {
     }
     if (score >= 0) hits.push({ h, words, score });
   }
-  return hits.sort((x, y) => y.score - x.score || String(x.h.p.title).localeCompare(String(y.h.p.title)));
+  hits.sort((x, y) => y.score - x.score || String(x.h.p.title).localeCompare(String(y.h.p.title)));
+  const seen = new Set(hits.map((x) => x.h.p.id));
+  for (const f of found) { // the server's best-first order, after the pages found here
+    const h = all.get(f.id);
+    if (h && !seen.has(f.id)) hits.push({ h, words, score: 1, snip: f.snippet });
+  }
+  return hits;
 }
 
 /** The line under a hit: the sentence of the page that matched, never its header lines or Markdown marks. */
-export function snippet({ h, words }: Hit): string {
-  return sentenceAround(searchText(String(h.p.body ?? '')), words) || String(h.p.summary ?? '');
+export function snippet({ h, words, snip }: Hit): string {
+  return snip || sentenceAround(searchText(String(h.p.body ?? '')), words) || String(h.p.summary ?? '');
 }
 
 /** The Help table's `keepfold` commands (the rows of help.commands_md). */

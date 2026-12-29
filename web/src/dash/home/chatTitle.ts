@@ -18,7 +18,8 @@ export function clip(s: string, max = MAX): string {
   return (sp > 0 ? cut.slice(0, sp) : cut).replace(/[\s,;:.\-–—]+$/, '') + '…';
 }
 
-/** A chat page named only by its app and day gets the learner's first words; any title is cut at a word. */
-export function pageTitle(title: string, body?: string): string {
-  return clip((GENERIC.test(title) && body && firstSaid(body)) || title);
+/** A chat page named only by its app and day gets the learner's first words; any title is cut at a word. `said` is the words the live app's server already found
+ *  (a row carries no body there); a snapshot's row has the body, and they are found here. */
+export function pageTitle(title: string, body?: string, said?: string): string {
+  return clip((GENERIC.test(title) && (said || (body && firstSaid(body)))) || title);
 }

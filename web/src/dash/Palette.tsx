@@ -19,8 +19,9 @@ import { closePalette, palette } from './layers';
 import { show } from './route';
 import { ITEMS } from '../shell/nav';
 import { LIVE } from './mode';
+import { dapi } from './api';
 import { TITLES, type Section } from './sections';
-import { commandRows, kindWord, search, snippet } from './search';
+import { commandRows, kindWord, search, snippet, type Found } from './search';
 import { readerBus } from './reader/bus';
 import { dash, type Home } from './store';
 
@@ -50,7 +51,7 @@ const SETTINGS_PAGES: { id: string; title: string; words: string }[] = [
 ];
 const KEY = (n: number) => <Kbd>{n}</Kbd>;
 
-function build(home: Home, q: string, sections: Section[], theme: { day: boolean; toggle: () => void }): Group[] {
+function build(home: Home, q: string, sections: Section[], theme: { day: boolean; toggle: () => void }, found?: Found[]): Group[] {
   const needle = q.toLowerCase();
   const out: Group[] = [];
   const secs = sections.filter((s) => !needle || hasWord(needle, s, TITLES[s] + ' ' + s));
@@ -71,7 +72,7 @@ function build(home: Home, q: string, sections: Section[], theme: { day: boolean
     out.push({ heading: t('Commands'), rows: cmds.map((c) => ({ value: 'cmd:' + c.cmd, title: c.cmd, sub: c.desc, right: t('Copy'), run: () => void copyText(c.cmd) })) });
   }
   const lobes = new Map((home.clusters ?? []).map((c) => [c.id, c.title]));
-  const hits = search(home, needle).slice(0, 40);
+  const hits = search(home, needle, found).slice(0, 40);
   if (hits.length) {
     out.push({
       heading: t('Pages'),
@@ -136,6 +137,18 @@ function enterKey(e: KeyboardEvent, pending: boolean, run: () => void) {
   run();
 }
 
+/** The pages whose text holds the words: the live app's rows carry no text, so the server looks (a snapshot has it all). Undefined until the answer for this query is in. */
+function useFound(word: string, open: boolean): Found[] | undefined {
+  const [got, setGot] = useState<{ q: string; hits: Found[] } | null>(null);
+  useEffect(() => {
+    if (!LIVE || !open || !word) return;
+    let live = true;
+    dapi<{ hits: Found[] }>('/api/home/find', { q: word }).then((r) => { if (live) setGot({ q: word, hits: r.hits }); }).catch(() => { /* the pages found by name stay */ });
+    return () => { live = false; };
+  }, [word, open]);
+  return got && got.q === word ? got.hits : undefined;
+}
+
 export default function Palette({ sections }: { sections: Section[] }) {
   const { open, q: saved, from } = useStore(palette);
   const home = useStore(dash).home;
@@ -151,7 +164,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
   const box = useRef<HTMLDivElement | null>(null);
   const mounted = useCallback((el: HTMLDivElement | null) => { box.current = el; if (el) morphOpen(el, asker.current); }, []);
   useLayoutEffect(() => { if (!open && box.current) morphClose(box.current, asker.current); }, [open]);
-  const groups = useMemo(() => (home ? build(home, q.trim(), sections, theme) : []), [home, q, sections, theme.day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const found = useFound(q.trim(), open), groups = useMemo(() => (home ? build(home, q.trim(), sections, theme, found) : []), [home, q, sections, theme.day, found]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = groups.flatMap((g) => g.rows);
   const at = Math.max(0, Math.min(sel, rows.length - 1)), trimmed = q.trim(); // a live update can shorten the list: the index is clamped
   useEffect(() => {
@@ -204,7 +217,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
               onKeyDown={(e) => enterKey(e, !!home && text !== q, () => {
                 // Enter flushes the debounce and runs the selected row of what the text now finds
                 flush(text);
-                go(build(home!, text.trim(), sections, theme).flatMap((g) => g.rows)[0]);
+                go(build(home!, text.trim(), sections, theme, text.trim() === q.trim() ? found : undefined).flatMap((g) => g.rows)[0]);
               })}
             />
             <ResultList groups={groups} go={go} sel={rows[at]?.value ?? ''} q={q} />

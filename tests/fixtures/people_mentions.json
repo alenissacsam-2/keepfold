@@ -1,0 +1,25 @@
+{
+  "people": [
+    {"id": "meera", "title": "Meera Nair"},
+    {"id": "dev", "title": "Dev"},
+    {"id": "adi", "title": "आदित्य"},
+    {"id": "asha-d", "title": "Asha Devi"},
+    {"id": "asha-r", "title": "Asha Rao"},
+    {"id": "ann", "title": "Ann Lee"},
+    {"id": "jo", "title": "Jo Smith"}
+  ],
+  "cases": [
+    {"text": "Went through BFS with Meera Nair today.", "ids": ["meera"]},
+    {"text": "meera shared notes, then MEERA NAIR again", "ids": ["meera"]},
+    {"text": "A new Device arrived, and the Devil too.", "ids": []},
+    {"text": "Dev said hi. Later dev_ and Dev2 and (Dev).", "ids": ["dev"]},
+    {"text": "आदित्य ने बुलाया", "ids": ["adi"]},
+    {"text": "आदित्यजी ने बुलाया", "ids": []},
+    {"text": "Asha called, Asha Devi did not", "ids": ["asha-d"]},
+    {"text": "Ann Leeson went home", "ids": ["ann"]},
+    {"text": "Ann Lee and Meera's friend", "ids": ["ann", "meera"]},
+    {"text": "Jo was there", "ids": []},
+    {"text": "Meera2 and 2Meera are not names, Meera. is", "ids": ["meera"]},
+    {"text": "the end: Dev", "ids": ["dev"]}
+  ]
+}

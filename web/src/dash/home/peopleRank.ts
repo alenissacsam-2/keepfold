@@ -1,6 +1,6 @@
 // Who matters now, for Home's People tile: a plain function over the pages already in the Home payload (no route, no new data).
 // A person is "in" a page when the page links to them (`links`) or names them (their full title, or a first name no one else shares) in its
-// title, summary or body. Only pages of the last week or month count, so a page a night run or an import touched does not rank anyone.
+// title, summary or body. The live app's rows carry no body: its server reads the names in the full text (home_pages.mentioned) and sends `mentions`; a snapshot's rows are read here. Only pages of the last week or month count, so a page a night run or an import touched does not rank anyone.
 
 type P = { id: string; title: string; kind: string; summary?: string | null; body?: string; links?: string[] | null; date?: string | null; updated?: string | null };
 export type Ranked<T extends P = P> = { page: T; week: number; month: number; linked: number };
@@ -25,12 +25,21 @@ export function namesOf(people: P[]): Map<string, string> {
   return out;
 }
 
+/** The pattern of every name, longest first, each standing alone; null when there is none. */
+const nameRegex = (names: Map<string, string>) => (names.size ? new RegExp(edge(`(${[...names.keys()].sort((a, b) => b.length - a.length).map(esc).join('|')})`), 'giu') : null);
+
+/** The people `text` names, each once, in order (the server's `mentioned` does the same: tests/fixtures/people_mentions.json holds the cases both pass). */
+export function namedIn(text: string, names: Map<string, string>): string[] {
+  const re = nameRegex(names);
+  return re ? [...new Set([...text.matchAll(re)].map((m) => names.get(m[1].toLowerCase())).filter((id): id is string => !!id))] : [];
+}
+
 /** Every person page not in `hidden`, best first: this week's mentions, then this month's, then all pages that link to them, then the page order. */
-export function rankPeople<T extends P>(pages: T[], today: string, hidden: ReadonlySet<string> = new Set()): Ranked<T>[] {
+export function rankPeople<T extends P>(pages: T[], today: string, hidden: ReadonlySet<string> = new Set(), mentions?: Record<string, string[]>): Ranked<T>[] {
   const people = pages.filter((p) => p.kind === 'person' && !hidden.has(p.id));
   if (!people.length) return [];
   const names = namesOf(pages.filter((p) => p.kind === 'person')), now = Date.parse(today + 'T00:00:00Z');
-  const re = names.size ? new RegExp(edge(`(${[...names.keys()].sort((a, b) => b.length - a.length).map(esc).join('|')})`), 'giu') : null;
+  const re = nameRegex(names);
   const tally = new Map(people.map((p) => [p.id, { week: 0, month: 0, linked: 0 }]));
   for (const p of pages) {
     if (NOT_PEOPLE.has(p.kind)) continue;
@@ -38,7 +47,8 @@ export function rankPeople<T extends P>(pages: T[], today: string, hidden: Reado
     const near = age < 30 && age > -2; // a page dated a day or two ahead (a plan) still counts as now
     const named = new Set<string>(p.links ?? []);
     const linkedHere = new Set(named);
-    if (near && re) for (const m of `${p.title}\n${p.summary ?? ''}\n${p.body ?? ''}`.matchAll(re)) { const id = names.get(m[1].toLowerCase()); if (id) named.add(id); }
+    if (near && mentions) for (const id of mentions[p.id] ?? []) named.add(id);
+    else if (near && re) for (const m of `${p.title}\n${p.summary ?? ''}\n${p.body ?? ''}`.matchAll(re)) { const id = names.get(m[1].toLowerCase()); if (id) named.add(id); }
     for (const id of named) {
       const c = tally.get(id);
       if (!c) continue;

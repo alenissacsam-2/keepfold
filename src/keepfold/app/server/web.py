@@ -85,6 +85,7 @@ QUERY_GETS = {
     "/api/home",  # GETs that read the query
     "/api/home/delta",
     "/api/home/site",
+    "/api/home/page",
     "/api/status",
     "/api/browse/private-chats",
     "/api/chat/pages",

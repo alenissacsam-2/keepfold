@@ -54,6 +54,8 @@ from keepfold.access import Audience, audience_of_note, audience_of_study, may_s
 from keepfold.browse import store
 from keepfold.catalog import CATALOG
 from keepfold.events import DAY_ROLLOVER, STUDY_MODES, live, local_day
+from keepfold.home_check import COLD_N, cold_check, cold_due  # noqa: F401  (home.cold_check)
+from keepfold.home_pages import PageViews, back_line
 from keepfold.render import plain, term
 from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Vault, VaultError, is_private, parse_error
 from keepfold.vault.note import Note
@@ -275,6 +277,7 @@ class HomeCache:
         # share of the axis)}; and per Private setting (stamp, page brain, brain with the stem)
         self._placed: dict = {}
         self._stems: dict = {}
+        self.views = PageViews()  # the live page rows' excerpts, and the pages' text for search
 
     def version(self) -> str:
         """The stamp of the home's inputs: `version(vault)`, but the page's poll does not list every
@@ -335,6 +338,53 @@ class HomeCache:
             if old["brain"] is not new["brain"]:
                 out["brain"] = {"blob": new["brain"], **_brain_diff(old["brain"], new["brain"])}
             return out
+
+    def slim(self, home: dict) -> dict:
+        """`home` (a whole home or a delta) with each page row's `body` swapped for a short
+        `excerpt` (home_pages): what the live page is sent. The page's text comes from `page`."""
+        pages = home.get("pages")
+        if isinstance(pages, list):
+            return {**home, "pages": self.views.rows(pages), "mentions": self._mentions(pages)}
+        if isinstance(pages, dict):  # a delta's pages: {"upsert", "removed", "order"}
+            up = [self.views.row(p) for p in pages["upsert"]]
+            return {**home, "pages": {**pages, "upsert": up}, **self._mention_section(home)}
+        return home
+
+    def _mentions(self, pages: list[dict]) -> dict[str, list[str]]:
+        """The People tile's mentions: which people each recent page names (home_pages)."""
+        return self.views.mentions(pages, (self._scan or {}).get("day"))
+
+    def _mention_section(self, delta: dict) -> dict:
+        """A delta's `sections` with the mentions, which change when any page or person does."""
+        sections = {**delta.get("sections", {}), "mentions": self._mentions(self._shown_pages())}
+        return {"sections": sections}
+
+    def _shown_pages(self) -> list[dict]:
+        """The page rows of the home last built, with no listing (a first ask, after a restart
+        with the page still open, builds it)."""
+        seams.check(self.vault.root, "read")
+        with self._lock:
+            if not self._data:
+                self._current(False)
+            return self._data["pages"]
+
+    def page(self, page_id: str) -> dict | None:
+        """One shown page's text for the reader: {"id", "body", "back": {page id: the line of
+        it that links here}}; None for a page the home does not show (private, hidden, gone)."""
+        pages = self._shown_pages()
+        row = next((p for p in pages if p["id"] == page_id), None)
+        if row is None:
+            return None
+        back = {
+            p["id"]: ln
+            for p in pages
+            if page_id in (p["links"] or ()) and (ln := back_line(p["body"], page_id))
+        }
+        return {"id": page_id, "body": row["body"], "back": back}
+
+    def seek(self, query: str) -> list[dict]:
+        """The shown pages a word search finds, best first: [{"id", "snippet"}]."""
+        return self.views.seek(self._shown_pages(), query)
 
     def site(self, site: str, private: bool = False) -> dict | None:
         """One website's details for the brain's side panel, from the browsing store (never a
@@ -1099,58 +1149,6 @@ def _keep(stabilities: list[float]) -> dict:
     else:
         unit, v = "months", round(d / 30)
     return {"n": n, "days": round(d, 1), "unit": unit, "v": v}
-
-
-# ---- the 90-second check -------------------------------------------------------------------
-
-COLD_N = 3  # concepts in one 90-second check
-
-
-def cold_due(states: dict, catalog, hidden: set[str], day: str) -> list[str]:
-    """Concepts the check may offer: cloud-visible, due today or tomorrow (planner.is_due),
-    most overdue (earliest next_due) first."""
-    tomorrow = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
-    skip = planner.holdout.held(states)  # held-out concepts are never offered
-    due = [
-        c
-        for c, st in states.items()
-        if c in catalog.entries
-        and audience_of_study([c], hidden) is Audience.CLOUD
-        and planner.is_due(st, tomorrow)
-        and c not in skip
-    ]
-    return sorted(due, key=lambda c: (states[c].next_due or "", c))
-
-
-def _summary(vault: Vault, cid: str) -> str | None:
-    """A concept page's one line: its `summary`, else its first body line that is not a
-    heading; plain text (links, images and markup stripped)."""
-    try:
-        n = vault.read("concept", cid)
-    except VaultError:
-        return None
-    s = str(n.fields.get("summary") or "")
-    if not s.strip():
-        s = next(
-            (ln for ln in n.body.splitlines() if ln.strip() and not ln.lstrip().startswith("#")), ""
-        )
-        s = s.strip().lstrip("-*+> ").strip()
-    return plain(s, 200) or None
-
-
-def cold_check(vault: Vault, now: datetime) -> list[dict]:
-    """The 90-second check's items: up to COLD_N `cold_due` concepts with their titles and
-    one-line summaries. Never a private concept."""
-    from keepfold.catalog import Catalog
-
-    day = local_day(now)
-    catalog = Catalog.load(vault)
-    states, _ = planner.current_states(vault, day, catalog)
-    ids = cold_due(states, catalog, planner.hidden(vault, catalog), day)[:COLD_N]
-    return [
-        {"id": c, "title": plain(catalog.entries[c].title) or c, "summary": _summary(vault, c)}
-        for c in ids
-    ]
 
 
 def _brain_diff(old: dict, new: dict) -> dict:

@@ -148,9 +148,28 @@ function FromChat({ id, m }: { id: string; m: Model }) {
   );
 }
 
-function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) {
+// The live app's page rows carry an excerpt, not the note's text (the home would be most of the notes folder): the reader asks for the text of the page it
+// opens (GET /api/home/page), with the line of each linking page that names it. Until it comes the excerpt stands in; a snapshot's row has its body already.
+type Text = { id: string; body: string; back: Record<string, string> };
+function usePageText(row: Page | undefined): { p: Page | undefined; back: Record<string, string> | undefined } {
+  const [got, setGot] = useState<Text | null>(null);
+  const need = LIVE && !!row && row.body === undefined;
+  useEffect(() => {
+    if (!need || !row) return;
+    let live = true;
+    dapi<{ body: string; back: Record<string, string> }>('/api/home/page?id=' + encodeURIComponent(row.id))
+      .then((r) => { if (live) setGot({ id: row.id, body: r.body, back: r.back }); })
+      .catch(() => { /* the excerpt stays */ });
+    return () => { live = false; };
+  }, [need, row]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mine = need && row && got?.id === row.id ? got : null; // a refresh of the same page keeps its text on screen until the new one comes
+  const p = useMemo(() => (row ? (row.body !== undefined ? row : { ...row, body: mine ? mine.body : row.excerpt ?? '' }) : undefined), [row, mine?.body]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { p, back: mine?.back };
+}
+
+function PageView({ home, m, p, n, lines }: { home: Home; m: Model; p: Page; n: any; lines?: Record<string, string> }) {
   const opts: MdOptions = useMemo(() => ({ resolve: (id) => m.pages.get(id) ?? null, onOpen: open, self: p.id }), [m, p.id]);
-  const back = useMemo(() => backlinks(home, p.id), [home, p.id]);
+  const back = useMemo(() => backlinks(home, p.id, lines), [home, p.id, lines]);
   const info = useMemo(() => blobInfo(m, p.id), [m, p.id]);
   const props = useMemo(() => propRows(p), [p]);
   const chat = useMemo(() => splitChatHead(String(p.body ?? '')), [p.body]); // the importer's Timeline, When and Who lines are the meta row above
@@ -232,8 +251,9 @@ export default function Reader() {
   }, [id]);
   const sid = id ?? (leaving ? last.current : null);
   const m = home ? modelOf(home) : null;
-  const p = sid && m ? m.pages.get(sid) : undefined, n = sid && m ? m.gn.get(sid) : undefined;
-  const there = !!(p || n);
+  const row = sid && m ? m.pages.get(sid) : undefined, n = sid && m ? m.gn.get(sid) : undefined;
+  const { p, back } = usePageText(row);
+  const there = !!(row || n);
   useLayer(id != null, readerBus.close);
   useEffect(() => {
     if (id != null) document.body.dataset.reader = id;
@@ -276,7 +296,7 @@ export default function Reader() {
           <CopyBtn text={promptFor(p)} label={t('Copy prompt')} />
         </div>
       )}
-      {p ? <PageView home={home} m={m} p={p} n={n} /> : <Concept home={home} m={m} n={n} />}
+      {p ? <PageView home={home} m={m} p={p} n={n} lines={back} /> : <Concept home={home} m={m} n={n} />}
     </aside>
   );
 }

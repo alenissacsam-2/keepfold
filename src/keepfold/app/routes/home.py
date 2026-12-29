@@ -167,7 +167,7 @@ class HomeRoutes(AppHost):
             **self._connected(home),
             "reads": self._reads({p["id"] for p in home["pages"]}),
         }
-        home = lean_home(home)
+        home = lean_home(self._home().slim(home))
         # Home's one quiet line, with the command to run; absent once a backup exists
         if backup.unsaved(self.need_root()):
             home["no_backup"] = "keepfold backup" if backup.encrypted() else "keepfold backup setup"
@@ -391,9 +391,27 @@ class HomeRoutes(AppHost):
         """Changes since `since`; a page that must relock gets the public home whole, so no
         private item stays on it."""
         private = self._private(query)
+        cache = self._home()
         if private is None:
-            return lean_home({**self._home().get(False), "full": True, "relock": True})
-        return lean_home(self._home().delta((query.get("since") or [None])[0], private))
+            return lean_home(cache.slim({**cache.get(False), "full": True, "relock": True}))
+        return lean_home(cache.slim(cache.delta((query.get("since") or [None])[0], private)))
+
+    def home_page(self, query: dict) -> dict:
+        """One page's text for the reader, which the live home leaves out of its rows (home_pages):
+        {id, body, back} (`back`: the line of each linking page that names this one). A page the
+        home does not show, a private one included, is a 404."""
+        got = self._home().page((query.get("id") or [""])[0])
+        if got is None:
+            raise NotFound
+        return got
+
+    def home_find(self, body: dict) -> dict:
+        """The pages a word search finds in their text, which the live home does not carry:
+        {hits: [{id, snippet}]}, best first. The words are not kept or logged."""
+        q = body.get("q")
+        if not isinstance(q, str) or len(q) > CAPTURE_MAX:
+            raise ValueError("Type something first.")
+        return {"hits": self._home().seek(q.strip())}
 
     def home_site(self, query: dict) -> dict:
         """One website of the brain's stem, read from the browsing store (never the vault's
