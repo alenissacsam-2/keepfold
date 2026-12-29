@@ -71,8 +71,8 @@ def stop_on_ctrl_c(run):
 def main() -> None:
     """The `keepfold` console script."""
     raw = None
-    if sys.argv[1:2] == ["file-guard"]:  # before every file tool call: no CLI import, no migrate
-        sys.stdout.write(file_guard.run(taint.read_stdin()))
+    if sys.argv[1:2] in (["file-guard"], ["ssh-gate"]):  # no CLI import, no migrate
+        _first_command()
         return
     if sys.argv[1:2] == ["taint"]:  # after every Read and Bash, so the no is decided first
         raw = taint.read_stdin()
@@ -101,6 +101,17 @@ def main() -> None:
         from keepfold.cli import app
 
         app()
+
+
+def _first_command() -> None:
+    """`file-guard` (before every file tool call) and `ssh-gate` (what a locked ssh key runs on
+    the server, keepfold.remote.gate: it execs the allowed command or exits 126)."""
+    if sys.argv[1] == "file-guard":
+        sys.stdout.write(file_guard.run(taint.read_stdin()))
+        return
+    from keepfold.remote import gate
+
+    raise SystemExit(gate.main())
 
 
 def _prompt_hook(client: str | None) -> None:

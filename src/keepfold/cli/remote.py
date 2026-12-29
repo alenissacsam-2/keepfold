@@ -9,6 +9,7 @@ import json
 import secrets
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -137,8 +138,19 @@ def _refuse_if_blocked() -> None:
     epilog=examples("keepfold remote join me@my-vps", "keepfold remote join vps --dry-run")
 )
 def join(
-    target: Target,
+    target: Annotated[
+        str | None, typer.Argument(metavar="[USER@]HOST", help="The server, as for ssh.")
+    ] = None,
     *,
+    print_authorized_key: Annotated[
+        Path | None,
+        typer.Option(
+            "--print-authorized-key",
+            metavar="PUBKEYFILE",
+            help="On the server: print the authorized_keys line that locks this public key to "
+            "Keepfold. Nothing else runs.",
+        ),
+    ] = None,
     port: Annotated[int | None, typer.Option(help="The ssh port.")] = None,
     vault: Annotated[str | None, typer.Option(help="The vault folder on the server.")] = None,
     keepfold_path: Annotated[
@@ -158,6 +170,11 @@ def join(
 
     Checks the server over ssh first, shows every file it will change and asks; each changed
     file gets a backup. `keepfold remote leave` puts everything back."""
+    if print_authorized_key is not None:
+        _print_authorized_key(print_authorized_key)
+        return
+    if target is None:
+        raise _fail("missing the server: keepfold remote join [USER@]HOST", 2)
     if not (yes or dry_run or common.is_terminal()):
         raise _fail("this needs an answer; pass --yes", 2)
     _refuse_if_blocked()
@@ -183,6 +200,22 @@ def join(
         typer.echo("Nothing changed.")
         raise typer.Exit(1)
     _commit(cfg, want, override, target)
+
+
+def _print_authorized_key(pubkey: Path) -> None:
+    """Print the authorized_keys line for a public key file (RM-10), or why it cannot be one."""
+    from keepfold.remote import gate
+
+    try:
+        with pubkey.open("rb") as f:
+            text = f.read(gate.PUBKEY_MAX + 1).decode("utf-8")
+        if len(text) > gate.PUBKEY_MAX:
+            raise ValueError("that file is too large to be a public key")
+        typer.echo(gate.authorized_key_line(text))
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        raise _fail(
+            str(e) if isinstance(e, ValueError) else "that file cannot be read", 2
+        ) from None
 
 
 def _commit(cfg, want: dict, override, target: str) -> None:

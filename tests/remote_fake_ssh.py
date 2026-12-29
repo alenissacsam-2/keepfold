@@ -94,6 +94,9 @@ def serve(argv: list[str], tokens: list[str], die_after: int | None, noise: bool
         "SSH_CONNECTION": "fake 1 fake 22",
     }
     cmd = [sys.executable, "-m", "keepfold", *tokens[1:]]
+    if os.environ.get("FAKE_SSH_GATE"):  # a key locked by `keepfold ssh-gate`: sshd's way
+        env["SSH_ORIGINAL_COMMAND"] = " ".join(tokens)
+        cmd = [sys.executable, "-m", "keepfold", "ssh-gate"]
     if noise:
         print("Welcome to the server", flush=True)
     feed = None
