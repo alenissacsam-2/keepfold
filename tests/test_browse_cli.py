@@ -60,7 +60,7 @@ def test_cli_scan_prints_counts_and_no_text(machine):
     assert "chrome/Default: 16 visits, 1 searches" in out.output
     for bad in ("MARKER", "lichess", "http", "Chess"):
         assert bad not in out.output
-    assert cli("browse", "scan", "--browser", "opera").exit_code == 1
+    assert cli("browse", "scan", "--browser", "opera").exit_code == 2
 
 
 def test_cli_import_status_and_llm_status(vault, machine, monkeypatch):
@@ -79,7 +79,7 @@ def test_cli_import_status_and_llm_status(vault, machine, monkeypatch):
     assert "keepfold: cli browse import" in git(vault, "log", "-1", "--format=%s")
     st = cli("browse", "status", "--vault", str(vault)).output
     assert "chrome/Default: up to 2026-11-1" in st and "local LLM: none" in st
-    assert cli("browse", "import", "--since", "11/10", "--vault", str(vault)).exit_code == 1
+    assert cli("browse", "import", "--since", "11/10", "--vault", str(vault)).exit_code == 2
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)
     out = cli("llm", "status")
     assert "ollama pull qwen3.5:2b" in out.output
@@ -159,7 +159,7 @@ def test_cli_accepts_chromium_browser(vault, monkeypatch, tmp_path):
 
 def test_cli_import_without_a_vault():
     out = cli("browse", "import")
-    assert out.exit_code == 1 and "No vault set" in out.output
+    assert out.exit_code == 2 and "No vault set" in out.output
 
 
 def test_cli_import_progress_summary_and_model_hint(vault, machine):
@@ -407,7 +407,7 @@ def test_cli_import_takeout_keeps_only_what_the_browsers_do_not_hold(vault, mach
     assert "takeout: 1 rows used from days your browsers do not hold" in out.output
     assert "visits from 2026-11-02" in out.output  # the Monday before the takeout day
     bad = cli("browse", "import", "--takeout", str(tmp_path / "nothing"), "--vault", str(vault))
-    assert bad.exit_code == 1
+    assert bad.exit_code == 2
 
 
 # ---- board 2 review fixes (docs/design/v6/board2) -------------------------------------------

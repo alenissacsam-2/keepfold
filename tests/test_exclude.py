@@ -57,7 +57,7 @@ def test_cli_add_list_remove_keeps_other_keys(work, home):
     cli("exclude", "remove", str(work))
     assert cli("exclude", "list") == "" and taint.config()["vault"] == "V"
     r = CliRunner().invoke(app, ["exclude", "remove", str(work)])
-    assert r.exit_code == 1 and "not in the exclude list" in r.output
+    assert r.exit_code == 2 and "not in the exclude list" in r.output
 
 
 def test_me_commands_refuse_in_an_excluded_folder(root, work, monkeypatch):
@@ -66,7 +66,7 @@ def test_me_commands_refuse_in_an_excluded_folder(root, work, monkeypatch):
     monkeypatch.chdir(work / "src")
     for cmd in (["know"], ["saved"], ["claims"], ["brief"], ["export", "context"]):
         r = CliRunner().invoke(app, [*cmd, "--vault", str(root)])
-        assert r.exit_code == 1 and "is excluded; refusing" in r.output, cmd
+        assert r.exit_code == 2 and "is excluded; refusing" in r.output, cmd
     monkeypatch.chdir(work.parent / "client-repo")
     for cmd in (["know"], ["saved"], ["claims"], ["brief"]):
         assert CliRunner().invoke(app, [*cmd, "--vault", str(root)]).exit_code == 0, cmd
@@ -136,7 +136,7 @@ def test_an_unreadable_config_excludes_every_folder(vault, work, home, monkeypat
     assert "delete the file to start from the defaults" in r.output
     for args in (["exclude", "list"], ["exclude", "add", str(work)]):
         r2 = CliRunner().invoke(app, args)
-        assert r2.exit_code == 1 and err in r2.output, args
+        assert r2.exit_code == 2 and err in r2.output, args
     assert "hunter2" not in r.output + r2.output + seen["excluded"]
     assert cfg.read_text(encoding="utf-8") == BROKEN  # nothing rewrote it
     cfg.unlink()  # missing: the defaults again, nothing excluded

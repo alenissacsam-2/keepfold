@@ -180,7 +180,7 @@ def test_cli_refuses_like_the_tool_and_writes_nothing(pb):
         ("cv-bullets", "helped", "--evidence", "e" * 301),
     ):
         r = cli("lessons", "outcome", *args, "--vault", pb, ok=False)
-        assert r.exit_code == 1 and "invalid_argument" in r.output
+        assert r.exit_code == 2 and "invalid_argument" in r.output
     assert events(pb) == before
     assert cli("lessons", "outcome", "diary", "helped", "--vault", pb, ok=False).output.replace(
         "diary", "X"

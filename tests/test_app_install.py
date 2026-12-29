@@ -283,7 +283,7 @@ def test_vault_refused_inside_the_install_folder(app, tmp_path):
         call(app, "POST", "/api/setup/vault", {"path": str(target)})
         assert "installed in" in wait_job(app)["error"]
         r = run("init", str(target), ok=False)
-        assert r.exit_code == 1 and "installed in" in r.output
+        assert r.exit_code == 2 and "installed in" in r.output
     assert sorted(p.name for p in inst.iterdir()) == ["keepfold-install.txt"]
 
 

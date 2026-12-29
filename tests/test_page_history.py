@@ -178,7 +178,7 @@ def test_a_rev_that_does_not_touch_the_page_is_refused(hist):
         with pytest.raises(VaultError, match="not a commit that changed this page"):
             page_history.show(Vault(root), PAGE, rev)
         r = cli(root, "--restore", rev)
-        assert r.exit_code == 1 and "not a commit that changed this page" in r.output
+        assert r.exit_code == 2 and "not a commit that changed this page" in r.output
 
 
 def test_a_page_that_moved_is_followed(hist):
@@ -253,7 +253,7 @@ def test_private_browse_pages_have_no_history(root):
 def test_options_and_ids_are_checked(hist):
     root, shas = hist
     r = cli(root, "--show", shas[0], "--restore", shas[1])
-    assert r.exit_code == 1 and "not both" in r.output
+    assert r.exit_code == 2 and "not both" in r.output
     for bad in ("../x", "-x", "bad id", "nosuchfolder/x"):
         with pytest.raises(VaultError):
             page_history.history(Vault(root), bad)

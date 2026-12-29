@@ -248,7 +248,7 @@ def test_the_command_says_so_when_keepfold_did_not_know_you_yet(lived, monkeypat
 
 def test_the_command_refuses_a_bad_day_on_one_line(lived):
     out = CliRunner().invoke(app, ["then", "whenever", "--vault", str(lived.root)])
-    assert out.exit_code == 1 and "Could not read that as a day" in out.output
+    assert out.exit_code == 2 and "Could not read that as a day" in out.output
 
 
 def test_the_command_is_listed_in_help():

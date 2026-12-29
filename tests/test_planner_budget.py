@@ -182,4 +182,4 @@ def test_cli_today_minutes(v):
     assert "Time: about" in r.output and "(estimate)" in r.output
     assert "Drill set A" in (v.root / "Today.md").read_text(encoding="utf-8")  # whole plan
     bad = runner.invoke(app, ["today", "--minutes", "0", "--vault", str(v.root)])
-    assert bad.exit_code == 1 and "invalid_argument" in bad.output
+    assert bad.exit_code == 2 and "invalid_argument" in bad.output

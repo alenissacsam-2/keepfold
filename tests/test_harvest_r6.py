@@ -192,7 +192,7 @@ def test_eval_cli(tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text("{}", encoding="utf-8")
     r = CliRunner().invoke(cli.app, ["eval", "harvest-facts", "--file", str(bad)])
-    assert r.exit_code == 1
+    assert r.exit_code == 2
 
 
 # ---- G-Q9-14 for //tags --------------------------------------------------------------------

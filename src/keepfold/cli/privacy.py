@@ -17,6 +17,7 @@ from typing import Annotated, NoReturn
 import typer
 
 from keepfold import i18n, taint
+from keepfold.cli import common
 from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 from keepfold.cli.root import app, examples
 
@@ -47,7 +48,7 @@ def forget(
             typer.echo(line)
         return
     if not yes:
-        typer.confirm(
+        common.ask(
             f"Forget {forget_.check(v, id)} everywhere Keepfold keeps it? This cannot be undone.",
             abort=True,
         )
@@ -201,7 +202,9 @@ def _read_search_string(stdin: bool) -> str:
         if stdin:
             text = sys.stdin.buffer.read().decode("utf-8")
             return text.removesuffix("\n").removesuffix("\r")
-        return typer.prompt("String to look for (hidden)", hide_input=True)
+        return common.prompt(
+            "String to look for (hidden)", flag="--stdin", soft=True, hide_input=True
+        )
     except typer.Abort, UnicodeDecodeError, EOFError:
         _refuse_input("no string given, or it is not UTF-8 text.")
 
@@ -276,7 +279,7 @@ def retire_key(
 
     v = open_vault(vault)
     if not yes:
-        typer.confirm(
+        common.ask(
             f"Retire key {key_id}? Phrases you forgot under it can come back through "
             "an import. This cannot be undone.",
             abort=True,
@@ -322,7 +325,7 @@ def vault_release(path: Path) -> None:
         f"Team permissions will stop applying to {root}: anyone who can open the "
         "folder can read all of it, and Keepfold opens it as a plain vault."
     )
-    typed = typer.prompt("Type the path again to confirm")
+    typed = common.prompt("Type the path again to confirm", flag=None)
     if os.path.normcase(Path(typed.strip().strip('"')).expanduser().resolve()) != os.path.normcase(
         root
     ):

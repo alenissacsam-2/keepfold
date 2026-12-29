@@ -403,14 +403,16 @@ def study_deck_export(
 
 
 @study_app.command(
-    "deck-import", epilog=examples("keepfold study deck-import dsa.deck.json", "... --yes")
+    "deck-import", epilog=examples("keepfold study deck-import dsa.deck.json", "... --apply")
 )
 @cli_command
 def study_deck_import(
     file: Annotated[Path, typer.Argument(help="A deck pack written by deck-export.")],
-    yes: Annotated[
-        bool, typer.Option("--yes", help="Add the new cards; without it, preview only.")
+    apply: Annotated[
+        bool, typer.Option("--apply", help="Add the new cards; without it, preview only.")
     ] = False,
+    # the old name of --apply, kept so scripts that pass --yes still work
+    yes: Annotated[bool, typer.Option("--yes", "-y", hidden=True)] = False,
     vault: VaultOpt = None,
 ) -> None:
     """Preview a deck pack, then add its new cards to your vault.
@@ -427,8 +429,8 @@ def study_deck_import(
     )
     for i, reason in prev.refused[:10]:
         typer.echo(f"  card {i}: {reason}")
-    if not yes:
-        return typer.echo("(preview only: add --yes to import)")
+    if not (apply or yes):
+        return typer.echo("(preview only: add --apply to import)")
     typer.echo(f"added {len(prev.new)} cards to [[{deck_pack.apply(v, prev)}]]")
     return None
 

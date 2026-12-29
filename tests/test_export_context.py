@@ -194,7 +194,7 @@ def test_cli_writes_outside_the_vault_only_and_writes_nothing_in_it(root, tmp_pa
     assert r.exit_code == 0 and "Short answers please" in r.stdout and "emoji" not in r.stdout
     for bad in (root / "me" / "x.md", ec.REPO / "about-me.md"):
         r = run(app, ["export", "context", str(bad), "--vault", str(root)])
-        assert r.exit_code == 1 and "Refusing to write inside" in r.output
+        assert r.exit_code == 2 and "Refusing to write inside" in r.output
         assert not bad.exists()
     assert git(root, "rev-parse", "HEAD") == head and not git(root, "status", "--porcelain")
 
@@ -205,7 +205,7 @@ def test_cli_refuses_an_excluded_folder(root, tmp_path, home):
     (home / ".keepfold").mkdir()
     (home / ".keepfold" / "config.yaml").write_text(f"exclude:\n  - '{work}'\n", encoding="utf-8")
     r = CliRunner().invoke(app, ["export", "context", str(work / "me.md"), "--vault", str(root)])
-    assert r.exit_code == 1 and "excluded" in r.output and not (work / "me.md").exists()
+    assert r.exit_code == 2 and "excluded" in r.output and not (work / "me.md").exists()
 
 
 def test_mcp_config_snippet(root):

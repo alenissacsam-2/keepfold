@@ -626,7 +626,7 @@ def test_an_unreadable_config_turns_it_off_and_says_why(app, dirs, home):
     with pytest.raises(VaultError, match="so the chat import is off until it is fixed"):
         chat_import.run(Vault(app.root))
     r = CliRunner().invoke(cli_app, ["import-chats", "--auto", "--vault", str(app.root)])
-    assert r.exit_code == 1 and err in r.output
+    assert r.exit_code == 2 and err in r.output
     assert "hunter2" not in json.dumps(st) + r.output and saved(app.root) == []
     cfg.unlink()
     assert app.chat_import_auto() is not None
@@ -644,7 +644,7 @@ def test_the_cli_runs_one_pass(root_committed, dirs):
     assert git(root_committed, "log", "-1", "--format=%s").strip() == "keepfold: cli import chats"
     out = CliRunner().invoke(app, ["import-chats", "--auto", "--vault", str(root_committed)])
     assert "0 chat pages written; no new or changed chats." in out.output
-    assert CliRunner().invoke(app, ["import-chats"]).exit_code == 1
+    assert CliRunner().invoke(app, ["import-chats"]).exit_code == 2
 
 
 def test_threads_never_share_a_pass(root_committed, dirs):

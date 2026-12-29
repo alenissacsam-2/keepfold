@@ -13,6 +13,7 @@ from typing import Annotated
 import typer
 
 from keepfold import i18n
+from keepfold.cli import common
 from keepfold.cli.common import (
     JsonOpt,
     VaultOpt,
@@ -259,7 +260,9 @@ def interview_cmd(vault: VaultOpt = None) -> None:
     while nxt := interview.status(v)["next"]:
         typer.echo(f"\n{nxt['n']} of {len(interview.QUESTIONS)}: {nxt['text']}")
         try:
-            said = typer.prompt("  answer, skip or stop", default="", show_default=False).strip()
+            said = common.prompt(
+                "  answer, skip or stop", flag=None, soft=True, default="", show_default=False
+            ).strip()
         except typer.Abort:
             said = "stop"
         if said.lower() == "stop":

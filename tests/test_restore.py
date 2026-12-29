@@ -140,7 +140,7 @@ def test_restore_refuses_a_total_too_large_and_a_non_empty_dest(tmp_path, home, 
     assert [p.name for p in full.iterdir()] == ["keep.md"]
     assert (full / "keep.md").read_text(encoding="utf-8") == "mine"
     r = CliRunner().invoke(app, ["restore", str(zp), str(full)])
-    assert r.exit_code == 1 and "not an empty folder" in r.output and "Traceback" not in r.output
+    assert r.exit_code == 2 and "not an empty folder" in r.output and "Traceback" not in r.output
     with pytest.raises(VaultError, match="cannot be read as a zip"):
         backup.restore(full / "keep.md", tmp_path / "out2")
 

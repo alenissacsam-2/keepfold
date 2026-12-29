@@ -392,12 +392,12 @@ def test_cli_refusals_never_echo_the_passphrase(root, tmp_path):
     e = tmp_path / "e"
     base = ["export", "notes", "--vault", str(root), str(e)]
     r = _run(*base, "--passphrase-stdin")  # no --encrypt
-    assert r.exit_code == 1 and "--encrypt" in r.output and not e.exists()
+    assert r.exit_code == 2 and "--encrypt" in r.output and not e.exists()
     r = _run(*base, "--encrypt", "--passphrase-stdin", pw="short\n")
-    assert r.exit_code == 1 and "at least 14" in r.output and not list(tmp_path.glob("e*"))
+    assert r.exit_code == 2 and "at least 14" in r.output and not list(tmp_path.glob("e*"))
     assert _run(*base, "--encrypt", "--passphrase-stdin").exit_code == 0
     r = _run(*base, "--encrypt", "--passphrase-stdin")  # DEST exists: refused before the prompt
-    assert r.exit_code == 1 and "already exists" in r.output
+    assert r.exit_code == 2 and "already exists" in r.output
     r = _run(
         "export",
         "open",

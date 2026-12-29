@@ -445,7 +445,7 @@ def test_the_commands_pair_two_devices_and_print_no_key(world):
 def test_sync_setup_refuses_a_folder_inside_the_vault(world):
     root = world["root"]
     r = run(world, "a", "sync", "setup", "--folder", str(root / "notes"), "--vault", str(root))
-    assert r.exit_code == 1 and "invalid_argument" in r.output
+    assert r.exit_code == 2 and "invalid_argument" in r.output
     assert not (root / ".keepfold" / "devices.json").exists()
 
 

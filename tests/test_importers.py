@@ -430,7 +430,7 @@ def test_cli_imports_and_source_overrides(root_plain):
         app,
         ["import", str(EXPORTS / "calendar.ics"), "--source", "nope", "--vault", str(root_plain)],
     )
-    assert r.exit_code == 1 and "--source must be one of" in r.output
+    assert r.exit_code == 2 and "--source must be one of" in r.output
     r = runner.invoke(app, ["import-chats", str(EXPORTS / "perplexity_thread.md")])
     assert r.exit_code == 0 and "Perplexity" in r.output
 
@@ -441,7 +441,7 @@ def test_cli_private_is_refused_for_chats_and_google_activity(root_plain):
         r = runner.invoke(
             app, ["import", str(EXPORTS / f), "--private", "--vault", str(root_plain)]
         )
-        assert r.exit_code == 1 and "--private applies to notes, calendars" in r.output
+        assert r.exit_code == 2 and "--private applies to notes, calendars" in r.output
     assert not any(importers.chats.export_root().rglob("*.jsonl"))
 
 

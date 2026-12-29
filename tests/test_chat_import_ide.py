@@ -292,7 +292,7 @@ def test_the_cli_dry_run_says_what_would_be_written(root_committed):
     assert out.exit_code == 0, out.output
     assert "1 chat page would be written (dry run: nothing written) (1 saved)." in out.output
     assert written(root_committed) == []
-    assert CliRunner().invoke(cli, ["import-chats", "--dry-run"]).exit_code == 1
+    assert CliRunner().invoke(cli, ["import-chats", "--dry-run"]).exit_code == 2
 
 
 def test_the_switch_off_imports_neither(app):
@@ -358,10 +358,10 @@ def test_turning_a_source_on_keeps_the_other_settings_and_refuses_what_it_cannot
     cfg = taint.config()
     assert cfg["app"] == {"chat_import": True, "chat_import_sources": {"cursor": True}}
     assert cfg["exclude"] == ["D:/secret"]
-    assert run(cli, ["import-chats", "--enable-source", "notes"]).exit_code == 1
+    assert run(cli, ["import-chats", "--enable-source", "notes"]).exit_code == 2
     assert (
         run(cli, ["import-chats", "--auto", "--dry-run", "--enable-source", "vscode"]).exit_code
-        == 1
+        == 2
     )
     assert taint.config()["app"]["chat_import_sources"] == {"cursor": True}
 

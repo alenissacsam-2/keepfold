@@ -164,4 +164,4 @@ def test_the_cli_prints_counts_and_json_and_refuses_a_missing_file(vault, tmp_pa
         app,
         ["sheet", "import", str(tmp_path / "nope"), "--track", "dsa", "--vault", str(vault.root)],
     )
-    assert missing.exit_code == 1 and "Cannot read" in missing.output
+    assert missing.exit_code == 2 and "Cannot read" in missing.output

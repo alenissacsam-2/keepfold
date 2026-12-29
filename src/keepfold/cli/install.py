@@ -15,6 +15,7 @@ from typing import Annotated
 import typer
 
 from keepfold import i18n
+from keepfold.cli import common
 from keepfold.cli.connect import disconnect
 from keepfold.cli.root import app
 
@@ -116,16 +117,17 @@ def _confirm_data_removal(home: Path, vault, *, yes: bool, yes_backups: bool) ->
         )
     if not rows:
         typer.echo("  none")
-    data_ok = bool(rows) and (yes or typer.confirm("Delete these folders (never your vault)?"))
+    data_ok = bool(rows) and (yes or common.ask("Delete these folders (never your vault)?"))
     b = next((n for p, n, v in rows if p.name == appdata.BACKUPS and not v), None)
     backups_ok = (
         data_ok
         and b is not None
         and (
             yes_backups
-            or typer.confirm(
+            or common.ask(
                 f"backups/ holds {appdata.human(b)} of your backup zips. Delete them too? "
                 "(--yes does not answer this)",
+                flag="--yes-backups",
                 default=False,
             )
         )
@@ -185,7 +187,7 @@ def uninstall(
             "login.\n  3. Stop the Keepfold app starting at login.\n  4. Delete the "
             f"{link} link, if it is one.\nYour vault and ~/.keepfold are kept."
         )
-        if not typer.confirm("Go ahead?"):
+        if not common.ask("Go ahead?"):
             typer.echo(i18n.t("Nothing changed."))
             return
     failed = uninstall_steps(typer.echo)

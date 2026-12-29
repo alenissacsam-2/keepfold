@@ -119,7 +119,7 @@ def test_refuses_without_the_speech_model(tmp_path, root_plain, monkeypatch):
     r = runner.invoke(
         app, ["import", str(d), "--source", "voice-memos", "--vault", str(root_plain)]
     )
-    assert r.exit_code == 1 and "keepfold model download --voice" in r.output
+    assert r.exit_code == 2 and "keepfold model download --voice" in r.output
     assert not list((root_plain / "resources").glob("voice-*.md"))
 
 

@@ -109,9 +109,22 @@ def _commit_cli(name: str) -> None:
             session_mod._commit(v, f"keepfold: cli {name}", v.wrote_since(0))
 
 
+# The exit code of each VaultError code (documented in docs/GUIDE.md); any other code exits 1.
+# 2 is click's usage code, 3 is "not set up", 75 is EX_TEMPFAIL: a script may retry.
+# (`mcp` is left at 1: it is a server an AI app starts, and entry.py's own path exits 1.)
+EXIT_CODES = {
+    "invalid_argument": 2,
+    "not_set_up": 3,
+    "vault_locked": 75,
+    "busy": 75,
+    "vault_upgrading": 75,
+}
+
+
 def cli_command(fn):
-    """Print a VaultError as one line on stderr and exit 1, instead of a traceback. On
-    success, commit the vault files the command wrote (not for `mcp`: its sessions commit)."""
+    """Print a VaultError as one line on stderr and exit with its code (EXIT_CODES, else 1),
+    instead of a traceback. On success, commit the vault files the command wrote (not for `mcp`:
+    its sessions commit)."""
 
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
@@ -128,7 +141,8 @@ def cli_command(fn):
                 raise
             line = i18n.t("error ({code}): {message}", code=e.code, message=i18n.same(str(e)))
             typer.echo(line, err=True)
-            raise typer.Exit(1) from None
+            # `mcp` keeps 1: entry.py's console path (no CLI import) exits 1, and the two agree
+            raise typer.Exit(1 if fn.__name__ == "mcp" else EXIT_CODES.get(e.code, 1)) from None
         finally:
             _depth -= 1
         if _depth == 0 and fn.__name__ not in ("mcp", "brain"):
@@ -203,3 +217,29 @@ def is_terminal() -> bool:
         )
     except AttributeError, ValueError, OSError:  # no stream, or a closed one
         return False
+
+
+def _needs_terminal(flag: str | None, soft: bool) -> None:
+    """A prompt with nobody to answer (a pipe, `ssh host keepfold ...` with no -t): say what to
+    pass and exit 2, instead of hanging or click's bare "Aborted!". `soft` raises typer.Abort
+    instead, for a caller that already handles a closed stdin itself."""
+    if is_terminal():
+        return
+    if soft:
+        raise typer.Abort
+    how = f"pass {flag}" if flag else "run it in a terminal (over ssh: ssh -t)"
+    typer.echo(f"error: this needs an answer; {how}", err=True)
+    raise typer.Exit(2)
+
+
+def ask(text: str, *, flag: str | None = "--yes", soft: bool = False, **kw) -> bool:
+    """`typer.confirm` that exits 2 with a hint when stdin is not a terminal. `flag` names what
+    answers it ahead of time; the other options are typer.confirm's (default, abort)."""
+    _needs_terminal(flag, soft)
+    return typer.confirm(text, **kw)
+
+
+def prompt(text: str, *, flag: str | None = "--yes", soft: bool = False, **kw):
+    """`typer.prompt` that exits 2 with a hint when stdin is not a terminal (see `ask`)."""
+    _needs_terminal(flag, soft)
+    return typer.prompt(text, **kw)

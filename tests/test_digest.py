@@ -117,4 +117,4 @@ def test_declining_everything_still_marks_the_chats_seen(root_committed, export)
 
 def test_bad_since_is_refused(root_committed):
     out = runner.invoke(app, ["digest", "--since", "yesterday", "--vault", str(root_committed)])
-    assert out.exit_code == 1 and "--since" in out.output
+    assert out.exit_code == 2 and "--since" in out.output

@@ -354,7 +354,7 @@ def test_c2_forget_a_category(vault, hist, home):
         ["--site", "a.com", "--category", "health"],
     ):
         r = CliRunner().invoke(cli.app, ["browse", "forget", *bad, "--vault", str(vault)])
-        assert r.exit_code == 1, bad
+        assert r.exit_code == 2, bad
 
 
 # ---- C3 ----------------------------------------------------------------------------------

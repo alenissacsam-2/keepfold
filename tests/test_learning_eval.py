@@ -235,7 +235,7 @@ def test_cli_is_read_only(tmp_path, monkeypatch):
     )
     assert js.exit_code == 0 and json.loads(js.output)["n"] == 2
     bad = runner.invoke(app, ["eval", "learning", "--since", "yesterday", "--vault", str(root)])
-    assert bad.exit_code == 1
+    assert bad.exit_code == 2
     # mtimes first: `git status` itself refreshes .git/index
     assert mtimes == {p: p.stat().st_mtime_ns for p in root.rglob("*") if p.is_file()}
     assert git(root, "status", "--porcelain") == "" and git(root, "rev-parse", "HEAD") == head

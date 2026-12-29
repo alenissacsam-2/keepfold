@@ -86,7 +86,7 @@ def test_a_language_without_a_file_shows_english(monkeypatch):
 
 def cli_error() -> str:
     r = CliRunner().invoke(app, ["browse", "import"])  # no vault anywhere
-    assert r.exit_code == 1
+    assert r.exit_code == 2
     return r.output
 
 

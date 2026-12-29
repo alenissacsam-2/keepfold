@@ -540,7 +540,7 @@ def test_the_command_line_sets_up_and_switches(home):
         return CliRunner().invoke(app, ["bot", *args], **kw)
 
     assert "off; token missing; not paired" in run("status").output
-    assert run("on").exit_code == 1 and run("pair").exit_code == 1  # no token yet
+    assert run("on").exit_code == 2 and run("pair").exit_code == 2  # no token yet
     r = run("setup", input=TOKEN + "\n")
     assert r.exit_code == 0 and TOKEN not in r.output
     assert run("pair").output.startswith("Send this to your bot: /pair ")

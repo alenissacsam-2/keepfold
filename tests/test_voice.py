@@ -133,7 +133,7 @@ def test_voice_cli_import_and_counts(root, tmp_path):
             *args,
         ],
     )
-    assert r.exit_code == 1 and "act must be" in r.output
+    assert r.exit_code == 2 and "act must be" in r.output
     assert len(voice.rows(Vault(root), voice.SAMPLES)) == 2  # all or none
     (root / "voice/drafts.jsonl").write_text(
         json.dumps({"id": "d1", "audience": "professor", "text": "x"}) + "\n", encoding="utf-8"
