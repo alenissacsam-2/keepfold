@@ -141,6 +141,7 @@ def test_doctor_pack_old_driver_warns(home, monkeypatch):
     pack(home)
     status, _, detail, fix = row(monkeypatch, one("579.0"))
     assert status == "WARN" and "580" in detail and fix
+    assert detail.endswith("is below 580, so Keepfold embeds on the CPU")
 
 
 def test_doctor_pack_no_smi_warns(home, monkeypatch):

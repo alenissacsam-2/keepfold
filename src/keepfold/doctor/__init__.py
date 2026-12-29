@@ -1,7 +1,8 @@
 """Environment checks for `keepfold doctor`: each returns (status, name, detail, fix).
 
 The checks live in the submodules, one per concern: `acl` (who can open the vault folder),
-`system` (Python, sync folders, clock, disk encryption, search model, GPU), `backups`,
+`system` (Python, sync folders, clock, disk encryption, search model, GPU), `server` (linger and
+the ssh PATH on a Linux server), `backups`,
 `git_checks`, `vault_checks` (what the vault holds), `index_checks` (the search index and fold
 checkpoints), `apps` (the AI apps and Claude clients) and `skills` (stale skill copies).
 This package re-exports every name the old single module had, so `doctor.X` keeps working for
@@ -13,10 +14,10 @@ from typing import TYPE_CHECKING
 
 from keepfold import pkgforward
 
-from . import acl, apps, backups, git_checks, index_checks, skills, system, vault_checks
+from . import acl, apps, backups, git_checks, index_checks, server, skills, system, vault_checks
 
 # Dependency order: each module imports only the ones before it.
-_MODULES = (acl, system, backups, git_checks, vault_checks, index_checks, apps, skills)
+_MODULES = (acl, system, server, backups, git_checks, vault_checks, index_checks, apps, skills)
 
 if TYPE_CHECKING:
     # Static view only: pkgforward.install copies these names in at run time.
@@ -77,6 +78,7 @@ if TYPE_CHECKING:
         check_folds,
         check_index_store,
     )
+    from .server import check_server  # noqa: F401
     from .skills import (  # noqa: F401
         CHAT_SKILL,
         CODE_SKILL,

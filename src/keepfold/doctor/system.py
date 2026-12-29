@@ -363,7 +363,7 @@ def check_gpu() -> tuple[str, str, str, str]:
         return (
             "WARN",
             name,
-            f"{text}; GPU pack installed, but {got['why']}",
+            f"{text}; GPU pack installed, but {got['why']}, so Keepfold embeds on the CPU",
             "Update the NVIDIA driver to 580 or newer.",
         )
     if why := detect.last_failure():

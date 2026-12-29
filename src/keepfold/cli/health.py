@@ -33,6 +33,7 @@ def _machine_checks() -> list[tuple]:
         doctor_mod.check_on_path(),
         doctor_mod.check_local_model(),
         doctor_mod.check_gpu(),
+        *doctor_mod.check_server(),
         doctor_mod.check_ai_apps(),
         *doctor_mod.check_plugin_hooks(),
         *doctor_mod.check_skills(),
