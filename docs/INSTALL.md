@@ -377,6 +377,10 @@ To remove Keepfold completely:
 
 Your vault folder is yours. Keep it, back it up with `keepfold backup`, or delete it.
 
+## On your own server
+
+To run Keepfold on a rented server and connect your other computers and AI apps to it, see [REMOTE.md](REMOTE.md).
+
 ## Fleet install
 
 For IT teams that push Keepfold to many computers (nothing here is signed or runs on its own; each file says what was tested):

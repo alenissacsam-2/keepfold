@@ -363,7 +363,7 @@ Start with `keepfold doctor` (or **Status** in the app): it checks each part and
 
 ## For the curious and for developers
 
-Everything below is detail: what each part does, the full privacy rules, measured numbers, how Keepfold is built and how to work on it. [docs/GUIDE.md](docs/GUIDE.md) is the full user guide.
+Everything below is detail: what each part does, the full privacy rules, measured numbers, how Keepfold is built and how to work on it. [docs/GUIDE.md](docs/GUIDE.md) is the full user guide. To run it on your own server, read [docs/REMOTE.md](docs/REMOTE.md).
 
 ## What Keepfold does
 
