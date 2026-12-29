@@ -9,7 +9,10 @@ gate, so this dict never carries an escape sequence."""
 
 from __future__ import annotations
 
-from datetime import datetime
+import json
+import re
+from collections import Counter
+from datetime import datetime, timedelta
 from pathlib import Path
 
 RECENT = 4  # pages listed under "recent"
@@ -74,4 +77,163 @@ def home(root: Path, now: datetime) -> dict:
         "recent": recent,
         "due": _due(root, now),
         "status": _status(root),
+    }
+
+
+# ---------- the Brain page ----------
+
+BLOB = (
+    ".keepfold/brain-blob.json"  # brainmap/store.py BLOB, a literal: importing brainmap loads numpy
+)
+BRAIN_TOP = 6  # topics drawn on the map, largest first
+BRAIN_LINKS = 7  # the strongest links drawn between them
+BRAIN_DAYS = 30  # days of growth
+BRAIN_LEVELS = 3  # strongest and weakest concepts listed
+DEFAULT_COLOUR = (0x8A, 0x84, 0x7A)  # a topic without a usable colour
+LEVEL_ORDER = {
+    "solid": 4,
+    "needs_refresh": 3,
+    "learning": 2,
+    "unverified": 1,
+}  # not_started: no level
+_HEX = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def no_brain() -> dict:
+    """The Brain page's facts when there is no map and no vault to read."""
+    return {
+        "mapped": False,
+        "lobes": [],
+        "links": [],
+        "pages": 0,
+        "kinds": [],
+        "growth": [0] * BRAIN_DAYS,
+        "strong": [],
+        "weak": [],
+    }
+
+
+def _blob(root: Path) -> dict | None:
+    """The brain map's view cache, read with `json` only; None when it is missing or not a map."""
+    from keepfold import cachedir
+
+    try:
+        got = json.loads(cachedir.at(root, BLOB).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return None
+    return got if isinstance(got, dict) and isinstance(got.get("out"), dict) else None
+
+
+def _colour(value: object) -> tuple[int, int, int]:
+    if isinstance(value, str) and _HEX.fullmatch(value):
+        return int(value[1:3], 16), int(value[3:5], 16), int(value[5:7], 16)
+    return DEFAULT_COLOUR
+
+
+def _count(lobe: dict) -> int:
+    value = lobe.get("count")
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def _topics(out: dict) -> tuple[list[dict], list[tuple[int, int]]]:
+    """The largest BRAIN_TOP lobes that are not archive ones, and the strongest links among them
+    as (position, position) pairs into that list. Lobe indices are the blob's own."""
+    from keepfold.render import plain
+
+    lobes = out.get("lobes")
+    if not isinstance(lobes, list):
+        return [], []
+    live = [(k, c) for k, c in enumerate(lobes) if isinstance(c, dict) and not c.get("archive")]
+    live.sort(key=lambda kc: -_count(kc[1]))
+    chosen = live[:BRAIN_TOP]
+    topics = [
+        {
+            "title": plain(str(c.get("title", "")), TITLE_CHARS),
+            "kind": plain(str(c.get("kind", "")), KIND_CHARS),
+            "count": _count(c),
+            "colour": _colour(c.get("color")),
+        }
+        for _, c in chosen
+    ]
+    pos = {k: i for i, (k, _) in enumerate(chosen)}
+    links = [(pos[a], pos[b]) for a, b in _tract_pairs(out) if a in pos and b in pos]
+    return topics, links[:BRAIN_LINKS]
+
+
+def _tract_pairs(out: dict) -> list[tuple[int, int]]:
+    """The blob's tracts (strongest first) as (lobe, lobe) index pairs; malformed rows dropped."""
+    tracts = out.get("tracts")
+    if not isinstance(tracts, list):
+        return []
+    pairs = [(t.get("a"), t.get("b")) for t in tracts if isinstance(t, dict)]
+    return [(a, b) for a, b in pairs if isinstance(a, int) and isinstance(b, int)]
+
+
+def _growth(added: object, now: datetime) -> list[int]:
+    """Pages added on each of the last BRAIN_DAYS days, oldest first. `added` maps a page id to
+    the stamp it entered the map, a timestamp whose first ten characters are its day."""
+    days = Counter(str(v)[:10] for v in added.values()) if isinstance(added, dict) else Counter()
+    today = now.date()
+    return [
+        days.get((today - timedelta(days=back)).isoformat(), 0)
+        for back in range(BRAIN_DAYS - 1, -1, -1)
+    ]
+
+
+def _levels(root: Path, now: datetime) -> tuple[list[dict], list[dict]]:
+    """(strongest, weakest) concepts by level, each {title, glyph, label}; empty when the vault
+    cannot be folded. The fold is the planner's, the same one Today uses."""
+    from keepfold import planner
+    from keepfold.catalog import Catalog
+    from keepfold.events import local_day
+    from keepfold.levels.states import GLYPH, LABEL
+    from keepfold.render import plain
+    from keepfold.vault import Vault, VaultError
+
+    try:
+        v = Vault(root)
+        cat = Catalog.load(v)
+        states, _ = planner.current_states(v, local_day(now), cat)
+    except VaultError, OSError, ValueError:
+        return [], []
+    ranked = []
+    for cid, state in states.items():
+        if state.state in LEVEL_ORDER:
+            entry = cat.entries.get(cid)
+            title = plain(str(getattr(entry, "title", cid)), TITLE_CHARS)
+            ranked.append((LEVEL_ORDER[state.state], title, state.state))
+    strong = sorted(ranked, key=lambda r: (-r[0], r[1]))[:BRAIN_LEVELS]
+    weak = sorted(ranked, key=lambda r: (r[0], r[1]))[:BRAIN_LEVELS]
+    return [_level_row(r[1], r[2], GLYPH, LABEL) for r in strong], [
+        _level_row(r[1], r[2], GLYPH, LABEL) for r in weak
+    ]
+
+
+def _level_row(title: str, state: str, glyph: dict, label: dict) -> dict:
+    return {"title": title, "glyph": glyph[state], "label": label[state]}
+
+
+def brain(root: Path, now: datetime) -> dict:
+    """The Brain page's facts: {"mapped", "lobes": [{"title", "kind", "count", "colour"}] (largest
+    first, archive lobes left out), "links": [(i, j)], "pages", "kinds": [(kind, n)] (largest
+    first), "growth": BRAIN_DAYS ints oldest first, "strong": [...], "weak": [...]}. The map is a
+    view cache: a stale one is shown as it is; no blob means not mapped. Read-only."""
+    from keepfold import index_ro
+    from keepfold.render import plain
+
+    got = _blob(root)
+    counts = index_ro.counts(root)
+    kinds = sorted(((plain(k, KIND_CHARS), n) for k, n in counts.items()), key=lambda kn: -kn[1])
+    strong, weak = _levels(root, now)
+    topics, links = _topics(got["out"]) if got else ([], [])
+    growth = _growth(got.get("added"), now) if got else [0] * BRAIN_DAYS
+    return {
+        "mapped": got is not None,
+        "lobes": topics,
+        "links": links,
+        "pages": sum(counts.values()),
+        "kinds": kinds,
+        "growth": growth,
+        "strong": strong,
+        "weak": weak,
     }

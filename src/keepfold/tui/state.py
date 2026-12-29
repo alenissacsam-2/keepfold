@@ -56,6 +56,8 @@ class Shell:
         self.toast: tuple[str, float] | None = None
         self.actions: list[commands.Suspend] = []
         self.size = (80, 24)
+        self.brain: dict | None = None  # the Brain page's facts, read each time the page opens
+        self.brain_sel = 0  # the selected topic on the Brain map
 
     @property
     def root(self) -> Path | None:
@@ -148,6 +150,8 @@ class Shell:
     def goto(self, page: str, now: float) -> None:
         self.page = page
         self.text, self.cur, self.sel, self.history_pos = "", 0, 0, None
+        if page == "brain":
+            self.refresh_brain()
 
     def set_text(self, text: str, now: float) -> None:
         self.text, self.cur, self.sel = text, len(text), 0
@@ -208,6 +212,23 @@ class Shell:
         def done(result: object) -> None:
             if isinstance(result, dict):
                 self.fresh_home = result
+
+        self.spawner.spawn(work, done)
+
+    def refresh_brain(self) -> None:
+        """Read the Brain page's facts (the map, the counts, the levels) off the draw thread."""
+        from keepfold.tui import data
+
+        root = self.root
+        if root is None or self.joined:
+            self.brain = data.no_brain()
+            return
+
+        def work() -> dict:
+            return data.brain(root, datetime.now(UTC))
+
+        def done(result: object) -> None:
+            self.brain = result if isinstance(result, dict) else data.no_brain()
 
         self.spawner.spawn(work, done)
 
