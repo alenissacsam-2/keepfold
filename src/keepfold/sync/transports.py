@@ -102,8 +102,8 @@ def set_up_usb(vault: Vault, drive: Path, name: str) -> Path:
         raise invalid(str(e)) from None
 
     def mark(cfg: dict) -> dict:
-        sync = cfg.get("sync") if isinstance(cfg.get("sync"), dict) else {}
-        usb = sync.get("usb") if isinstance(sync.get("usb"), dict) else {}
+        sync = got if isinstance(got := cfg.get("sync"), dict) else {}
+        usb = got if isinstance(got := sync.get("usb"), dict) else {}
         return {"sync": {**sync, "usb": {**usb, "set_up": True}}}
 
     taint.write_config(mark)
