@@ -72,8 +72,9 @@ function showJob(j: Job) {
 }
 /** Listeners for a job that ended: a section reloads or reads its result (Phase 3). */
 export const onJobEnd: ((j: Job) => void)[] = [];
+const OWN_ERROR = 'Joining a computer'; // the Devices page shows this job's error under its own row (routes/devices.py)
 function finish(j: Job) {
-  if (jobFailed(j)) toast.error(j.error || t('{name}: failed.', { name: j.name })); // shown once here; the line says only "failed"
+  if (jobFailed(j) && j.name !== OWN_ERROR) toast.error(j.error || t('{name}: failed.', { name: j.name })); // shown once here; the line says only "failed"
   onJobEnd.forEach((f) => f(j));
   hideTimer = window.setTimeout(idle, 8000);
 }

@@ -44,6 +44,15 @@ def test_the_route_needs_the_app_token_and_writes_the_line(live):
     assert "window TypeError (next.js:9)" in crashlog.path().read_text(encoding="utf-8")
 
 
+# sets window.__crashSaved once the crash report's POST has been answered (after STUB_JS)
+DONE = (
+    "const was = window.fetch; window.fetch = (u, o) => { const r = was(u, o);"
+    " if (String(u).includes('/api/crashlog'))"
+    " r.then(() => { window.__crashSaved = true; }, () => {});"
+    " return r; };"
+)
+
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_a_page_that_throws_shows_the_fallback_and_logs_only_the_type_and_place(tmp_path, url):
@@ -57,9 +66,10 @@ def test_a_page_that_throws_shows_the_fallback_and_logs_only_the_type_and_place(
             until("!!document.querySelector('.k-crash')", 8000),
             ev("document.querySelector('.k-crash').textContent"),
             ev("document.querySelector('.k-crash button').textContent"),
-            until("window.__calls.includes('POST /api/crashlog')", 4000),
+            # the browser closes when the steps end: wait for the server's answer, not just the call
+            until("window.__crashSaved === true", 4000),
         ],
-        init=[STUB_JS, bad],
+        init=[STUB_JS, bad, DONE],
     )
     text, button = out["vals"][1], out["vals"][2]
     assert "Something went wrong." in text and "Your notes are safe." in text
