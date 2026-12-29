@@ -177,3 +177,16 @@ def test_a_big_import_prints_its_estimate_before_writing(tmp_path, root_plain, m
         "About to import 3 items: 1 skipped as older than 12 months, 1 skipped as too short" in out
     )
     assert len(list((root_plain / "resources").glob("*.md"))) == 1
+
+
+def test_the_app_line_names_the_import_flags_and_the_cli_keeps_its_text():
+    from keepfold import importers
+
+    r = {"read": 2, "imported": 0, "private": 0, "duplicate": 0, "capped": {"old": 0, "thin": 2}}
+    cli = importers.report_line("Notes", r)
+    app = importers.report_line("Notes", r, reader="app")
+    assert cli.endswith("(--all, --since DATE and --keep-thin keep them)")
+    assert app.endswith(
+        "(run keepfold import with --all, --since DATE or --keep-thin to keep them)"
+    )
+    assert "Left out: 0 older than 12 months, 2 too short " in app

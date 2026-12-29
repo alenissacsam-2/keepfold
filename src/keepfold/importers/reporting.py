@@ -24,12 +24,20 @@ REPORT = (
 )  # report_line's
 
 
-def report_line(label: str, r: dict) -> str:
+# How the caps line says to keep what it left out: the app has no flags to offer.
+_KEEP_HINT = {
+    "cli": "(--all, --since DATE and --keep-thin keep them)",
+    "app": "(run keepfold import with --all, --since DATE or --keep-thin to keep them)",
+}
+
+
+def report_line(label: str, r: dict, reader: str = "cli") -> str:
     """The line every import ends with: counts read, imported, private, duplicate and
     skipped, with the reason for each skip; then the items the quality gate kept out
     (sources.unreadable), when any: ". Skipped 3 as unreadable (2 garbled, 1 link list)"; then
-    a notes import's loops (loops.from_notes), when any: "; 3 open loops from TODO lines; 7
-    more TODO lines were not made loops"."""
+    the items the caps left out, worded for the reader (`reader` is "cli" or "app": the app has
+    no flags to pass); then a notes import's loops (loops.from_notes), when any: "; 3 open
+    loops from TODO lines; 7 more TODO lines were not made loops"."""
     why = {k: n for k, n in r.get("reasons", {}).items() if n}
     reasons = f" ({', '.join(f'{n:,} {k}' for k, n in why.items())})" if why else ""
     updated = f", updated {r['updated']:,}" if r.get("updated") else ""
@@ -50,7 +58,7 @@ def report_line(label: str, r: dict) -> str:
     old, thin = (r.get("capped") or {}).get("old", 0), (r.get("capped") or {}).get("thin", 0)
     left = (
         f". Left out: {old:,} older than {sources.CAP_DAYS // 30} months, {thin:,} too short "
-        "(--all, --since DATE and --keep-thin keep them)"
+        + _KEEP_HINT[reader]
         if old or thin
         else ""
     )
