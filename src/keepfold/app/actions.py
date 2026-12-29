@@ -67,9 +67,12 @@ class _Route(io.TextIOBase):
     def flush(self) -> None:
         if (to := self._to()) is not None:
             # the stream under this route was closed (the console, a test's; capture);
-            # this also runs from the route's own finalizer, at exit
-            with contextlib.suppress(ValueError):
+            # this also runs from the route's own finalizer, at exit, when the module's globals
+            # (contextlib) are already None: so a plain try, not contextlib.suppress
+            try:
                 to.flush()
+            except ValueError:
+                return
 
     def isatty(self) -> bool:
         to = self._to()
