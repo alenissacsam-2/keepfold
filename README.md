@@ -31,11 +31,13 @@
 
 <p align="center"><sub><a href="https://github.com/alenissacsam-2/keepfold/releases/download/v0.22.0/keepfold-film.mp4">Watch the 48-second film</a></sub></p>
 
-**Keepfold is a memory for your AI apps that lives on your own computer: the AI apps you connect, such as Claude, Cursor and Codex, read from it and add to it, so a new chat can start from what you already told them.**
+<p align="center"><b>Keepfold Tutor: a tutor that remembers what you know.</b></p>
 
-<p align="center">
-  <b>Studying? Personal? Teams?</b> Start with <a href="#who-it-is-for">Who it is for</a>.
-</p>
+**Keepfold Tutor is for studying. It keeps what you know and what you don't, picks your next question from what is due, and builds reviews and study plans around your exams. Ask it in any AI app you connect, such as Claude, Cursor or Codex.**
+
+Under it sits Keepfold, the memory. Keepfold keeps everything as plain files on your own computer, and every AI app you connect reads from it and adds to it. A new chat starts from what you already told the last one.
+
+Not studying? The same Keepfold works as one memory for your own life and work, or for a team. See [Who it is for](#who-it-is-for).
 
 <p align="center">
   <b><a href="https://github.com/alenissacsam-2/keepfold/releases/latest/download/KeepfoldSetup.exe">Download for Windows</a></b>
