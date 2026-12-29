@@ -12,7 +12,10 @@ chunks of a 3 MB chat export at 6.6 chunks/s with a 2.35 GB peak; expected 30 to
    a batch to its longest text (head chunks reach ~1,580 characters, about 400 tokens) while a median head is
    far shorter, and attention buffers grow with batch x length squared. `embed_all` already sorts by length
    ("1.4x faster"); the vault build path did not. FIX (committed): sort by length inside windows of
-   `HEAD_WINDOW` (8) batches, vectors unchanged.
+   `HEAD_WINDOW` (8) batches, vectors unchanged. Only for a pass that is not `newest`: the
+   `keepfold model build` order (me/ pages, near-test concepts, by need) and its per-batch saves stay as they
+   were (tests/test_search_presets.py, tests/test_work_order.py), so A1 does not speed that command. The L48
+   fixture calls `vectors` without `newest`, so it is measured.
 3. Tail chunks (`_embed_page_tail`) are embedded per page: with 1.5 chunks per page, most calls hold 1
    text, so the model runs about 185 near-empty batches. FIX (committed, arm A3): the unbudgeted pass
    (`_embed_tails_packed`) packs chunks of several pages into calls of `BATCH` chunks; the budgeted pass

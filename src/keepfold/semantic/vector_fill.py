@@ -71,7 +71,9 @@ FILL_SAVE_S = 5.0  # seconds between the background fill's saves, so a search se
 QUERY_LRU = 64  # query vectors kept (`query_vector`): recall, visits and the topic hub share one
 
 BATCH = 64
-HEAD_WINDOW = 8  # batches of pages whose chunk-0 texts are length-sorted together
+# Batches of pages whose chunk-0 texts are length-sorted together; not for `newest` (the build),
+# whose priority order (me/ pages, a near test's concepts, by need) and saves are the product.
+HEAD_WINDOW = 8
 PROGRESS_S = 5.0  # a long embedding pass says how far it got
 INDEXING_MIN = (
     50  # pages without vectors that make a pass worth a progress line (a few edited notes are not)
@@ -438,7 +440,7 @@ def _head_batches(todo: list[str], text_of: Callable, step: int, window: int):
     memory grows with its square). Window order is kept, so a stopped pass has the earlier pages."""
     for w in range(0, len(todo), window):
         texts = {i: text_of(i) for i in todo[w : w + window]}
-        ids = sorted(texts, key=lambda i: len(texts[i]))
+        ids = sorted(texts, key=lambda i: len(texts[i])) if window > step else list(texts)
         for s in range(0, len(ids), step):
             yield ids[s : s + step], [texts[i] for i in ids[s : s + step]]
 
@@ -454,7 +456,7 @@ def _embed_heads(fill_pass: _Pass, todo: list[str], changes: _Changes) -> None:
             todo,
             lambda i: chunking._text(fill_pass.index._notes[i]),
             step,
-            step * HEAD_WINDOW if fill_pass.heads is None else step,
+            step * HEAD_WINDOW if fill_pass.heads is None and not fill_pass.newest else step,
         ):
             if fill_pass.heads is not None and time.monotonic() - started >= fill_pass.heads:
                 break
