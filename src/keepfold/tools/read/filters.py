@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from typing import Any
 
-from keepfold import supersede
+from keepfold import created, supersede
 from keepfold import where as where_mod
 from keepfold.events import local_day
 from keepfold.index import (
@@ -27,13 +27,18 @@ def page_paths(index) -> dict[str, Any]:
 
 
 def page_day(index, id: str, n: dict, path) -> str:
-    """A page's day as Chat dates it (ask._note_day): its page date, else for a note or
-    resource its file's last change, read from `index`'s stat; "" when undated."""
+    """A page's day as Chat dates it (ask._note_day): its page date, else for a note or resource
+    the day keepfold_add created it (`created.days`), else its file's last change, read from
+    `index`'s stat; "" when undated."""
     from keepfold.topics import page_date  # numpy: not at server import
 
     if d := page_date(id, n["fields"], n["body"]):
         return d
-    st = index._stats.get(path) if n["kind"] in ("note", "resource") else None
+    if n["kind"] not in ("note", "resource"):
+        return ""
+    if d := created.days(index.vault).get(id):
+        return d
+    st = index._stats.get(path)
     return local_day(datetime.fromtimestamp(st[0] / 1e9, UTC)) if st else ""
 
 

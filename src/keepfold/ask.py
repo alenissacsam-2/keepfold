@@ -24,7 +24,7 @@ from pathlib import Path, PurePosixPath
 
 import numpy as np
 
-from keepfold import harvest, localllm, semantic
+from keepfold import created, harvest, localllm, semantic
 from keepfold import origin as trust
 from keepfold.ask_orders import REMOVED, unordered  # noqa: F401  REMOVED is read as ask.REMOVED
 from keepfold.browse import items, vectors
@@ -79,12 +79,15 @@ def _browse_day(path: str) -> str:
 
 def _note_day(vault: Vault, id: str, n: dict, path: str) -> str:
     """`page_date`, else for a note or resource with none (what keepfold_add writes) the local day
-    its file last changed (a day starts at 04:00, as events and Chat's `today`). Other kinds
-    stay undated: tool-owned properties rewrite concept and mistake files."""
+    keepfold_add created it (`created.days`: a sync, a restore or an editor rewrites the file),
+    else the local day its file last changed (a day starts at 04:00, as events and Chat's `today`).
+    Other kinds stay undated: tool-owned properties rewrite concept and mistake files."""
     if d := page_date(id, n["fields"], n["body"]):
         return d
     if n["fields"].get("kind") not in ("note", "resource"):
         return ""
+    if d := created.days(vault).get(id):
+        return d
     file = vault.root / path  # the index's `<folder>/<file>` key: a real path in a legacy vault
     if not file.is_file() and (room := Vault.ROOM_DIRS.get(n["fields"]["kind"])):
         file = vault.root / room / Path(path).name
