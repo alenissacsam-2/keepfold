@@ -159,23 +159,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 // Docked pages (shell.css): the composer grows upward (attached files, long text) and Home's answer opens above the bar, so while a toast shows
 // its distance from the screen bottom to the highest of them goes to --dock-clear, which lifts the stack clear of them.
+// shortcut: only the docks that exist when the toast appears are watched; one mounted later is read at the next toast or resize.
 function DockClear() {
   const n = Toast.useToastManager().toasts.length;
   useEffect(() => {
     if (!n) return;
     const root = document.documentElement;
-    let id = 0;
-    const tick = () => {
+    const docks = document.querySelectorAll('.ks-dock, .hm-answer');
+    const set = () => {
       let clear = 0;
-      for (const e of document.querySelectorAll('.ks-dock, .hm-answer')) {
+      for (const e of docks) {
         const r = e.getBoundingClientRect();
         if (r.height) clear = Math.max(clear, innerHeight - r.top);
       }
       root.style.setProperty('--dock-clear', clear + 'px');
-      id = requestAnimationFrame(tick);
     };
-    tick();
-    return () => { cancelAnimationFrame(id); root.style.removeProperty('--dock-clear'); };
+    set();
+    const ro = new ResizeObserver(set);
+    docks.forEach((e) => ro.observe(e));
+    addEventListener('resize', set);
+    return () => { ro.disconnect(); removeEventListener('resize', set); root.style.removeProperty('--dock-clear'); };
   }, [n > 0]);
   return null;
 }
