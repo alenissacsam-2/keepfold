@@ -7,6 +7,7 @@ comes out of the preferences cap, so the prime budget stays the same. Part of `k
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from keepfold.index import _edge_targets
 from keepfold.vault import ID_RE, Vault, VaultError, is_private
@@ -47,6 +48,25 @@ def _problem_score(stem: str, front: str, ids: set[str], slugs: set[str], low: s
     return 0
 
 
+_FRONTS: dict[Path, tuple[tuple[int, int], str]] = {}  # path -> (mtime_ns, size), its front matter
+
+
+def _front(path: Path) -> str | None:
+    """`path`'s front matter text, re-read only when its mtime or size changed: a prime visits
+    every problem note, and a vault holds hundreds (None: unreadable).
+    shortcut: entries of deleted notes stay, a few hundred bytes each, until the process ends."""
+    try:
+        st = path.stat()
+        key = (st.st_mtime_ns, st.st_size)
+        if (hit := _FRONTS.get(path)) and hit[0] == key:
+            return hit[1]
+        front = path.read_text(encoding="utf-8").split("\n---", 1)[0]
+    except OSError, UnicodeDecodeError:
+        return None
+    _FRONTS[path] = key, front
+    return front
+
+
 def _best_problem(vault: Vault, low: str) -> str | None:
     """The id of the problem note the prompt `low` names best, else None. It regex-reads each
     front matter and parses only the match: YAML-parsing ~300 problems takes seconds, past the
@@ -54,9 +74,7 @@ def _best_problem(vault: Vault, low: str) -> str | None:
     ids, slugs = set(_LC_ID.findall(low)), set(_LC_URL.findall(low))
     best, rank = None, 0
     for path in sorted(p for d in Vault.dirs("problem") for p in (vault.root / d).glob("*.md")):
-        try:
-            front = path.read_text(encoding="utf-8").split("\n---", 1)[0]
-        except OSError, UnicodeDecodeError:
+        if (front := _front(path)) is None:
             continue
         r = _problem_score(path.stem, front, ids, slugs, low)
         if r > rank:
