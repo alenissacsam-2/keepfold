@@ -23,7 +23,7 @@ from keepfold.tools.limits import (
     STEER_PAGES,
     TIDY_FILE,
 )
-from keepfold.vault import VaultError, invalid, is_private
+from keepfold.vault import VaultError, invalid, is_private, read_notes
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -92,13 +92,14 @@ class TidyTools(ToolHost):
             if hub is None or hash is None or children is None:
                 raise invalid("action=split needs hub, hash and children from a splits entry.")
             return self._split(hub, hash, children)
-        out = reflect(self.vault, self.catalog, self._now())
+        notes = list(read_notes(self.vault))  # one walk of the pages for the pack and resurfacing
+        out = reflect(self.vault, self.catalog, self._now(), notes)
         # inbox.md text was written by the model: fence it like keepfold_read does
         out["unconfirmed"] = [{**u, "text": _wrap("inbox", u["text"])} for u in out["unconfirmed"]]
         out["old_fleeting"] = [
             {**f, "text": _wrap("inbox", f["text"])} for f in out["old_fleeting"]
         ]
-        out["resurface"] = self._resurface_rows(3)
+        out["resurface"] = self._resurface_rows(3, notes)
         pack = out["portrait"]["pack"]
         _frame_pack_titles(out, pack)
         pack["personality"] = [_wrap("personality", t) for t in pack["personality"]]

@@ -457,3 +457,48 @@ Fix: `App.warm_routes` (own daemon thread at start, after `warm_status`'s probes
 Local model) asks those four once, so they land in `status.kept` and the import and fold caches.
 Nothing removed, outputs identical. Not fixed: a read that arrives before the warm-up is done costs
 what it did; the whole chain took 110 to 170 s here under contention. `/api/home` is HOMESIZE's.
+
+## REFLECTPERF, 29 Dec 2026: `keepfold_reflect` pack and lint on a 7k-page vault
+
+L-finding: pack and lint took 5 to 7 s a call warm on a copy of a real vault (lessons 0.2 s).
+Method as PRIMEPROF: bytecode compiled first, `Path.home` patched, a synthetic vault of 7,000
+pages and 14,000 events (`scripts/gen_vault.py --pages 7000 --seed 1`, then page mtimes spread
+over 700 days with 2% in the last 14 days, as a lived-in vault has: the generator stamps every
+page "now", which makes every note "emerging" and the cluster step quadratic, 30 s a call, a
+fixture artefact), `Keepfold._call` on the action, cProfile and per-stage timers. Shared PC under
+load: read the ratios.
+
+**Where the warm time went (pack, share of a 6.6 to 8.5 s call):** four folds of the whole event
+log, 2 each in `reflect.portrait` and `planner.week_summary`, each over an explicit event list
+the fold cache never keeps (about 50%); three whole-vault page walks, for `emerging`, `portrait`
+and `resurface` (about 35%); `planner.hidden` three times (5%). **Lint (4.5 to 5.3 s):** three
+pure per-page passes redone on every page each call: the unlinked-mention regex scan (about 22%),
+the body link scan `_out_edges` (18%) and `undated_fact` (14%); the page walk is the rest.
+
+**Changed (output byte for byte the same: pack md5 7589e8da, lint md5 6972730c, before and after):**
+
+- `planner/states.py: states_over_log` keeps the fold of the whole log (or its `upto` day prefix)
+  while the log's view digest and ledger, the exam set and the problems' concepts are the same.
+  `portrait` and `week_summary` use it; the second one and every later call fold nothing.
+- `reflect.reflect`, `loops.resurface` and `tools/tidy.py` walk the pages once and share the list
+  (`notes=`): `emerging`, `portrait` and `resurface` read it, not the files.
+- `lint._kept`: the link scan, `undated_fact` and the mention scan are kept by a blake2b digest of
+  the page text (the mention scan also by the title pattern); an edited page hashes differently,
+  so it is read again. Bounded at 50,000 answers a memo.
+
+| 7,000 pages, warm mean of 10, same PC, A B A B | before | after |
+|---|---|---|
+| pack, round 1 / 2 | 7,028 / 4,579 ms | 2,745 / 2,259 ms |
+| lint, round 1 / 2 | 4,527 / 5,093 ms | 1,945 / 2,001 ms |
+
+Cold first call: pack 11.5 / 6.4 s before, 6.2 / 6.4 s after (index and fold checkpoints dominate);
+lint about 8 to 9 s in both (the parse of the first walk).
+
+Tests: `tests/test_reflect_caches.py` pins `states_over_log` equal to the explicit fold, no second
+fold on the same log and a new fold after an event, `lint_report` cold equal to warm and following
+an edit, and the shared page walk equal to the per-call walks.
+
+**Not done:** the remaining pack time is `emerging` (one more all-kind walk, 0.3 ms a page from
+the store), the 3 `planner.hidden` calls (150 ms each) and `week_summary`'s other pieces; the
+remaining lint time is the page walk (1 s) and `_check_page`'s link checks. A per-page derived
+memo keyed by the directory listing's stat would remove the walk from every caller.

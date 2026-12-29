@@ -119,6 +119,7 @@ from keepfold.planner.states import (
     last_questions,
     leech_why,
     next_question,
+    states_over_log,
 )
 from keepfold.planner.visibility import (
     _hidden,
@@ -184,6 +185,7 @@ __all__ = [
     "check_rules",
     "course_link",
     "current_states",
+    "states_over_log",
     "deadlines",
     "eligibility",
     "ended",

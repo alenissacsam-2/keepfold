@@ -41,11 +41,11 @@ from keepfold.planner.plans import _subject, plans
 from keepfold.planner.practice import sweep
 from keepfold.planner.states import (
     _studied,
-    current_states,
     fresh_unchecked,
     is_due,
     is_ready,
     leech_why,
+    states_over_log,
     unchecked_prerequisites,
 )
 from keepfold.planner.visibility import hidden, hidden_mistakes
@@ -636,10 +636,8 @@ def week_summary(vault, catalog, *, now: datetime) -> dict:
     events = list(EventLog(vault).iter_events())
     week = [e for e in events if _in_week(e, start, to)]
     verdicts = _week_verdicts(events, start, to)
-    before, m_before = current_states(
-        vault, cut, catalog, [e for e in events if str(e.get("day", "")) <= cut]
-    )
-    after, m_after = current_states(vault, to.isoformat(), catalog, events)
+    before, m_before = states_over_log(vault, cut, catalog, events, upto=cut)
+    after, m_after = states_over_log(vault, to.isoformat(), catalog, events)
     hide = hidden(vault, catalog)  # the week summary reaches MCP: no private subject in it
     hide |= hidden_mistakes(m_after, hide) | hidden_mistakes(m_before, hide)
     return {

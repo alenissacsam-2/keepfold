@@ -25,10 +25,11 @@ PORTRAIT_MIN_LINES = 5  # journal lines in the window not written by a session c
 _CONFIRMED = re.compile(r"\(confirmed (\d{4}-\d{2}-\d{2})\)")
 
 
-def portrait(vault: Vault, catalog, now: dt.datetime) -> dict:
+def portrait(vault: Vault, catalog, now: dt.datetime, notes: list | None = None) -> dict:
     """me/portrait.md is due when it has no `## YYYY-MM` section in the last 30 days and the
     window holds PORTRAIT_MIN_LINES journal lines besides session-close ones; `pack` is
-    the data to draft the next one from. Read-only."""
+    the data to draft the next one from. Read-only. `notes`: `list(read_notes(vault))`, when the
+    caller has walked the pages already."""
     from keepfold import levels, planner  # heavy; the hooks and MCP start need not load it
 
     today = dt.date.fromisoformat(local_day(now))
@@ -51,7 +52,7 @@ def portrait(vault: Vault, catalog, now: dt.datetime) -> dict:
     notes = [
         n
         for k in ("decision", "journal", "loop")
-        for n in read_notes(vault, k)
+        for n in ((x for x in notes if x.kind == k) if notes is not None else read_notes(vault, k))
         if not is_private(n)
     ]
     journal = [
@@ -66,10 +67,8 @@ def portrait(vault: Vault, catalog, now: dt.datetime) -> dict:
     step = max(1, -(-len(journal) // PORTRAIT_SAMPLE))
     events = list(EventLog(vault).iter_events())
     cut = start.isoformat()
-    before, _ = planner.current_states(
-        vault, cut, catalog, [e for e in events if str(e.get("day", "")) <= cut]
-    )
-    after, _ = planner.current_states(vault, today.isoformat(), catalog, events)
+    before, _ = planner.states_over_log(vault, cut, catalog, events, upto=cut)
+    after, _ = planner.states_over_log(vault, today.isoformat(), catalog, events)
     hide = planner.hidden(vault, catalog)  # the pack reaches MCP: no private subject in it
     was, now = ({c: levels.state_name(st) for c, st in d.items()} for d in (before, after))
     title = lambda c: getattr(catalog.entries.get(c), "title", c)  # noqa: E731
@@ -126,9 +125,10 @@ def unconfirmed(vault: Vault, today: str) -> tuple[list[dict], int]:
     return rows, len(seen) - len(rows)
 
 
-def emerging(vault: Vault, now: dt.datetime) -> list[dict]:
-    """Recent notes that share >= 2 links or tags, grouped by connection (clusters of 3+)."""
-    keys, titles = _recent_keys(vault, now)
+def emerging(vault: Vault, now: dt.datetime, notes: list | None = None) -> list[dict]:
+    """Recent notes that share >= 2 links or tags, grouped by connection (clusters of 3+).
+    `notes`: `list(read_notes(vault))`, when the caller has walked the pages already."""
+    keys, titles = _recent_keys(notes if notes is not None else read_notes(vault), now)
     groups = _group(keys)
     return [
         _cluster_row(members, keys, titles)
@@ -137,11 +137,11 @@ def emerging(vault: Vault, now: dt.datetime) -> list[dict]:
     ]
 
 
-def _recent_keys(vault: Vault, now: dt.datetime) -> tuple[dict[str, set[str]], dict[str, str]]:
+def _recent_keys(notes, now: dt.datetime) -> tuple[dict[str, set[str]], dict[str, str]]:
     """Link and tag keys of the recent emerging-kind notes, plus every note's title."""
     keys: dict[str, set[str]] = {}
     titles: dict[str, str] = {}
-    for n in read_notes(vault):
+    for n in notes:
         titles[n.id] = str(n.fields.get("title") or n.id)
         if (
             n.kind not in EMERGING_KINDS
@@ -196,11 +196,14 @@ def _cluster_row(members: list[str], keys: dict[str, set[str]], titles: dict[str
     }
 
 
-def reflect(vault: Vault, catalog, now: dt.datetime) -> dict:
-    """`now` is aware (the server clock); file times and inbox dates are local."""
+def reflect(vault: Vault, catalog, now: dt.datetime, notes: list | None = None) -> dict:
+    """`now` is aware (the server clock); file times and inbox dates are local. `notes`:
+    `list(read_notes(vault))`; without it the pages are walked once here, for the parts that
+    read them."""
     from keepfold import claims, learning_eval, planner  # heavy; kept off the import path
 
     local = now.astimezone().replace(tzinfo=None)
+    notes = list(read_notes(vault)) if notes is None else notes
     rows, dropped = unconfirmed(vault, local_day(now))
     events = list(EventLog(vault).iter_events())
     saved = claims.saved(vault, events, local_day(now))
@@ -217,12 +220,12 @@ def reflect(vault: Vault, catalog, now: dt.datetime) -> dict:
             ],
             "changes": [{**c, "target": plain(c["target"], 80)} for c in saved["changes"]],
         },
-        "emerging": emerging(vault, local),
+        "emerging": emerging(vault, local, notes),
         "old_fleeting": [
             {"text": plain(t, 120), "since": d} for t, d in old_fleeting(vault, local)
         ],
         "week": planner.week_summary(vault, catalog, now=now),
-        "portrait": portrait(vault, catalog, now),
+        "portrait": portrait(vault, catalog, now, notes),
         "spot_check": [
             {**r, "question": plain(r["question"], 300), "answer": plain(r["answer"], 300)}
             for r in learning_eval.spot_checks(events, hide=planner.hidden(vault, catalog))
