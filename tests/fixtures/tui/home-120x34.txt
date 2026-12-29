@@ -4,10 +4,10 @@
 
 
                 ▄▄▀▀▀▀     Good morning.                        Due today                                     12 due
-           ▄▀▀▀▀▀▀▀▀▄      Your second brain is awake.          Cards are ready to review.
-      ▄▄▄▄▄▄▀▀▀▀▀▀▀▀▀▀
-      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     1,284 pages  ·  12 due today         /study to start reviewing
-      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     3 changed since yesterday            /today for the plan
+           ▄▀▀▀▀▀▀▀▀▄      Your second brain is awake.          ● Rust lifetimes
+      ▄▄▄▄▄▄▀▀▀▀▀▀▀▀▀▀                                          ● Bayes' theorem
+      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     1,284 pages  ·  12 due today         ● Krebs cycle
+      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     3 changed since yesterday            /study to start reviewing
       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     ○ hub      none · /hub to join       Recent
       ▄▀     ▀      ▀▄     ● search   words only                Rust lifetimes: notes                        2 h ago

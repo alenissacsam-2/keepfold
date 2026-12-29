@@ -44,7 +44,15 @@ def _files(root):
 
 def test_home_shape_and_counts(built):
     got = data.home(built, NOW)
-    assert set(got) == {"counts", "pages", "changed_since_yesterday", "recent", "due", "status"}
+    assert set(got) == {
+        "counts",
+        "pages",
+        "changed_since_yesterday",
+        "recent",
+        "due",
+        "due_titles",
+        "status",
+    }
     assert got["counts"] == dict(sorted(index_ro.counts(built).items()))
     assert got["pages"] == sum(got["counts"].values()) == index_ro.summary(built)[0]
     assert got["counts"]["project"] == 1  # the private page is not counted
@@ -116,7 +124,15 @@ def test_tui_data_json_has_the_stable_keys(built):
     r = CliRunner().invoke(app, ["tui-data", "--json", "--vault", str(built)])
     assert r.exit_code == 0, r.output
     got = json.loads(r.stdout)  # stdout is the one document
-    assert list(got) == ["counts", "pages", "changed_since_yesterday", "recent", "due", "status"]
+    assert list(got) == [
+        "counts",
+        "pages",
+        "changed_since_yesterday",
+        "recent",
+        "due",
+        "due_titles",
+        "status",
+    ]
     assert got["pages"] == index_ro.summary(built)[0] and set(got["recent"][0]) == {
         "id", "kind", "title", "mtime_ns"
     }  # fmt: skip

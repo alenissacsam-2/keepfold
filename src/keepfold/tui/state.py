@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from keepfold.tui import chrome, commands, jobs, overlays, transcript
+from keepfold.tui import chrome, commands, jobs, overlays, study, transcript
 from keepfold.tui.boot import OK, Boot, Ctx
 from keepfold.tui.canvas import AMBER, FAINT, GREEN, VERM, Canvas
 from keepfold.tui.cells import truncate
@@ -48,6 +48,7 @@ class Shell:
         self.spawner = spawner or jobs.Spawner()
         self.core: jobs.OwnerCore | None = None
         self.page = "home"
+        self.today = study.TodayState()
         self.text, self.cur, self.sel = "", 0, 0
         self.history: list[str] = []
         self.history_pos: int | None = None
@@ -148,6 +149,8 @@ class Shell:
     def goto(self, page: str, now: float) -> None:
         self.page = page
         self.text, self.cur, self.sel, self.history_pos = "", 0, 0, None
+        if page == "today":
+            study.visit(self)
 
     def set_text(self, text: str, now: float) -> None:
         self.text, self.cur, self.sel = text, len(text), 0

@@ -168,9 +168,13 @@ def _due_list(canvas: Canvas, shell, x: int, y: int, width: int) -> None:
     if due == 0:
         canvas.put(x, y + 1, say("home.due.none"), fg=DIM)
         return
-    canvas.put(x, y + 1, say("home.due.some"), fg=CREASE)
-    canvas.segs(x, y + 3, [("/study", VERM), (say("home.due.start"), DIM)])
-    canvas.segs(x, y + 4, [("/today", VERM), (say("home.due.plan"), DIM)])
+    titles = (shell.home or {}).get("due_titles") or []  # an older hub sends none
+    if not titles:
+        canvas.put(x, y + 1, say("home.due.some"), fg=CREASE)
+    for i, title in enumerate(titles[:3]):
+        canvas.put(x, y + 1 + i, "\u25cf", fg=AMBER)
+        canvas.put(x + 2, y + 1 + i, truncate(title, width - 2), fg=PAPER)
+    canvas.segs(x, y + 4, [("/study", VERM), (say("home.due.start"), DIM)])
 
 
 def _recent_list(canvas: Canvas, shell, x: int, y: int, width: int, *, now: float) -> None:

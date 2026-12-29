@@ -219,7 +219,7 @@ def test_a_question_mark_on_an_empty_line_opens_the_keys(shown, built):
 
 def test_function_keys_move_between_the_pages(shown, built):
     _code, _fake, driver = run_shell(shown, built, [["F2"], ["C-RIGHT"], ["F1"], []])
-    assert "Coming in this build" in driver.frames[1]
+    assert "Coming in this build" not in driver.frames[1]  # F2 is the Today page
     assert "Coming in this build" in driver.frames[2] and "search your memory" in driver.frames[2]
     assert "Coming in this build" not in driver.frames[3]
 
@@ -469,6 +469,7 @@ def _golden_shell() -> Shell:
         "changed_since_yesterday": 3,
         "recent": recent,
         "due": 12,
+        "due_titles": ["Rust lifetimes", "Bayes' theorem", "Krebs cycle"],
         "status": {
             "brain": {"running": True, "pid": 1},
             "index": {"state": "ready", "pages": 1284},
