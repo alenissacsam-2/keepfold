@@ -23,7 +23,7 @@ from pathlib import Path
 def main(home: Path, vault_path: Path, relay_path: Path) -> None:
     Path.home = classmethod(lambda cls: home)  # type: ignore[method-assign]
     from keepfold import credstore
-    from keepfold.sync import engine, pairing
+    from keepfold.sync import engine, pairing, relay
     from keepfold.sync.lan import server as srv
     from keepfold.vault import Vault, VaultError
 
@@ -54,9 +54,15 @@ def main(home: Path, vault_path: Path, relay_path: Path) -> None:
                 print(f"CODE {server.guest_codes[args[0]]}", flush=True)
                 continue
             elif cmd == "approve-any":  # what a person does with the code on the two screens
+                # the code shows (guest_codes) a moment before the guest's request is merged in the
+                # relay and its session bound (its DONE): approve only once both are there
                 for _ in range(300):
                     if server.guest_codes:
-                        break
+                        kid = next(iter(server.guest_codes))
+                        if relay.pending_path(relay_path, kid).is_file() and pairing.lan_bound(
+                            kid, time.time()
+                        ):
+                            break
                     time.sleep(0.1)
                 kid, shown = next(iter(server.guest_codes.items()))
                 done = pairing.approve(vault, relay_path, kid, shown)
