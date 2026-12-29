@@ -2,11 +2,10 @@
 browsing except the hidden categories. A synthetic History with adult, health, money, bank,
 sign-in and secret-URL rows goes through `keepfold browse import` under three settings; then
 every surface that leaves the vault (public browse files, index rows, the MCP read tools,
-prime, Today.md, the dashboard, the app's status JSON, the main vectors, the cloud runner's
-input and every command's output) is collected and grepped for every hidden host, title and
+prime, Today.md, the dashboard, the app's status JSON, the main vectors and
+every command's output) is collected and grepped for every hidden host, title and
 term. A BOM + CRLF `private: true` note and a private assessment must stay out of all of it."""
 
-import io
 import json
 from datetime import UTC, date, datetime, timedelta
 
@@ -20,7 +19,7 @@ from mcp import Client
 from ruamel.yaml import YAML
 from typer.testing import CliRunner
 
-from keepfold import cloudllm, dashboard, localllm, mcp_server, semantic
+from keepfold import dashboard, localllm, mcp_server, semantic
 from keepfold.app import server as app_server
 from keepfold.cli import app
 from keepfold.events import live
@@ -33,50 +32,12 @@ SENSITIVE = MARKERS["health"] + MARKERS["money"]
 PRIVATE_NOTE = ("zqprivnote", "zqdiaryline")
 PRIVATE_OA = ("zqprivco", "zqoaline")
 NEVER_OUT = DROPPED + ADULT + SENSITIVE + PRIVATE_NOTE + PRIVATE_OA
-KEY_ENV, KEY = "E2E_CLOUD_KEY", "e2e-cloud-key-123"
-
-
-class Opener:
-    """The cloud endpoint: records every request body; answers like an OpenAI chat API."""
-
-    def __init__(self):
-        self.reqs = []
-
-    def open(self, req, timeout=None):
-        self.reqs.append(req)
-        return io.BytesIO(
-            json.dumps(
-                {
-                    "choices": [
-                        {
-                            "message": {
-                                "content": json.dumps(
-                                    {
-                                        "category": "other",
-                                        "description": "A site.",
-                                        "related": [],
-                                        "topics": [],
-                                    }
-                                )
-                            }
-                        }
-                    ]
-                }
-            ).encode()
-        )
-
-    def sent(self) -> str:
-        return "\n".join(r.data.decode("utf-8") for r in self.reqs)
 
 
 def set_config(home, browse: dict, vault) -> None:
     p = home / ".keepfold" / "config.yaml"
     p.parent.mkdir(exist_ok=True)
-    data = {
-        "vault": str(vault),
-        "browse": browse,
-        "cloudllm": {"provider": "openai", "model": "m", "api_key_env": KEY_ENV},
-    }
+    data = {"vault": str(vault), "browse": browse}
     with p.open("w", encoding="utf-8") as f:
         YAML(typ="safe").dump(data, f)
 
@@ -189,7 +150,7 @@ async def _mcp(root) -> tuple[dict[str, str], str, set[str]]:
     return out, rows, ids
 
 
-def outward(root, opener: Opener, outputs: list[str]) -> dict[str, str | bytes]:
+def outward(root, outputs: list[str]) -> dict[str, str | bytes]:
     """Step 4: everything that leaves the vault."""
     out: dict[str, str | bytes] = {
         f"file {k}": v
@@ -207,7 +168,6 @@ def outward(root, opener: Opener, outputs: list[str]) -> dict[str, str | bytes]:
     a = app_server.App(root)
     out["app status"] = json.dumps([a.status(), a.browse(), a.vault()], default=str)
     out["vectors"] = " ".join(f"{i} {e[0]}" for i, e in semantic._read(root).items())
-    out["cloud input"] = opener.sent()
     out["command output"] = "\n".join(outputs)
     return out
 
@@ -215,26 +175,23 @@ def outward(root, opener: Opener, outputs: list[str]) -> dict[str, str | bytes]:
 @pytest.fixture
 def world(root, home, monkeypatch):
     """The I3 History under the fake %LOCALAPPDATA%, the hubbed vault with step 6's private
-    pages, the fake embedder, the fake cloud endpoint, and no local model."""
+    pages, the fake embedder, and no local model."""
     fake_profile_root(home / "LOCALAPPDATA", {"chrome": history_rows()})
     windows_browsers(monkeypatch)
     hubbed(root)
     private_pages(root)
     monkeypatch.setattr(semantic, "_embedder", Embed())
-    monkeypatch.setenv(KEY_ENV, KEY)
-    opener = Opener()
-    monkeypatch.setattr(cloudllm, "_OPENER", opener)
 
     def no_network(url, body, timeout):  # status probes of Ollama and LM Studio
         raise OSError("no local model in E2")
 
     monkeypatch.setattr(localllm, "_request", no_network)
-    return root, opener
+    return root
 
 
 @pytest.mark.slow  # about 20 s
 def test_e2_privacy(world, home):
-    root, opener = world
+    root = world
     outputs: list[str] = []
     assert isinstance(semantic.load_embedder(), Embed | FakeEmbed)
 
@@ -252,7 +209,6 @@ def test_e2_privacy(world, home):
             "visible_to_claude": True,
             "hidden_from_claude": ["health", "money"],
             "skip_categories": ["adult"],
-            "cloud_processing": True,
         },
         root,
     )
@@ -275,11 +231,9 @@ def test_e2_privacy(world, home):
     touches = [e for e in live(events(root)) if str(e.get("key", "")).startswith("browse:touch:")]
     assert touches
 
-    # 4. collect everything outward; the cloud runner (on, visible pages only) included
+    # 4. collect everything outward (no local model runs, so deepen only says so)
     outputs.append(cli("browse", "deepen", "--vault", root))
-    assert opener.reqs, "the visible site pages went to the cloud runner"
-    assert "pasta" in opener.sent().lower()
-    out = outward(root, opener, outputs)
+    out = outward(root, outputs)
     leaks = hits(out, NEVER_OUT)
     assert not leaks, leaks
     assert any(
@@ -293,21 +247,14 @@ def test_e2_privacy(world, home):
     # 5. visibility off and re-import: public pages, index rows and touches go; private stays
     set_config(
         home,
-        {
-            "hidden_from_claude": ["health", "money"],
-            "skip_categories": ["adult"],
-            "cloud_processing": True,
-        },
+        {"hidden_from_claude": ["health", "money"], "skip_categories": ["adult"]},
         root,
     )
     outputs.append(cli("browse", "import", "--vault", root))
     assert all(k.startswith("browse/private/") for k in tree(root, "browse"))
     assert tree(root, "browse/private")
     assert not [e for e in live(events(root)) if str(e.get("key", "")).startswith("browse:touch:")]
-    sent_before = len(opener.reqs)
-    cli("browse", "deepen", "--vault", root)
-    assert len(opener.reqs) == sent_before  # nothing is cloud audience any more
-    out = outward(root, opener, outputs)
+    out = outward(root, outputs)
     _, _, ids = anyio.run(_mcp, root)
     assert not any(i.startswith("browse") for i in ids), sorted(
         i for i in ids if i.startswith("browse")

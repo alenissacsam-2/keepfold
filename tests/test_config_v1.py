@@ -104,7 +104,6 @@ def test_unknown_key_warns(home):
         "git",
         "localllm",
         "chat",
-        "cloudllm",
         "version",
     } <= taint._known_keys()  # read from the code
     p.write_text("vault: V\nexlcude: [x]\n", encoding="utf-8")
@@ -113,6 +112,17 @@ def test_unknown_key_warns(home):
     assert "spelling" in fix
     p.write_text("exclude: [x]\n", encoding="utf-8")
     assert taint.unknown_keys() == []
+
+
+def test_a_retired_cloud_model_config_is_not_a_typo(home):
+    """The cloud browsing model was removed: an old config keeps its `cloudllm:` block and
+    `browse.cloud_processing`, and neither is flagged nor read."""
+    cfg(home).write_text(
+        "vault: V\ncloudllm: {provider: openai}\nbrowse: {cloud_processing: true}\n",
+        encoding="utf-8",
+    )
+    assert taint.unknown_keys() == []
+    assert doctor.check_exclude()[0] == "PASS"
 
 
 @pytest.mark.gate("G17")

@@ -1,6 +1,6 @@
 """The app's local chat: multi-turn questions over the archive (notes, saved AI chats, mistakes
 and browsing, private notes and browsing included under the `private` switch), answered by a
-LOCAL model only (`localllm`, never cloudllm). Each turn retrieves afresh through
+LOCAL model only (`localllm`). Each turn retrieves afresh through
 `ask._passages`, wrapped as untrusted data; the earlier turns go to the model as plain text only.
 
 History is kept in `<vault>/.keepfold/browse/chat/<ulid>.jsonl`, one JSON line per message. That

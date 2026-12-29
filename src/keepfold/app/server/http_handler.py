@@ -423,7 +423,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = True  # no length: the end of the answer ends the body
             self._head(200, "application/x-ndjson", None)
             threading.Thread(target=stream.keepalive, daemon=True, name="chat-keepalive").start()
-            # local only, never cloudllm; looked up only when the turn needs the model. An
+            # local only; looked up only when the turn needs the model. An
             # attached file is asked like any question: the person asked, so the
             # configured local model may start, as for every Chat turn
             files = app.files.get(body.get("files"))

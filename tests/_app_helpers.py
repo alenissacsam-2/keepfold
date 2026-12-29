@@ -169,11 +169,10 @@ def llm(monkeypatch):
     """A fake Ollama streaming an answer that cites passage 1; `localllm.find` returns it."""
     from _chat_helpers import Stream
 
-    from keepfold import cloudllm, localllm
+    from keepfold import localllm
 
     s = Stream("ollama", ["Move the pointer", " on the smaller side [1]."], delay=0.01)
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: s.runner())
-    monkeypatch.setattr(cloudllm, "find", lambda *a, **k: pytest.fail("cloud runner used"))
     yield s
     s.close()
 

@@ -104,20 +104,6 @@ def _budget(budget_s: float | None):
     return localllm.Budget(budget_s if isinstance(budget_s, (int, float)) else 300)
 
 
-def runner_for(audience: str, local, cloud, settings: Settings | None = None):
-    """The only place a runner is picked for browse work: the
-    cloud runner for a "cloud" item with browse.cloud_processing on; else the local runner.
-    "local" never gets the cloud runner, even with no local one (no fallback); "skip" gets
-    none. `settings` default to a fresh read, so turning cloud processing off stops the next
-    call (the kill switch)."""
-    if audience == "skip":
-        return None
-    settings = load_settings() if settings is None else settings
-    if audience == "cloud" and cloud is not None and settings.cloud_processing:
-        return cloud
-    return local
-
-
 def auto_sources(v: Vault) -> list:
     """The automatic import's browsers and profiles: those `sources.chosen` finds now that the
     user imported before (keys in the browse state), never one they never ticked."""
@@ -176,39 +162,29 @@ def run_import(v: Vault, progress=None, say=None, srcs: list | None = None) -> d
 def run_deepen(
     v: Vault, say=None, budget_s: float | None = None, background: bool = False
 ) -> dict | None:
-    """The local LLM's pass over the site pages (keepfold.browse.sites.deepen), each page's runner
-    picked by `runner_for` (visible pages may go to the cloud runner when cloud processing is
-    on), then the private browse vectors while the PC is idle (background work); None when
-    neither runner is available. The cloud runner's run leaves one counts-only audit line.
-    `background` (the receiver): the local model only when it is already loaded and the PC is
-    idle (`idle_runner`); while a local model is set up but not ready, None, so it waits. The
-    manual command may start the runner and load the model (`local_runner`)."""
-    from keepfold import cloudllm, localllm, semantic
+    """The local LLM's pass over the site pages (keepfold.browse.sites.deepen), then the private
+    browse vectors while the PC is idle (background work); None when no local runner is
+    available. `background` (the receiver): the local model only when it is already loaded and
+    the PC is idle (`idle_runner`); while a local model is set up but not ready, None, so it
+    waits. The manual command may start the runner and load the model (`local_runner`)."""
+    from keepfold import semantic
     from keepfold.browse import sites
 
     say = say or _say
     if background:
         local, budget = idle_runner(budget_s)
-        if local is None and localllm.enabled():
-            return None  # not loaded or not idle: a cloud-only run now would leave the hidden pages
     else:
         local, budget = local_runner(budget_s)
-    cloud = cloudllm.find() if load_settings().cloud_processing else None
-    if local is None and cloud is None:
+    if local is None:
         return None
-    try:
-        r = sites.deepen(
-            v,
-            local,
-            budget or _budget(budget_s),
-            load_settings(),
-            say=say,
-            pick=lambda audience: runner_for(audience, local, cloud),
-            fresh=lambda: load_settings(),
-        )
-    finally:
-        if cloud is not None:
-            cloudllm.audit(v, cloud)
+    r = sites.deepen(
+        v,
+        local,
+        budget or _budget(budget_s),
+        load_settings(),
+        say=say,
+        fresh=lambda: load_settings(),
+    )
     with semantic.background():
         sites.update_vectors(v, say, background=True)
     return r

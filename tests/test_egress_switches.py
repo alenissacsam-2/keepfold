@@ -20,12 +20,11 @@ from conftest import FakeEmbed
 from test_egress import NET_COMMANDS, NET_VERBS
 from test_egress_runtime import offline  # noqa: F401  (fixture)
 
-from keepfold import ai_apps, cloudllm, egress, semantic, update, voice_memos, webfetch
+from keepfold import ai_apps, egress, semantic, update, voice_memos, webfetch
 from keepfold.app import server, status, wizard
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
-CLOUD = "cloudllm:\n  provider: openai\n  model: gpt-x\n  api_key_env: TEST_CLOUD_KEY\n"
 
 
 def _config(text: str) -> None:
@@ -35,7 +34,7 @@ def _config(text: str) -> None:
 
 
 # every automatic call off: Local only
-LOCAL_ONLY = "app:\n  update_check: false\nbrowse:\n  cloud_processing: false\n"
+LOCAL_ONLY = "app:\n  update_check: false\n"
 
 
 class Env:
@@ -81,7 +80,6 @@ def env(root, offline, monkeypatch):  # noqa: F811
         "_opener",
         urllib.request.build_opener(update._NoRedirect, urllib.request.ProxyHandler({})).open,
     )
-    monkeypatch.setenv("TEST_CLOUD_KEY", "test-key-123")
     monkeypatch.setattr(update, "current", lambda: "0.1.0")
     app = server.App(root)
     yield Env(app, offline, spawned)
@@ -128,23 +126,6 @@ def update_on(e):
     _config("app:\n  update_check: true\n")
     with contextlib.suppress(update.UpdateError):  # offline: "Could not reach GitHub"
         e.app.update_quietly()
-
-
-def cloud_run(e):
-    r = cloudllm.find()
-    if r is not None:
-        with contextlib.suppress(Exception):
-            r.site("x.org", ["A plain title"], ["other"], [], [])
-
-
-def cloud_off(e):
-    _config(CLOUD + "browse:\n  cloud_processing: false\n")
-    cloud_run(e)
-
-
-def cloud_on(e):
-    _config(CLOUD + "browse:\n  cloud_processing: true\n")
-    cloud_run(e)
 
 
 def web_off(e):
@@ -340,7 +321,6 @@ def click_targets(e, monkeypatch):
 # module: (switch off: no attempt, switch on: the attempt)
 SWITCHES = {
     "update.py": (update_off, update_on),
-    "cloudllm.py": (cloud_off, cloud_on),
     "webfetch.py": (web_off, web_on),
     "bot/client.py": (bot_off, bot_on),
     "sync/gitrelay.py": (git_off, git_on),
@@ -357,7 +337,6 @@ SWITCHES = {
 }
 WANT = {
     "update.py": "api.github.com",
-    "cloudllm.py": "api.openai.com",
     "webfetch.py": "example.com",
     "bot/client.py": "api.telegram.org",
     "sync/gitrelay.py": "fetch",
@@ -394,7 +373,7 @@ def test_switch_off_means_no_attempt_and_on_means_one(module, env, monkeypatch):
     off, on = SWITCHES[module]
     off(env)
     assert env.attempts() == [], env.attempts()
-    if module not in ("update.py", "cloudllm.py"):  # an automatic one never ran either
+    if module != "update.py":  # an automatic one never ran either
         assert egress.last_runs() == {}
     env.clear()
     if on.__code__.co_argcount == 2:
@@ -409,16 +388,14 @@ def test_switch_off_means_no_attempt_and_on_means_one(module, env, monkeypatch):
 
 @pytest.mark.gate("G19")
 def test_allowed_reads_each_switch_and_fails_closed(env):
-    assert not egress.allowed("update.py") and not egress.allowed("cloudllm.py")  # defaults: off
+    assert not egress.allowed("update.py")  # the default: off
     assert not egress.allowed("app/wizard.py")  # a click entry never runs by itself
     assert not egress.allowed("webfetch.py")  # web.agent_fetch is off until it is true
     assert egress.allowed("localllm.py")  # loopback: nothing leaves
     _config("app:\n  update_check: true\n")
-    assert egress.allowed("update.py") and not egress.allowed("cloudllm.py")
-    _config("app:\n  update_check: false\nbrowse:\n  cloud_processing: true\n")
-    assert not egress.allowed("update.py") and egress.allowed("cloudllm.py")
+    assert egress.allowed("update.py")
     _config("app: [unclosed\n")  # unreadable: every switch off
-    assert not egress.allowed("update.py") and not egress.allowed("cloudllm.py")
+    assert not egress.allowed("update.py")
     assert not egress.allowed("webfetch.py")
     _config("web:\n  agent_fetch: true\n")
     assert egress.allowed("webfetch.py")
@@ -450,7 +427,7 @@ def test_every_entry_has_a_panel_row_and_the_apps_are_counted(env, root, monkeyp
     view = app.get["/api/egress"]()
     assert [r["module"] for r in view["rows"]] == [e.module for e in egress.REGISTRY]
     by = {r["module"]: r for r in view["rows"]}
-    assert by["update.py"]["on"] is False and by["cloudllm.py"]["on"] is False
+    assert by["update.py"]["on"] is False
     assert by["app/wizard.py"]["on"] is False and by["localllm.py"]["on"] is None
     assert all(r["last_run"] is None for r in view["rows"]) and view["apps"] == 0
     status.forget()
@@ -464,11 +441,11 @@ def test_every_entry_has_a_panel_row_and_the_apps_are_counted(env, root, monkeyp
         ],
     )
     _config(LOCAL_ONLY)
-    egress._stamp("cloudllm.py")
+    egress._stamp("update.py")
     view = app.get["/api/egress"]()
     assert view["apps"] == 2
     by = {r["module"]: r for r in view["rows"]}
-    assert by["update.py"]["on"] is False and by["cloudllm.py"]["last_run"]
+    assert by["update.py"]["on"] is False and by["update.py"]["last_run"]
     assert json.dumps(view)  # plain JSON for the page
     assert server.App(None).get["/api/egress"]()["apps"] == 0  # no vault: nothing connected
     status.forget()
@@ -561,16 +538,3 @@ def test_the_mac_and_linux_quiet_check_is_unchanged(env, monkeypatch):
     env.app.desktop = SimpleNamespace(notify=notes.append, win=None)
     env.app.update_quietly()
     assert notes == ["Keepfold 9.0.0 is available"] and env.app.update_ready is None
-
-
-def test_the_cloud_gate_leaves_an_explicit_config_alone(env):
-    """`find(config)` (Settings, tests) is not the automatic path: only `find()` is gated."""
-    _config(CLOUD + "browse:\n  cloud_processing: false\n")
-    assert cloudllm.find() is None
-    assert (
-        cloudllm.find(
-            {"cloudllm": {"provider": "openai", "model": "gpt-x", "api_key_env": "TEST_CLOUD_KEY"}}
-        )
-        is not None
-    )
-    assert "cloudllm.py" not in egress.last_runs()

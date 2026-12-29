@@ -63,7 +63,6 @@ POST_ROUTES: dict[str, str | None] = {
     "/api/llm/pull": "llm_pull",
     "/api/llm/size": "llm_size",
     "/api/browse/settings": "browse_settings",
-    "/api/browse/cloud": "cloud",
     "/api/privacy": "privacy",
     "/api/browse/auto": "auto_settings",
     "/api/chat": None,

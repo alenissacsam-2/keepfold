@@ -100,7 +100,6 @@ OLD_NAMES = {
     "chat_settings",
     "chat_settings_get",
     "chat_state",
-    "cloud",
     "cold_answer",
     "cold_check",
     "connect",
@@ -300,7 +299,7 @@ def test_mixins_do_not_import_the_server_module():
         assert not re.search(bad, text), p.name
 
 
-@pytest.mark.parametrize("name", ["Busy", "NotFound", "IMPORTS", "DRY_IDLE_S", "CLOUD_FIELDS"])
+@pytest.mark.parametrize("name", ["Busy", "NotFound", "IMPORTS", "DRY_IDLE_S"])
 def test_shared_names_are_the_same_objects_on_the_server_module(name):
     from keepfold.app.routes import _common
 

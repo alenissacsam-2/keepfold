@@ -1,7 +1,7 @@
 """The local model's verdicts on titles and searches, applied before any page is written.
 
 `vet` sends the records no word list could classify to the local model (`local_only`: the
-loopback model, never a cloud runner) and applies its labels: a sensitive label makes the record
+loopback model) and applies its labels: a sensitive label makes the record
 that category, "ordinary" clears it, and no verdict keeps a title local. Verdicts are saved by
 text hash in the store, never the text. `keepfold.browse.build` runs this as phase 3 of an
 import and re-exports these names.
@@ -25,9 +25,8 @@ VET_LABELS = (*lists.CATEGORIES, "ordinary")
 
 
 def local_only(runner):
-    """`runner` when it is the loopback local model, else None: never cloudllm's CloudRunner
-    (a Runner subclass, so `isinstance` would pass it) nor a stand-in. The app's Cancel
-    wrapper (`_inner`) is looked through."""
+    """`runner` when it is the loopback local model, else None: never a Runner subclass or a
+    stand-in. The app's Cancel wrapper (`_inner`) is looked through."""
     from keepfold import localllm
 
     inner = getattr(runner, "_inner", runner)

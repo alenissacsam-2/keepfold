@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import cloudllm, egress
+from keepfold import egress
 
 ROOT = Path(__file__).resolve().parent.parent
 EE_SRC = ROOT / "ee" / "keepfold_business" / "src" / "keepfold_business"
@@ -395,54 +395,6 @@ def test_a_policy_deadline_cuts_a_connect_and_track_collects_sockets(monkeypatch
         )
     assert seen and 0 < seen[0] <= 1  # the open() timeout of 1 s is below the 3 s left
     assert len(track) == 1 and isinstance(track[0], socket.socket)
-
-
-# ---- the cloud model, with the guard on -----------------------------------------------------
-
-CLOUD = {
-    "cloudllm": {
-        "provider": "custom",
-        "model": "m",
-        "base_url": "https://cloud.example/v1",
-        "api_key_env": "TEST_CLOUD_KEY",
-    }
-}
-
-
-@pytest.fixture
-def cloud_runner(monkeypatch):
-    monkeypatch.setenv("TEST_CLOUD_KEY", "test-key-123")
-    monkeypatch.setattr(cloudllm, "_resolve", lambda h, p: [PUBLIC])  # the early check
-    return lambda **c: cloudllm.find({"cloudllm": {**CLOUD["cloudllm"], **c}})
-
-
-def test_the_cloud_model_pins_its_address_so_a_rebind_is_refused(monkeypatch, cloud_runner):
-    """The early check saw a public address; the connection's own lookup answers the metadata
-    address. The real opener refuses it before connecting."""
-    net = Net(monkeypatch, ["169.254.169.254"])
-    with pytest.raises(urllib.error.URLError) as e:
-        cloud_runner()._post("https://cloud.example/v1/chat/completions", {}, 1)
-    assert e.value.reason.reason == "link_local" and net.connected == []
-
-
-def test_a_local_server_may_be_inside_but_never_link_local(monkeypatch, cloud_runner):
-    net = Net(monkeypatch, ["10.0.0.5"])
-    with pytest.raises(urllib.error.URLError):
-        cloud_runner(local_server=True)._post("https://cloud.example/v1/x", {}, 1)
-    assert net.connected == [("10.0.0.5", 443)]
-    net = Net(monkeypatch, ["169.254.169.254"])
-    with pytest.raises(urllib.error.URLError):
-        cloud_runner(local_server=True)._post("https://cloud.example/v1/x", {}, 1)
-    assert net.connected == []
-
-
-def test_the_cloud_model_with_the_guard_on_never_leaves(monkeypatch, cloud_runner):
-    """Guard on and the real connect (no recorder): the call dies at the socket, it does not leak
-    through some other path."""
-    monkeypatch.setattr(egress, "resolve", lambda h, p: [PUBLIC])
-    with egress.guard(), pytest.raises(urllib.error.URLError) as e:
-        cloud_runner()._post("https://cloud.example/v1/chat/completions", {}, 1)
-    assert isinstance(e.value.reason, egress.EgressBlocked)
 
 
 # ---- sync clients only ----------------------------------------------------------------------

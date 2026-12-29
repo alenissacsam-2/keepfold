@@ -16,7 +16,7 @@ from keepfold.vault import Vault, VaultError, secret_pattern
 
 from .browse_lock import held
 from .day_counts import CACHE, _save, load_cache, load_days
-from .page_model import Page, _sides, _valid_desc, pages
+from .page_model import Page, _valid_desc, pages
 from .page_write import write
 from .site_keys import LABELS, _h, site_category
 
@@ -80,14 +80,10 @@ class _Deepening:
     runner: Any
     budget: Any
     settings: Settings
-    pick: Any
-    fresh: Any
     llm: dict
     days: dict
     hubs: dict[str, str]
-    names: dict[str, str]
     order: list[Page]
-    shown: Any = None
 
 
 @dataclass
@@ -99,22 +95,6 @@ class _Question:
     pool: list[Page]
     cands: list[str]
     topics: list[str]
-
-
-def _shown_now(d: _Deepening):
-    """`shown(page)`: every count of visible page `page` is still visible under the settings
-    of now (`fresh()`, else the pass's own); re-judged when the settings changed."""
-    now: list = [None, None, {}]  # the settings last judged with, their side(), page verdicts
-
-    def shown(q: Page) -> bool:
-        s = d.fresh() if d.fresh else d.settings
-        if s != now[0]:
-            now[:] = [s, _sides(s, d.llm, d.days)[0], {}]
-        if q.id not in now[2]:
-            now[2][q.id] = all(now[1](day, k) is False for day, k in q.src)
-        return now[2][q.id]
-
-    return shown
 
 
 def _to_describe(order: list[Page], llm: dict) -> list[Page]:
@@ -130,16 +110,14 @@ def _to_describe(order: list[Page], llm: dict) -> list[Page]:
     return todo
 
 
-def _question(d: _Deepening, p: Page, cloud: bool) -> _Question:
-    """What to show the model about page `p`. A call to the cloud hears only the candidate
-    sites still visible and only the hubs this site is linked to, never the owner's list."""
+def _question(d: _Deepening, p: Page) -> _Question:
+    """What to show the model about page `p`: the nearest candidate sites and the owner's hubs."""
     pool = [q for q in d.order if q.site != p.site and (p.hidden or not q.hidden)]
     near = sorted(
         pool, key=lambda q: (-p.co.get(q.id, 0), q.category != p.category, -q.visits, q.site)
     )
-    cands = list(dict.fromkeys(q.site for q in near if not cloud or d.shown(q)))[:LLM_CANDIDATES]
-    topics = sorted(d.names[h] for h in p.hubs if h in d.names) if cloud else sorted(d.hubs)[:60]
-    return _Question(p.titles(LLM_TITLES), pool, cands, topics)
+    cands = list(dict.fromkeys(q.site for q in near))[:LLM_CANDIDATES]
+    return _Question(p.titles(LLM_TITLES), pool, cands, sorted(d.hubs)[:60])
 
 
 def _known_names(answer, known: dict[str, str]) -> list[str]:
@@ -177,14 +155,13 @@ def _store_answer(d: _Deepening, p: Page, entry: dict, got: dict, q: _Question) 
 
 def _describe(d: _Deepening, p: Page, counts: Counter) -> bool:
     """Ask the model about page `p` and keep its answer; False when nobody could be asked or
-    the answer was not usable. Who may see the page is asked again before every call."""
-    runner = d.pick("local" if p.hidden or not d.shown(p) else "cloud") if d.pick else d.runner
-    if runner is None:
+    the answer was not usable."""
+    if d.runner is None:
         counts["no_runner"] += 1
         return False
     counts["asked"] += 1
-    q = _question(d, p, cloud=runner is not d.runner)
-    got = runner.site(p.site, q.titles, list(LABELS), q.cands, q.topics, budget=d.budget)
+    q = _question(d, p)
+    got = d.runner.site(p.site, q.titles, list(LABELS), q.cands, q.topics, budget=d.budget)
     entry = d.llm.setdefault(p.site, {})
     if not isinstance(got, dict):
         counts["failed"] += 1
@@ -222,17 +199,14 @@ def _describe_all(vault: Vault, d: _Deepening, todo: list[Page], hashes: dict, s
 
 @held
 def deepen(
-    vault: Vault, runner, budget, settings: Settings, *, tz=None, say=None, pick=None, fresh=None
+    vault: Vault, runner, budget, settings: Settings, *, tz=None, say=None, fresh=None
 ) -> dict:
     """For each site page, most visits first, until `budget` runs out: ask the local LLM once
     for a category (kept only for a site the table and the sensitive rules do not place), a
     one-line description, related sites (from the candidates it was shown) and topic hubs.
-    A visible page's call hears only that page's titles and visible candidate sites. With
-    `pick(audience)` (browse_serve.runner_for) the runner is chosen per page: a hidden page is
-    "local", a visible one "cloud" while the settings of that moment (`fresh()`, default
-    `settings`) still show all of it, else "local"; a page with no runner is left for next
-    time. A call to a runner other than `runner` (the cloud) hears only the topic hubs the
-    local index linked that site to, and only candidate sites still visible. The answers are
+    A visible page's call hears only that page's titles and visible candidate sites; with no
+    `runner` a page is left for next time. The pages are rewritten under `fresh()` (default
+    `settings`), the settings of that moment. The answers are
     saved to `.keepfold/browse/sites.json` as they come, so a stopped pass resumes where it
     was; then the pages are rewritten. Counts only."""
     say = say or (lambda s: None)
@@ -242,9 +216,7 @@ def deepen(
     allp = pages(vault, settings, days, llm)
     order = sorted(allp.values(), key=lambda p: (-p.visits, p.site, p.hidden))
     hubs = _hubs(vault)
-    names = {h: t for t, h in hubs.items()}
-    d = _Deepening(runner, budget, settings, pick, fresh, llm, days, hubs, names, order)
-    d.shown = _shown_now(d)
+    d = _Deepening(runner, budget, settings, llm, days, hubs, order)
     todo = _to_describe(order, llm)
     say(f"deepen: {len(order)} site pages, {len(todo)} to describe")
     c = _describe_all(vault, d, todo, cache["hashes"], say)

@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import FakeEmbed, note
 
-from keepfold import askfile, chat, cloudllm, importers, localllm, more_sources, semantic
+from keepfold import askfile, chat, importers, localllm, more_sources, semantic
 from keepfold.app import server
 from keepfold.vault import Vault
 
@@ -349,17 +349,11 @@ def test_a_local_model_reads_the_file_first_and_cites_its_page(vault, local, mon
     assert chat.load(vault, cid)[-1]["text"] == "The motor turns fuel into motion [1]."
 
 
-@pytest.mark.parametrize("runner", [lambda: None, "refused", "cloud"])
-def test_no_local_model_shows_the_best_passages_and_saves_only_their_names(
-    vault, runner, monkeypatch
-):
+@pytest.mark.parametrize("runner", [lambda: None, "refused"])
+def test_no_local_model_shows_the_best_passages_and_saves_only_their_names(vault, runner):
     def refused():
         raise ValueError("localllm: a cloud model is refused")
 
-    if runner == "cloud":  # never reaches a cloud runner: it hears nothing at all
-        monkeypatch.setattr(cloudllm.CloudRunner, "stream", lambda *a, **k: pytest.fail("cloud"))
-        monkeypatch.setattr(cloudllm.CloudRunner, "_post", lambda *a, **k: pytest.fail("cloud"))
-        runner = cloudllm.CloudRunner("openai", "https://api.example.com/v1", "gpt-x")
     runner = refused if runner == "refused" else runner
     f = _file(["Heaps are trees", HOSTILE, "Car motor service intervals", "Pasta"])
     cid, ev = _turn(vault, "car motor", runner, [f])

@@ -185,10 +185,6 @@ class Runner:
     base: str
     model: str
     chat_path = "/v1/chat/completions"  # an openai runner's chat endpoint under `base`
-    # Reuse the KV cache of the shared prompt prefix (system + about). Newer llama.cpp servers
-    # do it by default, older ones only when asked; LM Studio is expected to ignore the key
-    # (untested). A hosted API may reject an unknown key, so cloudllm turns this off.
-    cache_prompt = True
 
     def describe(self) -> str:
         return (
@@ -197,7 +193,7 @@ class Runner:
         )
 
     def _post(self, url: str, body: dict, timeout: float) -> dict:
-        return _request(url, body, timeout)  # loopback only (cloudllm overrides this)
+        return _request(url, body, timeout)  # loopback only
 
     def chat(
         self,
@@ -255,8 +251,10 @@ class Runner:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
-        if self.cache_prompt:
-            body["cache_prompt"] = True
+        # Reuse the KV cache of the shared prompt prefix (system + about). Newer llama.cpp servers
+        # do it by default, older ones only when asked; LM Studio is expected to ignore the key
+        # (untested).
+        body["cache_prompt"] = True
         return self.base + self.chat_path, body
 
     def _chat(

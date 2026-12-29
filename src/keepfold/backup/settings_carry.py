@@ -32,10 +32,10 @@ __all__ = (
 log = logging.getLogger("keepfold.backup")  # one name for the whole package, as before the split
 
 MAX_SETTINGS = 1 << 20
-# config.yaml keys a backup may carry; never `vault`, `backup`, `cloudllm`, `privacy`, `web`...
+# config.yaml keys a backup may carry; never `vault`, `backup`, `privacy`, `web`...
 SETTINGS_KEYS = ("exclude", "browse", "chat", "mcp", "localllm", "git")
 # inside them, a key whose name holds one of these is dropped (secrets, and any address: the
-# localllm `url`, a cloud model's `base_url`)
+# localllm `url`)
 DENY = (
     "key",
     "token",

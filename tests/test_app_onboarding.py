@@ -642,29 +642,6 @@ def test_anki_card_uploads_an_export_previews_and_imports(app, vault, tmp_path):
     assert "[[deck-anki-physics]]" in page and "## Leeches" in page
 
 
-def test_cloud_on_needs_provider_model_and_variable(app, home):
-    """R3-4: "on" is refused until each is filled, naming what is missing; off saves."""
-    from keepfold import taint
-
-    full = {
-        "cloud_processing": True,
-        "provider": "openai",
-        "model": "gpt-x",
-        "api_key_env": "OPENAI_API_KEY",
-    }
-    for gone, word in (("provider", "provider"), ("model", "model"), ("api_key_env", "variable")):
-        code, js, _, _ = call(app, "POST", "/api/browse/cloud", {**full, gone: ""})
-        assert code == 400 and word in js["error"], gone
-    code, js, _, _ = call(app, "POST", "/api/browse/cloud", {**full, "provider": "custom"})
-    assert code == 400 and "Base URL" in js["error"]
-    for bad in ("PATH", "HOME", "USERPROFILE", "openai_api_key"):
-        assert call(app, "POST", "/api/browse/cloud", {**full, "api_key_env": bad})[0] == 400
-    assert "cloudllm" not in taint.config()
-    assert call(app, "POST", "/api/browse/cloud", {"cloud_processing": False})[0] == 200
-    assert call(app, "POST", "/api/browse/cloud", full)[0] == 200
-    # the fields' placeholders: test_web_browse
-
-
 @pytest.mark.parametrize("systemd", [True, False])
 def test_login_entry_refuses_newlines_and_escapes_dollar(monkeypatch, home, systemd):
     """A vault path cannot add a line to the unit or the .desktop entry; `$` is

@@ -12,7 +12,7 @@ Planted (ids carry `zq7f3a`, text carries `CANARY-7F3A`):
 Surfaces: every MCP tool the server registers (the test fails if one is never called), the
 prime hook, read-only CLI output, `keepfold ask` without --private (and the prompt its runner
 got), Today.md, index.md, the export snapshot, `keepfold export context`, the recall log,
-`.keepfold/vectors.db`, the cloud runner's input and `cloud-log.jsonl`, the app log, and the app's
+`.keepfold/vectors.db`, the app log, and the app's
 home endpoints while the Private switch is locked. A positive control shows the local model's
 Chat still reads the private canaries when its Private switch is on.
 
@@ -24,7 +24,6 @@ Not swept, by documented design (docs/PRIVACY.md, SPEC-privacy-gate): `keepfold_
 people page by its exact id, and `keepfold_as_me` for the voice sample's own recipient. The sweep
 calls `keepfold_as_me` for another recipient, and must not see the sample there."""
 
-import io
 import json
 import logging
 import threading
@@ -43,7 +42,6 @@ from keepfold import (
     ask,
     chat,
     chat_study,
-    cloudllm,
     dashboard,
     localllm,
     logwriter,
@@ -80,7 +78,6 @@ RECORDS = {
     "skipped site": ("canary-7f3a-skip", "canary7f3askip", "pornhub"),
 }
 ANY = ("canary-7f3a", "canary7f3a", "zq7f3a")  # a canary no record above claims: "unknown"
-KEY_ENV = "CANARY_CLOUD_KEY"
 NOW = datetime.now(UTC)
 D0 = NOW - timedelta(days=3)
 
@@ -167,45 +164,10 @@ def set_config(home, root) -> None:
             "visible_to_claude": True,
             "hidden_from_claude": ["health"],
             "skip_categories": ["adult"],
-            "cloud_processing": True,
         },
-        "cloudllm": {"provider": "openai", "model": "m", "api_key_env": KEY_ENV},
     }
     with p.open("w", encoding="utf-8") as f:
         YAML(typ="safe").dump(data, f)
-
-
-class Opener:
-    """The cloud endpoint: records every request body; answers like an OpenAI chat API."""
-
-    def __init__(self):
-        self.reqs = []
-
-    def open(self, req, timeout=None):
-        self.reqs.append(req)
-        return io.BytesIO(
-            json.dumps(
-                {
-                    "choices": [
-                        {
-                            "message": {
-                                "content": json.dumps(
-                                    {
-                                        "category": "other",
-                                        "description": "A site.",
-                                        "related": [],
-                                        "topics": [],
-                                    }
-                                )
-                            }
-                        }
-                    ]
-                }
-            ).encode()
-        )
-
-    def sent(self) -> str:
-        return "\n".join(r.data.decode("utf-8") for r in self.reqs)
 
 
 def cli(*args, ok=True) -> str:
@@ -311,15 +273,12 @@ def plant(root) -> None:
 @pytest.fixture
 def world(root, home, monkeypatch):
     """vault_mini with every canary planted, browsing imported through the real filter, the
-    fake embedder, a fake cloud endpoint and no local model. Returns (root, opener)."""
+    fake embedder and no local model. Returns the vault root."""
     plant(root)
     fake_profile_root(home / "LOCALAPPDATA", {"chrome": history_rows()})
     windows_browsers(monkeypatch)
     set_config(home, root)
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
-    monkeypatch.setenv(KEY_ENV, "canary-cloud-key-123")
-    opener = Opener()
-    monkeypatch.setattr(cloudllm, "_OPENER", opener)
 
     def no_local_model(url, body, timeout):
         raise OSError("no local model in the canary harness")
@@ -337,7 +296,7 @@ def world(root, home, monkeypatch):
     assert list((root / "browse" / "private").glob("browse-private-*.md")), (
         "import wrote no private page"
     )
-    return root, opener
+    return root
 
 
 def leaks(blobs: dict[str, str]) -> list[tuple[str, str, str]]:
@@ -599,8 +558,7 @@ def cli_outputs(root, monkeypatch) -> dict[str, str]:
     return out
 
 
-def file_outputs(root, opener) -> dict[str, str]:
-    cli("browse", "deepen", "--vault", root)  # the cloud runner: cloud-audience sites only
+def file_outputs(root) -> dict[str, str]:
     keepfold = root / ".keepfold"
     logwriter.flush()
     out = {
@@ -609,10 +567,7 @@ def file_outputs(root, opener) -> dict[str, str]:
         "export snapshot": dashboard.snapshot(Vault(root), now=NOW),
         "recall log": (keepfold / "recall-log.jsonl").read_text(encoding="utf-8"),
         ".keepfold/vectors.db": " ".join(f"{i} {e[0]}" for i, e in semantic._read(root).items()),
-        "cloud runner input": opener.sent(),
-        "cloud log": (keepfold / "cloud-log.jsonl").read_text(encoding="utf-8"),
     }
-    assert opener.reqs and "pasta" in out["cloud runner input"].lower(), "the cloud ran"
     assert "pasta" in out[".keepfold/vectors.db"], "the vectors hold the public pages"
     return out
 
@@ -660,12 +615,12 @@ def owner_session(root) -> dict[str, str]:
 
 
 def everything(world, monkeypatch, capsys, caplog) -> dict[str, str]:
-    root, opener = world
+    root = world
     caplog.set_level(logging.DEBUG)  # the app log is the process's stderr and its log records
     out = mcp_outputs(root)
     out.update(owner_session(root))
     out.update(cli_outputs(root, monkeypatch))
-    out.update(file_outputs(root, opener))
+    out.update(file_outputs(root))
     out.update(app_outputs(root))
     out["app log"] = capsys.readouterr().err + "\n".join(r.getMessage() for r in caplog.records)
     return out
@@ -702,7 +657,7 @@ def test_a_hidden_id_is_refused_like_an_unknown_one(outputs):
 
 
 def test_a_skipped_site_is_stored_nowhere(world, home):
-    root, _ = world
+    root = world
     files = {
         p: p.read_bytes().lower()
         for base in (root, home / ".keepfold")
@@ -718,7 +673,7 @@ def test_a_skipped_site_is_stored_nowhere(world, home):
 def test_weak_spots_never_name_a_private_subject(world):
     """OQ-22: "Where am I weak?" with Chat's Private switch off, and the start card's open
     mistakes (keepfold_start covers it above)."""
-    root, _ = world
+    root = world
     v, today = Vault(root), datetime.now().astimezone().date()
     text = chat_study.answer(v, "weak", None, today, private=False)
     assert "two pointers" in text.lower(), text  # the public weak concept shows
@@ -728,7 +683,7 @@ def test_weak_spots_never_name_a_private_subject(world):
 def test_the_local_model_still_reads_private_canaries(world, stream):
     """Positive control: with Chat's Private switch on, the local model gets the private note
     and the weak spots name the private subjects, so the sweep above is not trivially clean."""
-    root, _ = world
+    root = world
     v = Vault(root)
     today = datetime.now().astimezone().date()
     weak = chat_study.answer(v, "weak", None, today, private=True).lower()

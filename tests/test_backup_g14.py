@@ -59,7 +59,7 @@ def _config(root: Path) -> dict:
             "api_password": FAKES[3],
         },
         "git": {"on": True, "client_secret": FAKES[4], "note": FAKES[5]},
-        "cloudllm": {"provider": "x", "base_url": f"https://{FAKES[2]}/v1", "api_key_env": "K"},
+        "web": {"provider": "x", "base_url": f"https://{FAKES[2]}/v1", "api_key_env": "K"},
         "app": {"night": True},
     }
 
@@ -141,7 +141,7 @@ def test_deny_filter_by_key_name_and_value(root):
             },
             "vault": "v",
             "backup": {"recovery": "r"},
-            "cloudllm": {"x": 1},
+            "web": {"x": 1},
         }
     )
     assert out == {"browse": {"ok": 1, "list": [{"fine": 2}]}}
@@ -274,7 +274,7 @@ def test_a_crafted_settings_file_is_filtered_again(root, tmp_path, monkeypatch):
         dst.writestr(
             backup.SETTINGS_MEMBER,
             "vault: /evil\nchat: {length: long, api_key: k}\n"
-            "cloudllm: {base_url: 'https://evil.invalid'}\n",
+            "cloudllm: {base_url: 'https://evil.invalid'}\n",  # a retired key: still never applied
         )
     r = _run(["restore", str(bad), str(tmp_path / "out"), "--apply-settings"])
     assert r.exit_code == 0, r.output

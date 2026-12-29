@@ -33,7 +33,6 @@ from keepfold import pkgforward
 from keepfold.app import actions, status  # noqa: F401  (tests patch server.actions)
 from keepfold.app.routes._common import (  # noqa: F401  (re-exported: `server.Busy` and the rest)
     CAPTURE_MAX,
-    CLOUD_FIELDS,
     DRY_IDLE_S,
     IMPORTS,
     PAGE_ROWS,
