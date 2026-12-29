@@ -782,3 +782,5 @@ nDCG@10 from search alone, unless the row says otherwise. `bm25` is words only (
 | Six new languages together | romanised only | Fast | nDCG@10 | 0.238 | same |
 
 Row count: 28 (the Urdu row appears twice because the recall@5 figure is a different metric).
+
+**Re-measure on 29 Dec 2026 (evening, box loaded: whole-PC load 46.5% mean).** The same `scripts/bench_cold.py` with 12 processes per variant, a copy of the pinned snapshot in a throwaway home: import `keepfold.semantic` 795 ms, model load 1,093 ms (p95 1,166), first embed 10 ms, total 1,899 ms, peak 236 MB for `_Light`; the `fastembed` variant 3,523 ms to load and 262 MB. FastEmbed's 0.47 s is not reached (ledger L42; see `ideas-1.0.md`, "L42"). Still not a quiet-box figure.

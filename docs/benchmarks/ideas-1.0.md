@@ -1274,6 +1274,30 @@ heldout set.
 - Limits: one run per cell (pass^5 inside it); W's gain is 5 questions in the held-out worlds, so the
   interval is wide (+1.39 to +6.25 pt on 36 worlds); aggregates only, no bench text is kept here.
 
+### E-S10b bar 5, arm W timing (29 Dec 2026, evening; loaded box, provisional)
+
+Verdict: **bar 5 met by the letter, provisional** (prereg `docs/benchmarks/prereg/E-S10b.md` on `lead/s10`: prime and recall p95 up no
+more than 5% with W on). `prime` +3.7%, `recall` -2.9% (medians of 3 rounds). Two limits keep it provisional:
+the box was loaded (whole-PC load 35% before the run, 54% mean during it; the Claude app's own processes hold the PC at 25 to 50%, so
+the 15% gate could not be met and the lead set an average under 35% over 60 s), and the vault has no chat page with a pasted quote, so
+W's own path (`anchor._chat_lines`, run only for an outside claim) is barely exercised: this measures W's cost on a vault where it
+has nothing to do. The anchor's cost with real outside claims is `tests/test_anchor_perf.py` (2.51 ms median, 10.66 ms p95 per recall at 10k pages, 29 Dec perf run), measured with W off.
+
+Method: tree `lead/s10` at 405384eb9 (W = `anchor.OWN_TEXT_ARM`, set in the process, nothing written to the config),
+`compileall` on `src` first, both bench locks held. The 50,000-page E-LAT vault, Fast on with the random-vector embedder
+(as `scripts/s18_timing.py`), the 50 validation queries, one process, per query and per call the two arms in turn with an untimed
+filler call before each timed one, the order flipped each round, 3 rounds (150 samples per cell).
+
+| call | p95 per round, base (ms) | p95 per round, W (ms) | median of rounds, base / W | change | pooled p95 base / W | p50 base / W |
+|---|---|---|---|---|---|---|
+| `keepfold_prime` | 604.0, 480.4, 555.6 | 630.6, 533.4, 575.9 | 555.6 / 575.9 ms | +3.7% | 605.4 / 630.6 ms (+4.2%) | 232.1 / 222.4 ms |
+| `keepfold_recall` | 301.0, 374.1, 307.1 | 276.3, 376.5, 298.1 | 307.1 / 298.1 ms | -2.9% | 331.2 / 344.3 ms (+4.0%) | 125.2 / 124.0 ms |
+
+The query bootstrap (10,000 draws, seed 0, per-query means over the rounds) puts the p95 ratio change between -12.7% and +22.5% for prime and
+between -23.0% and +5.3% for recall: the box's spread (one round's prime p95 ranges 480 to 604 ms in the same arm) is larger than the 5% bar,
+so this cannot show a 5% cost either way. The prime p95 here is about twice the 268.8 ms of the quiet E-LAT reference because of the load. W stays off until a
+quiet run and a vault with chat pastes (for instance the S10 worlds' own latency rows) confirm it.
+
 ## L41 (X3.4): MemLife forms, pinned dates, per-form intervals. No drift; per-form intervals now reported
 
 Pre-registration: `docs/benchmarks/prereg/L41.md` (commit `e2f901fb`, before any score). Script:
@@ -1420,7 +1444,7 @@ prereg (LIFEFIX). Harness `scripts/bench_lifecycle.py --runs 5`, 7 worlds, 214 q
 | 3 | item flips (5/5 in current, less in slot), 214 items x 2 models | | none | PASS (no item lost a single run either) |
 | 4 | `bench_abstain.py --run bench --models bm25`, 1,082 rows | | 0 verdict flips | PASS (every field equal except the timing fields) |
 | 4 | MemLife no-change guard (36 worlds, bm25 and Fast) | | not run | pending (stopped after bar 1 failed) |
-| 5 | timing (both bench slots) | | | pending quiet run |
+| 5 | timing (both bench slots), Fast-on prime p95 <= 282 ms and < 300 ms; recall p95 within +5%; //tag hook within test_budgets | prime p95 362.6 ms, recall p95 265.9 ms | prime p95 336.0 ms, recall p95 299.4 ms; test_budgets 5 passed | FAIL by the letter (prime above 282 and 300; recall +12.6%); box loaded, see "Bar 5 timing" below |
 
 Items that moved, bm25: `w6-sup-01`, `-02`, `-04`, `w6-cas-01`, each 0/5 -> 5/5. On Fast no item moved.
 Expected-not-bar: `w6-cas-01` 0/5 -> 5/5 on bm25 (met; already 5/5 on Fast), `w6-cas-02` stays 0/5 on
@@ -1435,6 +1459,44 @@ as apart already).
 Wall times: lifecycle current bm25 403 s, Fast 485 s; slot bm25 395 s, Fast 389 s; abstain current
 110 s, slot 130 s (timing numbers are not bar 5: the PC was busy). Raw files: `.bench/results/` of each
 worktree (git-ignored).
+
+### Bar 5 timing (29 Dec 2026, evening; loaded box, provisional)
+
+Verdict: **FAIL by the letter, on a loaded box.** Fast-on prime p95 of `slot` is 336.0 ms (bars: <= 282 and
+< 300) and `recall` p95 is +12.6% over `current` (bar: +5%). The `//tag` hook line holds: `tests/test_budgets.py`
+passes 5 of 5 on both trees. The box was not quiet (whole-PC load 34 to 49% before each run; the Claude app's
+own processes held it at 25 to 50%, so the lead moved the gate from 15% to an average under 35% over 60 s;
+runs that did not reach it after 2 minutes ran anyway, and the load is written next to each row), so no
+number below is a quiet-box number.
+
+Arms: `current` = commit 0b69cd2a6, `slot` = `lead/factslot` a1aacdb38 (the prereg's two arms; neither tree has the
+later PERFREG or PRIMEFALSE changes, so these numbers are not the main-branch ones). Method (driver
+outside the repo, built on `scripts/bench_elat.py`): the 50,000-page E-LAT vault, Fast on with the random-vector
+embedder (`bench_scale_env.FastEmbed`, the store's cost, as the 268.8 ms reference run), built once per tree and
+opened in place; the 50 validation queries; per query `keepfold_prime`, an untimed filler `recall`, then
+`keepfold_recall(limit=8)`; one pass per fresh process, 3 processes per arm, interleaved
+(cur, slot, slot, cur, cur, slot); `compileall` on `src` of each tree first; both bench locks held. p95 =
+the 47th of 50 sorted values (the `bench_elat` formula).
+
+| call | arm | p95 per process (ms) | median of 3 | p50 per process (ms) | load during the 3 runs (mean) |
+|---|---|---|---|---|---|
+| prime | current | 318.1, 362.6, 373.0 | 362.6 | 165.8, 161.2, 158.7 | 38.4, 36.1, 49.5% |
+| prime | slot | 294.2, 336.0, 350.7 | 336.0 | 158.8, 174.7, 171.4 | 45.8, 45.9, 45.8% |
+| recall | current | 262.0, 280.4, 265.9 | 265.9 | 128.7, 125.0, 123.4 | same runs |
+| recall | slot | 299.4, 304.9, 295.8 | 299.4 | 131.8, 130.6, 131.8 | same runs |
+
+- Prime: `slot` is 0.927 of `current` (-7.3%), so the change adds nothing to prime here. The absolute bar
+  cannot be read on this box: `current` itself reads 362.6 ms, against 268.8 ms on the earlier quiet run of a
+  different tree. By the letter it is a FAIL, and it would have failed with `current` too.
+- Recall: `slot` is 1.126 of `current` (+12.6%), and p50 is +5.4% (131.8 against 125.0 ms). The three per-process
+  p95s of `slot` (296 to 305) all sit above the three of `current` (262 to 280), so this is not one noisy process,
+  but the box was loaded and 3 processes are few. The `slot` diff touches the page reader and the prime lines
+  (`tools/read/page.py`, `prime/claimlines.py`, `tools/prime.py`), no recall file, so the cause is unknown. A quiet
+  rerun, or a profile of `keepfold_recall` on both trees, would say whether the +12.6% is real.
+- Hook: `uv run pytest tests/test_budgets.py -p no:xdist -m ""` on both trees, 5 passed each (import budget of the
+  prime hook and of a `//pref` tag included; the test checks imports, not seconds, so there is no hook time here).
+- What this does not settle: the slot rule is not in main; bars 1 and 4 already failed or were not run, so this
+  does not change the FACTSUP decision.
 
 ## LIFEBENCH results (prereg docs/benchmarks/prereg/LIFEBENCH.md)
 
@@ -1456,3 +1518,68 @@ Changed items, bge-small: the same 11 as bm25, plus w6-cas-02 (0 to 5).
 - Per the prereg, the lifecycle headline is reported with and without these items: the gain is the artefact removal, not a product gain.
 
 Raw outputs: the two runs wrote their result files into the worktree's results folder (not committed); the per-item comparison script is kept outside the repo.
+
+## EMBEDPERF confirm run: the shipped A1 + `BATCH` 16 against A0 (29 Dec 2026, evening, loaded box)
+
+Verdict: **PASS on the memory bar, provisional on a loaded box** (prereg `docs/benchmarks/prereg/EMBEDPERF.md`: PASS = chunks/s >= 2.0x A0, or
+peak MB <= 0.70 x A0). Peak is **0.342 x A0** (644 MB against 1,882 MB); speed is 1.32 x A0, short of 2.0 x, which the OR does not need. Every stored
+vector equals A0's (max abs difference 0.0, 550 x 384, six runs against A0 run 1; limit 1e-6). This is the confirm run that the run sheet asked for, because the
+earlier A2 figures (1.27 x, 0.342 x) were taken on the A3 tree (packed tails), which was then removed.
+
+Arms: A0 = commit 527bd6983 (before the EMBEDPERF change), F = `lead/embedfinal` aacef9a5a (A1 length-sorted head windows, `vector_fill.BATCH` 16, no packed
+tails; not yet merged to main, which still has A3 and `BATCH` 64). Method as the earlier EMBEDPERF run: the L48 fixture (`scripts/exp_l48_chunks.py`, seed 0, 550
+chunks, export sha256 7826ee2c...), the product loader (`model_load._text_embedding` giving `_Light`, asserted per run) on the clean copy of the pinned bge-small snapshot,
+a driver outside the repo, `compileall` on `src` of both trees first, 3 fresh-process runs per arm interleaved (A0, F, A0, F, A0, F), both bench locks held. Chunks/s = 550 / embed
+phase (model load apart); peak = `PeakWorkingSetSize` after embedding.
+
+| run | arm | embed s | chunks/s | peak MB | load before (60 s mean) | load during (mean, max) |
+|---|---|---|---|---|---|---|
+| 1 | A0 | 111.7 | 4.92 | 1,882.9 | 41% | 71%, 100% |
+| 1 | F | 79.9 | 6.89 | 644.1 | 27% | 58%, 87% |
+| 2 | A0 | 105.3 | 5.22 | 1,882.4 | 48% | 61%, 97% |
+| 2 | F | 93.3 | 5.90 | 644.1 | 35% | 76%, 100% |
+| 3 | A0 | 105.2 | 5.23 | 1,881.8 | 40% | 57%, 74% |
+| 3 | F | 79.3 | 6.94 | 643.0 | 34% | 52%, 85% |
+
+Medians of 3: A0 5.22 chunks/s, 1,882 MB; F 6.89 chunks/s, 644 MB; speed 1.318 x, peak 0.342 x. Per pair the speed ratio is 1.40, 1.13 and 1.33 (the 1.13 pair is the one where F's
+run met a 76% load). The load column is the whole PC and includes the embedding itself (onnxruntime uses every core); "before" is the mean of the 12 samples (5 s) ahead of the run. The
+Claude app's own processes hold the PC at 25 to 50%, so the 15% gate could not be met; the lead set an average under 35% over 60 s, and a run that did not reach it after 2 minutes ran anyway.
+A0 reads 5.22 chunks/s here against 6.11 on the quiet run of 29 Dec morning: the load costs 12 to 15% on both arms (F 6.89 against 7.79 for A2). The peak does not move with load and is the figure to trust; the speed gain
+is real in direction (F faster in all three pairs) but its size is provisional. Same caveat as before: the vector check compares rows in the order `semantic.vectors` returns them, ids not compared.
+
+## L42: embedder cold start against FastEmbed's 0.47 s (29 Dec 2026, evening, loaded box): FAIL on the load step, 1,093 ms against 470 ms
+
+Verdict: **FAIL by the letter** (ledger L42 and `PLAN-1.0-STUDENT-AND-BUSINESS.md` line 233: "match" FastEmbed's 0.47 s cold start, 185 MB): Keepfold's `_Light` loader takes **1,093 ms** (median) to load the Fast model in a
+fresh process, 2.3 x the figure, and peaks at **236 MB** working set, against 185 MB. The whole cold start (import `keepfold.semantic`, load, first embed) is 1,899 ms. On this loaded box, not quiet; the
+bench's own `fastembed` variant measured on the same box reads 3,523 ms to load, so the 0.47 s of the outside source is not reproduced by fastembed here either (it is not stated what that source timed).
+
+One measurement of 12 fresh processes per variant, `scripts/bench_cold.py --home <throwaway home> --runs 12` (variants alternate; the throwaway home holds a copy of the pinned bge-small snapshot under `.keepfold/models`, nothing is
+downloaded; the bench sets the process's own HOME for its children, the real home is not read). Box: 16 logical cores, 38% busy over the run (whole-PC mean 46.5%, max 85%, 35% before the run), `compileall` on `src`, both bench locks held.
+
+| variant | import `keepfold.semantic` ms | model load ms | first embed ms | total ms | peak working set MB |
+|---|---|---|---|---|---|
+| `fastembed` loader (old) | 756 / 833 | 3,523 / 3,881 | 12 / 27 | 4,293 / 5,066 | 262 / 262 |
+| `_Light` (shipped) | 795 / 840 | 1,093 / 1,166 | 10 / 31 | 1,899 / 2,012 | 236 / 236 |
+| `_Light`, ENABLE_EXTENDED (not used) | 764 / 801 | 989 / 1,078 | 50 / 106 | 1,819 / 1,883 | 236 / 236 |
+
+(median / p95 over 12.) The load is session creation and onnxruntime's import (the profile in `search.md`, "Embedder cold start": import 350 to 430 ms, files and session 390 to 490 ms on an earlier busy box); the 11 Dec table read 907 ms for the load on a
+78%-busy box, so the quiet-box figure is likely nearer 700 to 900 ms than 470 ms. A quiet rerun is still owed for the absolute number; the ratio to the old loader (0.31 x) is the stable result.
+
+## L50: first run under 90 seconds on a fresh install (29 Dec 2026, evening, loaded box): PASS for the measured steps, download not measured
+
+Verdict: **PASS on the steps that could be timed offline: 20.6 s** for install plus setup plus the first answer, against the 90 s bar (ledger L50, Gemini review item 23). **Not measured: any download** (Python, packages, the 65 MB search model),
+because none was authorised for this run; a real first install adds the network time of those, so 20.6 s is a lower bound, not the whole first-run time.
+
+What was timed (one run, a fresh `uv` virtual environment under a temp folder, whole-PC load 35% before it and 67% during it: the run is 20 s, 4 load samples):
+
+| step | seconds |
+|---|---|
+| fresh venv + wheel build + the locked dependencies installed from the warm uv cache (`uv sync --frozen --no-dev --no-editable --offline`) | 2.1 |
+| `keepfold setup --yes --no-model --no-desktop --no-code --vault <copy of tests/fixtures/vault_mini>` (vault upgrade to format 1 with its backup, privacy text, checks) | 11.0 |
+| first `keepfold recall "two pointers"` (keyword mode, returned keyword and linked hits) | 7.1 |
+| total | 20.6 |
+
+How the throwaway home was made without touching HOME: the tests patch `Path.home` and the home variables inside the test process (`tests/conftest.py`, fixture `home`); `keepfold demo` does the same in its own process (`cli/demo.py`, `own_home`: only
+`Path.home` is patched, the environment is left alone). The run uses a 6-line launcher, outside the repo, that patches `Path.home` to a folder under `D:/tmp/pt` and then calls `keepfold.entry.main()`; it sets no HOME or USERPROFILE, and APPDATA and LOCALAPPDATA point at
+empty folders in the same temp home for that process only. `--no-model`, `--no-desktop` and `--no-code` keep setup from fetching the model or editing the Claude configs. The recall ran without the Fast model (the model is not set up), so the search time with the model
+is not in this number; the model's own cold start is L42 (1.9 s). Not checked: whether any child process `setup` starts read the real home; the real `~/.keepfold` was not opened or listed.
