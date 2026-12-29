@@ -508,6 +508,10 @@ THREADS = {
         "gpu/client.py",
         "lambda: box.append(p.stdout.readline())",
     ): "reads the GPU child's hello so the handshake can time out (R64); killed on a timeout",
+    ("remote/relay.py", "read"): "reads the client's lines for its first request so the proxy can "
+    "answer it with the reason there is no server; the caller waits at most ANSWER_WAIT_S",
+    ("remote/transport.py", "self._drain"): "keeps the last lines of the ssh child's stderr, so a "
+    "full pipe never stalls the child and a failure can say why",
 }
 
 
