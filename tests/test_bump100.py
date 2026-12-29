@@ -47,8 +47,12 @@ def tracked_with_version():
 
 def test_every_file_with_the_version_is_covered():
     covered = {rel for rel, _, _ in bump100.SITES}
-    # docs/benchmarks and docs/design are dated records, not the shipping version
-    stray = {h for h in tracked_with_version() - covered - BY_HAND if not h.startswith("docs/")}
+    # docs/ holds dated records and tests/fixtures sample data, not the shipping version
+    stray = {
+        h
+        for h in tracked_with_version() - covered - BY_HAND
+        if not h.startswith(("docs/", "tests/fixtures/"))
+    }
     assert not stray, f"bump100.py misses {sorted(stray)}"
     assert covered <= tracked_with_version(), "a SITES file no longer carries the version"
 
@@ -77,6 +81,10 @@ def copy_sites(tmp_path):
         dest = tmp_path / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, dest)
+    # the checkout may already be bumped to 1.0: put the beta wording back in the copy
+    for rel, beta, stable in bump100.STABLE_FLIPS:
+        text = (tmp_path / rel).read_text(encoding="utf-8")
+        (tmp_path / rel).write_text(text.replace(stable, beta), encoding="utf-8", newline="")
 
 
 def test_one_point_zero_flips_the_classifier_and_the_readme_opening(tmp_path):
