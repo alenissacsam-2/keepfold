@@ -241,6 +241,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold sync setup\|now\|status\|resolve\|accept-clock` and `keepfold devices pair\|approve\|join\|list\|revoke` | Keep a second computer in step ([Sync](#sync-between-your-computers)) |
 | `keepfold sync usb setup` | Make a Keepfold Sync folder on a USB drive and turn sync on for this computer |
 | `keepfold sync git setup <remote>` | Use a private git repository to carry the encrypted sync files |
+| `keepfold remote join\|leave\|status\|test\|app` | Use a Keepfold vault on your own server from this computer's AI apps: join (with a dry run and a backup of each file), undo with leave, check with status and test, open the server's app through a tunnel ([REMOTE](REMOTE.md)) |
 | `keepfold sync lan on\|off\|peer` | Sync with your computers on the same network: let them sync with this one, stop answering, or remember another computer's address |
 | `keepfold sync serve` | Answer your paired computers on this network until Ctrl-C |
 | `keepfold devices pair-window [--minutes N]` | On the first computer: let a new computer on this network ask to join |
@@ -341,6 +342,8 @@ Keepfold does not encrypt your notes folder; your computer's disk encryption doe
 Keepfold asks the operating system once and keeps the answer for ten minutes, because the Windows check takes a few seconds. `keepfold doctor` asks again each time it runs.
 
 ### Running Keepfold on a server you reach over SSH
+
+To connect this computer's AI apps to a server, run `keepfold remote join me@my-vps`. It shows the plan first and backs up each file it changes. [REMOTE.md](REMOTE.md) has the steps, the labels and the limits.
 
 When `keepfold mcp` (or `keepfold app`) starts inside an SSH session, Keepfold checks the disk once, at start. If the disk under the notes folder is not encrypted, or cannot be read, it does not start: it prints one line on stderr that says why and names the fix (LUKS), and exits with an error. Nothing is printed on stdout, so an AI app sees a server that failed to start. A start on your own computer, without SSH, is never checked.
 
