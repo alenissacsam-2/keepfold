@@ -416,6 +416,8 @@ THREADS = {
     ("tui/boot.py", "self._run"): "the shell's start-up steps (config, hub, vault, home data), "
     "one daemon thread so the intro draws while they run; they read, plus the one-time vault "
     "format upgrade, which quit waits for",
+    ("tui/jobs.py", "self._run"): "the shell's child commands and quick capture, one daemon "
+    "thread each so the screen keeps drawing; the result returns to the loop's own thread",
     ("app/desktop/hotkeys.py", "self.loop"): "the global hotkey's message loop",
     ("app/desktop/caption.py", "run"): "the title bar's colour fade, timed to the theme wash",
     ("app/desktop/window.py", "self.hide"): "hides the window off the window toolkit's thread",

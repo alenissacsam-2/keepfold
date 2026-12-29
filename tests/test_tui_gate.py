@@ -186,10 +186,3 @@ def test_keepfold_shell_starts_forced_with_no_motion(home, monkeypatch):
     result = CliRunner().invoke(cli_app, ["shell", "--no-motion"])
     assert seen == {"force": True, "no_motion": True}
     assert result.exit_code == 0
-
-
-def test_the_placeholder_prints_the_help_and_exits_zero(home, capsys):
-    with pytest.raises(SystemExit) as stop:
-        tui_app.main()
-    assert stop.value.code == 0
-    assert "Usage" in capsys.readouterr().out
