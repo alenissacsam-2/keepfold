@@ -934,6 +934,16 @@ def test_a_grade_the_day_it_was_taught_is_never_easy(log):
     assert warm.interval_days < cold.interval_days
 
 
+def test_the_warm_day_cap_lifts_the_next_day(log):
+    """E2.2: taught on day 1 and graded sure-correct the same day is capped below Easy; the
+    same grade on day 2 is Easy again, so it matches a concept never taught at all."""
+    taught(log, "w", 1, minute=0)
+    add(log, 2, object="concept:w", verdict="correct", confidence=4)
+    add(log, 2, object="concept:c", verdict="correct", confidence=4)
+    w, c = (states(log, "2026-11-02")[0][k] for k in ("w", "c"))
+    assert w.interval_days == c.interval_days
+
+
 # ---- L30: a concept reads Solid only while its changed-form probe is not missed ------------
 
 
