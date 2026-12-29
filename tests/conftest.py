@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import zlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -141,6 +142,11 @@ FIXTURES = Path(__file__).parent / "fixtures"
 CONTRACT = "# Teaching contract\n\n- Ask before you teach.\n- Keep **answers** short — ✓\n"
 
 
+def shard_of(nodeid: str, total: int) -> int:
+    """1-based shard of a test: a stable hash of its FILE, so loadgroup groups and module fixtures stay together."""
+    return zlib.crc32(nodeid.split("::")[0].encode()) % total + 1
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config, items):
     """Timing benchmarks need the machine to themselves: under `-n` the other workers load every
@@ -151,6 +157,12 @@ def pytest_collection_modifyitems(config, items):
     the group was spread over every worker and four WebGL Chromes loaded the runner at once: the
     brain tests ran past their 120 s watchdog one after the other (CI run 49104426738, Windows).
     Here the suffix xdist meant to add is written where pytest 9.2 reads it."""
+    spec = config.getoption("shard")
+    if spec:  # `--shard=I/N` (CI splits the suite over N jobs); unset keeps every test
+        i, n = (int(x) for x in spec.split("/"))
+        keep = [it for it in items if shard_of(it.nodeid, n) == i]
+        config.hook.pytest_deselected(items=[it for it in items if it not in keep])
+        items[:] = keep
     if os.environ.get("PYTEST_XDIST_WORKER"):
         skip = pytest.mark.skip(reason="timing benchmark: run alone with uv run pytest -m perf")
         for item in items:
@@ -233,6 +245,7 @@ def _clear_prefetch() -> None:
 
 def pytest_addoption(parser):
     g = parser.getgroup("keepfold gates")
+    g.addoption("--shard", metavar="I/N", default="", help="run only shard I of N (by test file); CI splits the suite")
     g.addoption(
         "--gate-report",
         metavar="PATH",

@@ -3,7 +3,7 @@ name: Full suite
 # The whole suite (slow tests included), the business package's tests and ruff, on Windows, Linux
 # and macOS: weekly and on dispatch. ci.yml runs only the quick loop (-m "not slow"). A release
 # publishes only after a green run of this workflow on the release commit (publish.yml).
-# Each job uploads its junit xml as the artifact junit-<os>. No secrets: tests use only
+# Each OS runs as 3 shards (by test file, tests/conftest.py --shard); each job uploads its junit xml as the artifact junit-<os>-<shard>. No secrets: tests use only
 # tests/fixtures/ and temp folders.
 on:
   schedule:
@@ -15,13 +15,14 @@ permissions:
 
 jobs:
   full:
-    name: full (${{ matrix.os }})
+    name: full (${{ matrix.os }}, ${{ matrix.shard }}/3)
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
+        shard: [1, 2, 3]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+    timeout-minutes: 120  # a third of the 50-90 min whole suite, plus the ee/sdk tests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,13 +32,13 @@ jobs:
       - run: uv run ruff check
       # the core suite without the business package installed, as ci.yml runs it (the browser
       # tests of the new build are in it, grouped on one worker by `xdist_group("browser")`)
-      - run: uv run pytest -n auto --dist loadgroup -q --junitxml=junit/core.xml
+      - run: uv run pytest -n auto --dist loadgroup -q --shard=${{ matrix.shard }}/3 --junitxml=junit/core.xml
       # the business package's tests, as its README runs them; --all-packages installs it
       - if: ${{ !cancelled() }}
-        run: uv run --locked --all-packages pytest ee/keepfold_business/tests sdk/python/tests -n auto --dist loadgroup -q --junitxml=junit/ee.xml
+        run: uv run --locked --all-packages pytest ee/keepfold_business/tests sdk/python/tests -n auto --dist loadgroup -q --shard=${{ matrix.shard }}/3 --junitxml=junit/ee.xml
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: junit-${{ matrix.os }}
+          name: junit-${{ matrix.os }}-${{ matrix.shard }}
           path: junit/
           if-no-files-found: warn
