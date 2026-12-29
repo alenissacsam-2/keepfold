@@ -35,6 +35,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - `keepfold devices pair --lan` without `--host` looks for the window by broadcast, and says so when it turns looking for your computers on. To turn it off again, run `keepfold sync lan discover off` (`on` turns it back on), or use the switch on the Devices page.
 - The Devices page has "How your computers meet": the same network (a switch and the pairing window), a USB drive, the sync folder and a git remote, with one Sync now for all of them. When a computer on your network gets no answer, it says "Windows may be blocking it".
 - Reaching a computer on your network that is asleep or gone gives up after 3 seconds, and the sync report says so.
+- The keepfold shell: typing `keepfold` alone in a terminal opens a full-screen view with six tabs (F1 to F6: Home, Today, Search, Brain, Hub, Settings) and slash commands (`/recall`, `/add`, `/study`, `/search`, `/status`, `/doctor`, `/setup`, `/hub`, `/app`, `/help`, `/quit`). `shell.open: help` or `KEEPFOLD_NO_SHELL=1` keeps the old help; `shell.intro`, `shell.motion` and `shell.colour` calm it, and NO_COLOR turns colour off. Without a terminal, under TERM=dumb, in CI or with a Windows screen reader, bare `keepfold` prints the help. The Hub tab is not ready yet. Guide: "The keepfold shell".
 
 ### Changed
 

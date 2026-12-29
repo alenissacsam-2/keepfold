@@ -43,6 +43,37 @@
 - `README.md`, `LICENSE` (MIT), `SECURITY.md` (private vulnerability reporting), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1; reports go through SECURITY.md's private route), `CODE_SIGNING.md` (SignPath Foundation code signing policy, roles as owner placeholders; the installer is not signed yet), `.gitignore`, `.gitattributes`: repo basics
 - `.python-version`: interpreter pin (3.14) for uv
 - `src/keepfold/`: the Python package; one module per core concern plus the `cli/` package and `mcp_server.py`; `__main__.py` makes `python -m keepfold` the `keepfold` command (`entry.main`)
+- `src/keepfold/tui/__init__.py`: the terminal shell package (bare `keepfold` and `keepfold shell`); an interface layer, stdlib at import
+- `src/keepfold/tui/app.py`: the shell's `main()`: opens the terminal, plays the intro over the start-up work, unfolds onto Home and runs the loop
+- `src/keepfold/tui/boot.py`: the shell's start-up work, run on a thread while the intro plays
+- `src/keepfold/tui/canvas.py`: the styled grid each frame is drawn on, and the screen that writes it (colour depth from NO_COLOR and `shell.colour`)
+- `src/keepfold/tui/cells.py`: which terminal characters may reach the screen, and how many columns they take
+- `src/keepfold/tui/chrome.py`: the frame around every page: header, tabs, title row, input box, slash popup, status
+- `src/keepfold/tui/commands.py`: the slash command table, fuzzy matching, and running one typed line (child `keepfold` runs, shell actions)
+- `src/keepfold/tui/data.py`: the facts Home shows, as plain data (`home(root, now)`, also `keepfold tui-data --json`)
+- `src/keepfold/tui/fold.py`: the fold transition: a screen creases to its middle and unfolds, or folds out
+- `src/keepfold/tui/gate.py`: whether bare `keepfold` opens the shell or prints the help (terminal, TERM, CI, `shell.open`, screen reader)
+- `src/keepfold/tui/intro.py`: the opening animation, drawn over the real start-up steps
+- `src/keepfold/tui/intro_text.py`: the words the intro shows, as one English table
+- `src/keepfold/tui/jobs.py`: work handed off the draw loop: child `keepfold` runs with a timeout, the detached app, quick capture
+- `src/keepfold/tui/keys.py`: keyboard input as one token per key, on Windows and POSIX; pastes never press Enter
+- `src/keepfold/tui/mascot.py`: the pixel mascot as data (its frames come from `assets/mascot.json`)
+- `src/keepfold/tui/messages.py`: every sentence the shell shows, by id, in English
+- `src/keepfold/tui/overlays.py`: the key list (`?`, `/help`) and the toast, drawn over a page
+- `src/keepfold/tui/prefs.py`: the settings the Settings page edits (`shell:` block, language, edition) and the intro's once-a-day memory
+- `src/keepfold/tui/state.py`: the shell's state (page, input line, transcript, overlay, toast) and how one key changes it
+- `src/keepfold/tui/study.py`: Today's plan read off the draw loop, and Study mode; grades go through `owner_call` as the app's Review does
+- `src/keepfold/tui/term.py`: the terminal itself: alternate screen, hidden cursor, raw input, and putting all of it back
+- `src/keepfold/tui/transcript.py`: the Home transcript: what each typed command printed
+- `src/keepfold/tui/widgets.py`: small drawing helpers shared by the chrome, pages and overlays
+- `src/keepfold/tui/pages/__init__.py`: the six tabs in F-key order (Home, Today, Search, Brain, Hub, Settings)
+- `src/keepfold/tui/pages/base.py`: the page protocol: name, label, F-key, head, hints, tick, keys, draw; `Stub` for a tab not built yet
+- `src/keepfold/tui/pages/home.py`: the Home tab (welcome and the transcript of typed commands)
+- `src/keepfold/tui/pages/today.py`: the Today tab: the plan, a 7-day chart, Study mode
+- `src/keepfold/tui/pages/search.py`: the Search tab: matches as you type, read in a worker, with a preview
+- `src/keepfold/tui/pages/brain.py`: the Brain tab: the topic map and a side panel for the selected topic
+- `src/keepfold/tui/pages/settings.py`: the Settings tab: the setting list, what each choice does, saved to config.yaml
+- `tests/fixtures/tui/`: golden screen text at 120 by 34 (the intro at five times, and Home, Brain, Search, Today and Settings) that `tests/test_tui_*.py` compare against
 - `src/keepfold/syllabus.py` (G28: `keepfold syllabus <file>`: a syllabus .pdf/.docx/.ics/.md/.txt read for topic and dated-assessment proposals, saved as a `syllabus-*` resource the quotes check against, answered in Review through `night.proposals` types `syllabus_topic` and `syllabus_assessment`; `tests/test_syllabus.py`)
 - `src/keepfold/pocket.py` (G27: `keepfold pocket export/import`: the due cards as `Pocket review.md` to answer on a phone, grades back in as `grade` events keyed per export and card; `tests/test_pocket.py`)
 - `src/keepfold/page_history.py` (G29: `keepfold history PAGE [--show REV|--restore REV]`: one page's versions from the vault's git, shown or restored under the vault lock with a restamp and one commit; private browse pages are history off when git leaves them out; `tests/test_page_history.py`)
