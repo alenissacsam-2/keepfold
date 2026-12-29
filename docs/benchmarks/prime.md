@@ -538,3 +538,23 @@ dropping the kept picks.
 
 Limits: a write by another process during one prime is not seen until the call ends; the kept
 picks do not cover edits to files under the vault the judge never reads.
+
+## `pytest -m perf` on main f95303e77, 29 Dec 2026, evening (loaded box): 61 passed, 1 failed, 1 skipped
+
+`uv run pytest -m perf -p no:xdist -q -rA` in a worktree of main at f95303e77, `compileall` on `src` first, both bench locks held, 864 s. The box was not quiet: whole-PC load 48% before it, 50% mean during it
+(max 94%); the Claude app's own processes hold the PC at 25 to 50%, so the lead's gate was an average under 35% over 60 s, which this run did not reach in the 8 minutes it waited.
+
+The three tests that failed earlier the same day under heavier load now pass (`tests/test_prime_perf.py`):
+
+| test | bar | earlier, heavier load | this run |
+|---|---|---|---|
+| `test_core_at_50k_events_with_the_memo_warm` | warm < 250 ms | 352 ms | 96 ms (memo off 394 ms; medians of 11 and 5) |
+| `test_find_after_an_append[10000-60]` | median < 60 ms | 108 ms | median 35 ms, p95 96 ms (20 calls) |
+| `test_find_after_an_append[50000-150]` | median < 150 ms | not reported | median 37 ms, p95 254 ms (20 calls) |
+| `test_full_prime_after_an_append_at_10k` | p95 < 250 ms | 708 ms | median 111 ms, p95 165 ms (20 calls) |
+| `test_core_on_a_vault_the_night_has_loaded` | warm < 250 ms | | 94 ms (median of 10) |
+| `test_core_with_the_view_at_50k_events_after_an_append` | median < 250 ms | | median 22 ms, max 25 ms |
+
+The one failure is `tests/test_cli_contract.py::test_help_prints_within_its_budget`: `keepfold --help` median 1.83 s over 5 runs (1.67, 1.72, 1.83, 1.95, 2.03 s) against the 1.5 s budget. The 29 Dec quiet run read 1.08 s on a
+compiled tree, so this is most likely the load (50% busy, the test starts 5 fresh processes); it is a FAIL by the letter here, not a measured regression. The skip is `tests/test_ann_usearch.py` (the optional `usearch` package is not installed). Other numbers
+the run printed: prefetched prime at 2,000 pages p50 12.2 ms hit and 69.2 ms miss, hook light prime at 5k pages 29 ms (37 ms with Related), anchor cost per recall at 10k pages 2.51 ms median and 10.66 ms p95 with an outside claim (0.25 / 0.32 ms without).
