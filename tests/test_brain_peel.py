@@ -228,13 +228,17 @@ STILL = r"""(async () => {
   await sleep(900);
   out.key = { step: Math.abs(y2 - y1), coast: Math.abs(b.camera.yaw - y2) };
   // a view switch: the camera flies, or it jumps (the scene fades)
+  const c0 = b.camera;
   b.setView('galaxy');
-  await sleep(150);
-  const c150 = b.camera;
+  // the first frame that moves the camera (a flight's first frames, or the jump of the fade): a timer
+  // sleep runs late on a busy runner and by then the flight (600 ms) is nearly over
+  const t0 = performance.now();
+  while (gap(b.camera, c0) === 0 && performance.now() - t0 < 5000) await new Promise(requestAnimationFrame);
+  const cFirst = b.camera;
   await sleep(300);
   const c450 = b.camera;
   await sleep(900);
-  out.view = { early: gap(c150, b.camera), late: gap(c450, b.camera) };
+  out.view = { early: gap(cFirst, b.camera), late: gap(c450, b.camera) };
   return out;
 })()"""
 
@@ -254,4 +258,4 @@ def test_the_3d_scene_is_still_under_reduced_motion(tmp_path, demo_page, reduced
     else:
         assert p["spin"] > 0.01
         assert p["key"]["coast"] > 0.01
-        assert p["view"]["early"] > 0.01  # still flying at 150 ms
+        assert p["view"]["early"] > 0.01  # still flying at its first frame
