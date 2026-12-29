@@ -192,6 +192,8 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     from keepfold import ai_apps
 
     monkeypatch.setattr(ai_apps, "_which", lambda c: None)  # never the real `claude`
+    # the linger and non-interactive PATH rows are Linux-only (tests/test_doctor_server.py has them)
+    monkeypatch.setattr(doctor, "check_server", lambda: [])
     r = run("doctor", "--vault", vault, ok=False)  # no git yet
     assert r.exit_code == 1 and "FAIL  Vault git" in r.output
     run("init", vault)
