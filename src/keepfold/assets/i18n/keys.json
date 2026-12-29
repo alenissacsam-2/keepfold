@@ -10421,15 +10421,6 @@
     ],
     "plural": false
   },
-  "No cloud runs yet.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "No computer here has a pairing window open. Open one on your first computer: Devices > Open a pairing window.": {
     "where": [
       "app"
