@@ -179,19 +179,29 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
         break;
       }
       case 'click': {
-        // the browser hit-tests a running view transition (a theme wash, a fade between places), not the page under it: a click in that time hits nothing, so wait it out as a patient user would
-        try { await ev(`new Promise((r) => { const t0 = performance.now(), h = document.documentElement; const f = () => (!h.dataset.vt || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* not up yet */ }
-        // a dialog or sheet that was just answered keeps its scrim over the page for its exit fade (it takes pointer events until it is gone): a person
-        // clicks the next control after it, so wait it out too (a slow runner reaches this click inside the fade)
-        try { await ev(`new Promise((r) => { const t0 = performance.now(); const f = () => (!document.querySelector('.scrim[data-ending-style]') || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* not up yet */ }
-        // hovering can move things (a hover transition, a list's scroll arrow): measure again once the pointer is there
-        let [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
-        [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
-        await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y);
-        // a click on a place (a cross-fade, Shell.tsx) or on the sidebar's fold (swap.ts) runs inside a view transition: the page changes in its callback, a frame after
-        // the click (a slow runner: well after it), and no document animation shows a transition that has not started. The click is over when the transition is, so
-        // a step that reads the page next sees the new one (a page that is leaving, a new document, answers nothing: ignored).
-        try { await ev(`new Promise((r) => { const t0 = performance.now(), h = document.documentElement; const f = () => (!['screen', 'fold'].includes(h.dataset.vt) || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* navigating */ }
+        const once = async () => {
+          // the browser hit-tests a running view transition (a theme wash, a fade between places), not the page under it: a click in that time hits nothing, so wait it out as a patient user would
+          try { await ev(`new Promise((r) => { const t0 = performance.now(), h = document.documentElement; const f = () => (!h.dataset.vt || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* not up yet */ }
+          // a dialog or sheet that was just answered keeps its scrim over the page for its exit fade (it takes pointer events until it is gone): a person
+          // clicks the next control after it, so wait it out too (a slow runner reaches this click inside the fade)
+          try { await ev(`new Promise((r) => { const t0 = performance.now(); const f = () => (!document.querySelector('.scrim[data-ending-style]') || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* not up yet */ }
+          // hovering can move things (a hover transition, a list's scroll arrow): measure again once the pointer is there
+          let [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
+          [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
+          await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y);
+          // a click on a place (a cross-fade, Shell.tsx) or on the sidebar's fold (swap.ts) runs inside a view transition: the page changes in its callback, a frame after
+          // the click (a slow runner: well after it), and no document animation shows a transition that has not started. The click is over when the transition is, so
+          // a step that reads the page next sees the new one (a page that is leaving, a new document, answers nothing: ignored).
+          try { await ev(`new Promise((r) => { const t0 = performance.now(), h = document.documentElement; const f = () => (!['screen', 'fold'].includes(h.dataset.vt) || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* navigating */ }
+        };
+        await once();
+        // s.until (js): the click should have made it true (a dialog opened). A press that did not land (a control re-drawn between press and release, a toast over it on a slow runner) is made again, up to s.tries (3) times; a click that still did nothing is left to the next step's own wait to report
+        for (let n = 1; s.until && n < (s.tries || 3); n++) {
+          let ok = false;
+          for (let i = 0; i < 60 * patience && !ok; i++) { try { ok = await ev(s.until); } catch (e) { /* navigating */ } if (!ok) await sleep(50); }
+          if (ok) break;
+          await once();
+        }
         break;
       }
       case 'clickxy': await mouse('mouseMoved', s.x, s.y, { button: 'none', clickCount: 0 }); await mouse('mousePressed', s.x, s.y); await mouse('mouseReleased', s.x, s.y); break; // a click at a point (the backdrop: its centre is under the sheet)
