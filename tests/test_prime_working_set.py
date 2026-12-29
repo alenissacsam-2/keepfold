@@ -138,3 +138,30 @@ def test_lately_title_match_is_whole_word(prompt, title, hit):
     from keepfold.textnorm import WORD_RE
 
     assert (not terms(prompt).isdisjoint(WORD_RE.findall(title.lower()))) is hit
+
+
+def test_lately_window_keeps_recent_pages_and_drops_older_ones(root):
+    """X2.11: with a fixed clock, a page touched inside the window is Lately; one just outside
+    it is not. A `touch` log counts like a change."""
+    from datetime import UTC, datetime, timedelta
+
+    from keepfold.mcp_server import Keepfold
+    from keepfold.tools.limits import LATELY_DAYS
+
+    k = Keepfold(Vault(root))
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    k.sessions.clock = lambda: now
+
+    def day(n):
+        return (now - timedelta(days=n)).date().isoformat()
+
+    def change(n, pid):
+        return {"day": day(n), "kind": "change", "payload": {"change": {"id": pid}}}
+
+    evs = [
+        change(LATELY_DAYS + 1, "old"),
+        {"day": day(LATELY_DAYS + 1), "kind": "log", "payload": {"kind": "touch", "ids": ["old2"]}},
+        change(LATELY_DAYS, "edge"),
+        {"day": day(0), "kind": "log", "payload": {"kind": "touch", "ids": ["fresh"]}},
+    ]
+    assert k._lately(evs) == ["fresh", "edge"]
