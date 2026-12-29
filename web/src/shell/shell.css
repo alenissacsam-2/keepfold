@@ -195,6 +195,8 @@ html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink
 /* the job line and the toasts sit above the dock or the tab bar */
 .ks .jobline { bottom: var(--ks-bottom); margin-inline: 0; border-radius: 16px; }
 :root .toasts { bottom: calc(24px + var(--ks-bottom)); }
+/* docked pages, desktop: the stack also clears the highest of the dock, the grown composer and Home's answer (--dock-clear, set by feedback.tsx DockClear), with 8 px between. The phone keeps the tab bar rule above. */
+@media (min-width: 768px) { html[data-docked] .toasts:not(.toasts-in) { bottom: max(calc(24px + var(--ks-bottom)), calc(var(--dock-clear, 0px) + 8px)); } }
 
 /* ---- the first load: shapes laid out like a page, never a lone spinner (decoration only) ---- */
 .ks-skel { display: flex; flex-direction: column; gap: 16px; padding-top: 24px; }

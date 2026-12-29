@@ -157,12 +157,35 @@ export const setToastSlot = (el: HTMLElement | null) => slot.set({ el });
 export function ToastProvider({ children }: { children: ReactNode }) {
   return <Toast.Provider toastManager={manager} limit={2}>{children}</Toast.Provider>;
 }
+// Docked pages (shell.css): the composer grows upward (attached files, long text) and Home's answer opens above the bar, so while a toast shows
+// its distance from the screen bottom to the highest of them goes to --dock-clear, which lifts the stack clear of them.
+function DockClear() {
+  const n = Toast.useToastManager().toasts.length;
+  useEffect(() => {
+    if (!n) return;
+    const root = document.documentElement;
+    let id = 0;
+    const tick = () => {
+      let clear = 0;
+      for (const e of document.querySelectorAll('.ks-dock, .hm-answer')) {
+        const r = e.getBoundingClientRect();
+        if (r.height) clear = Math.max(clear, innerHeight - r.top);
+      }
+      root.style.setProperty('--dock-clear', clear + 'px');
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => { cancelAnimationFrame(id); root.style.removeProperty('--dock-clear'); };
+  }, [n > 0]);
+  return null;
+}
 export function ToastHost() {
   const el = useStore(slot).el;
   return (
     <Toast.Portal key={el ? 'sheet' : 'page'} container={el ?? undefined}>
       {/* aria-live off: the toast is said once, by the live regions below */}
       <Toast.Viewport className={el ? 'toasts toasts-in' : 'toasts'} aria-live="off" onMouseEnter={hold} onFocus={hold} onMouseLeave={release} onBlur={release}>
+        <DockClear />
         <ToastList />
       </Toast.Viewport>
     </Toast.Portal>
