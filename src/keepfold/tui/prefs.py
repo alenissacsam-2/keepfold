@@ -56,6 +56,9 @@ def write(key: str, value: str) -> None:
         flags.set_edition(value)
     elif key == LANGUAGE:
         taint.write_config(lambda cfg: {"app": _language(_block(cfg, "app"), value)})
+        from keepfold.tui import messages
+
+        messages.reset_language()
     else:
         raise ValueError(key)
 

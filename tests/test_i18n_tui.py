@@ -13,11 +13,22 @@ import re
 import pytest
 
 from keepfold import i18n
+from keepfold.tui import messages
 from keepfold.tui.messages import STRINGS, say
 
 REAL = i18n.DIR / "tui"
 SLOT = re.compile(r"\{([A-Za-z]+)\}")
 LANGS = ("hi", "ml")
+
+
+@pytest.fixture(autouse=True)
+def fresh_language():
+    """`say` reads the language once per process; each test sets its own, so read it again."""
+    messages.reset_language()
+    messages._table.cache_clear()
+    yield
+    messages.reset_language()
+    messages._table.cache_clear()
 
 
 def load(code: str) -> dict:

@@ -310,8 +310,16 @@ STRINGS = {
 _SLOT = re.compile(r"\{([A-Za-z]+)\}")
 
 
+_lang: list[str] = []  # the language in use, read once: the draw loop never reads config.yaml
+
+
+def reset_language() -> None:
+    """Read the language again on the next `say` (the Settings page calls this after a change)."""
+    _lang.clear()
+
+
 @lru_cache(maxsize=16)
-def _table(path: Path, stamp: int) -> dict[str, str]:
+def _table(path: Path) -> dict[str, str]:
     """A language's shell strings from its file under assets/i18n/tui; {} when it is missing."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -329,14 +337,11 @@ def say(key: str, **values: object) -> str:
     exactly the English `{name}` slots (a translation must not drop or add one).
     """
     text = STRINGS[key]
-    code = i18n.current()
+    if not _lang:
+        _lang.append(i18n.current())
+    code = _lang[0]
     if code != "en":
-        path = i18n.DIR / "tui" / f"{code}.json"
-        try:
-            stamp = path.stat().st_mtime_ns
-        except OSError:
-            stamp = 0
-        got = _table(path, stamp).get(key)
+        got = _table(i18n.DIR / "tui" / f"{code}.json").get(key)
         if got is not None and set(_SLOT.findall(got)) == set(_SLOT.findall(text)):
             text = got
     return text.format(**values) if values else text

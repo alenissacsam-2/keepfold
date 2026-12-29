@@ -17,7 +17,7 @@ from test_tui_app import (  # noqa: F401  the fixtures and the driver of the app
 )
 
 from keepfold import i18n, taint
-from keepfold.tui import app, jobs, prefs
+from keepfold.tui import app, jobs, messages, prefs
 from keepfold.tui.boot import Ctx
 from keepfold.tui.canvas import Style
 from keepfold.tui.state import Shell
@@ -29,6 +29,8 @@ DAY = date(2026, 12, 30)
 def calm_env(monkeypatch):
     for var in ("NO_COLOR", "COLORTERM", "WT_SESSION", "TERM_PROGRAM", "KEEPFOLD_LANG"):
         monkeypatch.delenv(var, raising=False)
+    yield
+    messages.reset_language()  # a test that picked hi or ml must not leave it cached
 
 
 def stored() -> dict:
