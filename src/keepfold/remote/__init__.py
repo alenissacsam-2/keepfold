@@ -16,8 +16,8 @@ CLIENT_PROTOCOLS = frozenset({REMOTE_PROTOCOL})  # server protocols this client 
 SERVER_PROTOCOLS = frozenset({REMOTE_PROTOCOL})  # client protocols this server accepts
 HOOK_CAP_S = 3.0  # wall clock for one hook forward: a slow server must not stall a prompt
 # fills the refusing reader's "{excluded}" slot for an excluded folder on the client: it is true
-# and carries no path
-REMOTE_EXCLUDED = "This folder on the computer running the AI app"
+# and carries no path; it reads "the folder open in the AI app (on its own computer) is excluded"
+REMOTE_EXCLUDED = "open in the AI app (on its own computer)"
 
 
 def remote_json_path() -> Path:
