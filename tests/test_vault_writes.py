@@ -20,6 +20,7 @@ ALLOWED = {
     "atomic.py": "the one temp file + os.replace helper every data write goes through",
     "remote/hooks.py": "empty stamp files (forwarded, nudged, failed) under ~/.keepfold/remote, "
     "this computer's state for `keepfold remote`; never the vault",
+    "tui/prefs.py": "the shell's intro-played-today stamp under ~/.keepfold/cache; never the vault",
     "vault/txn.py": "Vault.transaction's journal in .keepfold/txn: one fsynced append per saved "
     "file under the vault lock, deleted at commit; never a page",
     "cachedir.py": "moves a vault's caches into this device's ~/.keepfold/cache/<hash> (the "
