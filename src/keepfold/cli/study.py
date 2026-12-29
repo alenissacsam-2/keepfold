@@ -47,16 +47,21 @@ def _today_line(it: dict) -> str:
     return f"{head}: {name} [{it['why']}]"
 
 
-def _print_today(v: Vault, now: datetime, minutes: int | None = None) -> list[dict]:
-    """Print Today (cut to `minutes` when given) and return the whole plan for Today.md."""
+def _print_today(
+    v: Vault, now: datetime, minutes: int | None = None, *, quiet: bool = False
+) -> list[dict]:
+    """Print Today (cut to `minutes` when given) and return the whole plan for Today.md.
+    `quiet` prints nothing: the caller prints the JSON form instead."""
     from keepfold import planner, render
     from keepfold.catalog import Catalog
     from keepfold.events import EventLog, local_day
 
     catalog, day = Catalog.load(v), local_day(now)
     states, _ = planner.current_states(v, day, catalog)
-    typer.echo("## Today")
     items = planner.today(v, catalog, states, now=now)
+    if quiet:
+        return items
+    typer.echo("## Today")
     shown = planner.fit(items, minutes) if minutes else items
     for it in shown:
         typer.echo(render.term(_today_line(it)))
@@ -70,6 +75,25 @@ def _print_today(v: Vault, now: datetime, minutes: int | None = None) -> list[di
         elif any(e.get("day") == day for e in events):
             typer.echo(i18n.t("Done for today ✓"))
     return items
+
+
+def _today_json(items: list[dict], minutes: int | None) -> dict:
+    """{items: [{id, title, state, why}], budget}: the rows `_today_line` prints (state null is
+    a plan step), the same cut to `minutes`, and the "Time:" note (null when none is printed)."""
+    from keepfold import planner, render
+
+    shown = planner.fit(items, minutes) if minutes else items
+    rows = [
+        {
+            "id": it["id"],
+            "title": render.term(it["title"]),
+            "state": it["state"],
+            "why": render.term(it["why"]),
+        }
+        for it in shown
+    ]
+    budget = planner.budget_note(shown, minutes) if minutes and shown else None
+    return {"items": rows, "budget": budget}
 
 
 @app.command()
@@ -87,7 +111,9 @@ def brief(vault: VaultOpt = None) -> None:
     _print_today(v, datetime.now(UTC))
 
 
-@app.command(epilog=examples("keepfold today", "keepfold today --minutes 30"))
+@app.command(
+    epilog=examples("keepfold today", "keepfold today --minutes 30", "keepfold today --json")
+)
 @cli_command
 def today(
     minutes: Annotated[
@@ -98,14 +124,20 @@ def today(
         ),
     ] = None,
     vault: VaultOpt = None,
+    json_out: JsonOpt = False,
 ) -> None:
-    """Print Today and rewrite Today.md."""
+    """Print Today and rewrite Today.md.
+
+    --json prints the same items as one JSON object instead."""
     from keepfold import planner, render
     from keepfold.catalog import Catalog
     from keepfold.events import local_day
 
     v, now = open_vault(vault), datetime.now(UTC)
-    items = _print_today(v, now, planner.check_minutes(minutes))
+    minutes = planner.check_minutes(minutes)
+    items = _print_today(v, now, minutes, quiet=json_out)
+    if json_out:
+        echo_json(_today_json(items, minutes))
     v.write_text(
         v.root / "Today.md",
         render.today_md(
