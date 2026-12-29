@@ -44,3 +44,15 @@ does not touch them; the vault-copy count will say how many of the 13 they were.
 The vault is private. COPY only (`robocopy`, deleted at the end); `Path.home` patched to a
 throwaway home in that process, `~/.keepfold/config.yaml` and `D:\LearnerVault` never touched.
 The prompt file and per-prompt ids stay outside the repo; the results here are counts only.
+
+## Addendum 1 (written after the **fix** arm was run on the vault copy, before the next arm)
+Result of arm `fix` on the copy: no-topic Related pages 14 (6 of 9 prompts) -> 8 (4 of 9), a cut of
+43%: below the 50% bar; topic Related lists identical (9 of 9). Hence a second arm, declared now:
+- **fix2**: `fix`, plus `familiarity.MIN_WORDS` 4 -> 3, so the gate also judges a prompt of 3
+  content words (a 3-word absent topic, "how do I knit a scarf", is judged new ground by the
+  cosine and the keyword vote, as a 4-word one is). A 1 or 2-word prompt stays ungated.
+- Added topic prompts, because the risk of fix2 is a real 3-word topic prompt gated away: 3
+  generic ones of exactly 3 content words (virtual memory paging, recursion basics, normalization
+  forms), run in `shipped` and `fix2`; the same bar and kill rule apply (any topic prompt of the 12
+  that loses a Related page, or any golden snapshot that changes, kills fix2 and `fix` alone ships).
+- The `fix` arm's no-topic numbers above are not revised.
