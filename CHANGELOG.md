@@ -69,6 +69,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A name lookup in web fetch stops after 5 seconds and says so in plain words.
 - A question whose answer is split over two notes now finds both. When two notes that share a rare name (a place, a person) between them hold half of what you asked, both pass the search's relevance check instead of being dropped. On a test set of questions that need two linked facts, the share answered went from 73% to 88% with Fast and from 72% to 86% with Best for meaning, with no other kind of question worse.
 
+### Removed
+
+- The option to let a cloud model summarise your browsing is gone; browsing summaries use only the local model. An old `browse.cloud_processing` or `cloudllm:` entry in config.yaml is ignored.
+
 ### Fixed
 
 - A note you added to Keepfold keeps the day you added it, even after a sync to another computer or a restore rewrites its file. Searches by date ("this week", since/until) and Chat used the file's last-write day, so every such note looked new on the second computer. A note you typed in another editor is still dated by its file.

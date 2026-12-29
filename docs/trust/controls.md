@@ -46,7 +46,7 @@ Each line has one of three statuses:
 | C1 Confidentiality | Met in code | Private pages are left out of what tools return, as a rule the tools follow and not a lock on the files [claim: docs/PRIVACY.md::Private is a rule Keepfold's tools follow] |
 | PI1 Processing integrity | Met in code | The server stamps event fields, and the vault format is checked [claim: src/keepfold/events.py::Server-stamped; src/keepfold/vault_format.py] |
 | P1 Notice | Met in code | The privacy page [claim: docs/PRIVACY.md] |
-| P2 Choice and consent | Met in code | Cloud processing and each automatic network call have a switch [claim: src/keepfold/egress.py::switch] |
+| P2 Choice and consent | Met in code | Each automatic network call has a switch [claim: src/keepfold/egress.py::switch] |
 | P3 Collection | Met in code | No account and no telemetry [claim: docs/PRIVACY.md::Local first] |
 | P4 Use, retention and disposal | Met in code | Forget, and per space retention on the team server [claim: src/keepfold/forget/entry.py::forget; ee/keepfold_business/src/keepfold_business/cascade.py::retention_pass] |
 | P5 Access | Met in code | A person can read their own notes, since they are plain files, and a team member can export their personal space [claim: docs/PRIVACY.md::Local first; ee/keepfold_business/src/keepfold_business/exports.py] |

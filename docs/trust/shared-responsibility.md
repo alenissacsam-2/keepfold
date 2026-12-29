@@ -35,7 +35,6 @@ Keepfold has no SOC 2 report and no ISO 27001 certificate. See the [trust centre
 | Restore on a new machine | Expect to restore the data but not the recovery key. No command moves the key into the new machine's credential store yet | [claim: docs/TEAM.md::Restoring on a new machine] |
 | Device security | Lock your screen, patch your operating system and control who can use your account | [claim: org] |
 | Choosing AI apps | Decide which AI apps to connect and which folders to exclude | [claim: docs/PRIVACY.md::What the AI model sees] |
-| Cloud processing | Decide whether to turn on a cloud model for any category | [claim: docs/PRIVACY.md::Your cloud model's address] |
 | Team roles | Pick admins, stewards and grants, and review the audit trail | [claim: docs/TEAM.md::Roles, spaces and grants] |
 | People | Disable and remove people when they leave | [claim: docs/TEAM.md::Remove a person] |
 | Retention | Set how long old pages stay | [claim: docs/TEAM.md::Retention] |
