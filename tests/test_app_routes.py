@@ -202,6 +202,7 @@ OLD_NAMES = {
     "update_state",
     "vault",
     "warm_home",
+    "warm_routes",
     "warm_status",
     "watch_add",
     "watch_auto",

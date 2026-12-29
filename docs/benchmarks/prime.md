@@ -436,3 +436,24 @@ Python 3.14 it also counts the background threads, so percentages here come from
 sampler and the stage timers; the stage times do not add up (nested stages are listed whole);
 `test_prime_working_set.py::test_lately_lines_equal_the_golden_expectations[violin schedule for this
 week]` fails the same way on main and is not from this change.
+
+## COLDPERF
+
+First (cold) read of four app routes in a fresh process, on a synthetic 7,000-page vault
+(`scripts/gen_vault.py --pages 7000 --seed 1`, 14,000 events), bytecode compiled first. Shared PC,
+other jobs running: indicative only. The cause was one-time work on the request path, not the
+route's own code: PowerShell's BitLocker probe (5.5 s) and the doctor's other subprocess checks
+under Copy details, LM Studio's `lms` and the GPU probe under Local model, the first imports and
+packs under Connect, the playbook scan and folds under Review.
+
+| route | cold before | cold after (warm-up done) |
+|---|---|---|
+| `/api/status/report` | 20.8 s | 0.00 s |
+| `/api/connect` | 8.3 s | 1.4 s |
+| `/api/llm` | 12.3 s | 0.03 s |
+| `/api/review` | 3.5 s (18 s profiled, no search store yet) | 0.6 s |
+
+Fix: `App.warm_routes` (own daemon thread at start, after `warm_status`'s probes, which also answer
+Local model) asks those four once, so they land in `status.kept` and the import and fold caches.
+Nothing removed, outputs identical. Not fixed: a read that arrives before the warm-up is done costs
+what it did; the whole chain took 110 to 170 s here under contention. `/api/home` is HOMESIZE's.

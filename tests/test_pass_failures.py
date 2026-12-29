@@ -436,6 +436,8 @@ THREADS = {
     ("sync/lan/discover.py", "self._loop"): "the LAN discovery responder's UDP loop",
     ("app/hello.py", "_front"): "brings the Windows Hello prompt to the front while it waits",
     ("app/routes/system.py", "warm"): "Status and Setup's slow probes, once at start",
+    ("app/server/lifecycle.py", "app.warm_routes"): "the first reads of Copy details, Connect, "
+    "Local model and Review, once at start, after the status probes",
     ("app/server/jobs.py", "body"): "a Job, one at a time (Jobs.start)",
     (
         "app/server/application.py",
