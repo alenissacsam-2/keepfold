@@ -10,7 +10,7 @@ from _web_dash_helpers import (  # noqa: F401  (fixtures)
 )
 from _web_shell_helpers import click, ev, run_page, until
 from test_app import fakes  # noqa: F401  (a fixture)
-from test_web_palette_morph import FREEZE, PILL, SAMPLE
+from test_web_palette_morph import FREEZE, PILL, SAMPLE, on_the_pill
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
@@ -40,12 +40,7 @@ def test_the_dashboard_palette_grows_out_of_the_pill_and_never_overshoots(tmp_pa
     pill, rec = out["vals"][1], out["vals"][-1]
     first, last = rec[0], rec[-1]
     w, h = last[3], last[4]
-    assert (
-        abs(first[3] - pill[2]) < 1.5
-        and abs(first[4] - pill[3]) < 1.5
-        and abs(first[1] - pill[0]) < 1.5
-        and abs(first[2] - pill[1]) < 1.5
-    ), (first, pill)
+    assert on_the_pill(first, pill), (first, pill)
     assert w > pill[2] * 1.5 and h > 150 and last[5] == 1
     assert all(f[3] <= w + 0.6 and f[4] <= h + 0.6 for f in rec), "overshoot"
     assert (

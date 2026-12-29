@@ -65,6 +65,20 @@ WATCH = """(() => {
   requestAnimationFrame(tick); return 1;
 })()"""
 PILL = "(() => { const r = document.querySelector('.ks-search').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()"
+
+
+def on_the_pill(first, pill) -> bool:
+    """Frame 0 of the opening is the pill's rect as the click found it: the pill answers a press by shrinking to 97% about its centre
+    (shell.css `.ks-search:active`) and is on its way back when the palette measures it, so any scale from 0.97 to 1 is the pill."""
+    s = first[3] / pill[2]
+    return (
+        0.969 <= s <= 1.001
+        and abs(first[4] - pill[3] * s) < 1.5
+        and abs(first[1] - (pill[0] + pill[2] * (1 - s) / 2)) < 1.5
+        and abs(first[2] - (pill[1] + pill[3] * (1 - s) / 2)) < 1.5
+    )
+
+
 OPEN_UP = until("!!document.querySelector('.apal-input')")
 ROW = ".apal-row:nth-of-type(1)"  # "Add a note": it posts, it does not leave the page
 
@@ -85,12 +99,7 @@ def test_a_pointer_opens_the_palette_out_of_the_pill_with_a_squish_and_no_oversh
     first, last = rec[0], rec[-1]
     w, h = last[3], last[4]
     # frame 0 is the pill's rect; the last frame is the box's own place
-    assert (
-        abs(first[3] - pill[2]) < 1.5
-        and abs(first[4] - pill[3]) < 1.5
-        and abs(first[1] - pill[0]) < 1.5
-        and abs(first[2] - pill[1]) < 1.5
-    ), (first, pill)
+    assert on_the_pill(first, pill), (first, pill)
     assert w > pill[2] * 1.5 and h > 200 and last[5] == 1 and last[6] == 1
     assert all(f[3] <= w + 0.6 and f[4] <= h + 0.6 for f in rec), (
         "overshoot"
