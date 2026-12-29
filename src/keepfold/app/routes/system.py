@@ -79,6 +79,12 @@ class SystemRoutes(AppHost):
             )
             + status.rows(self.root)
             + (self._paused_rows() if v["ok"] else []),
+            # pages per kind ("Pages by kind"): counts only, kept like the other slow probes
+            "pages": (
+                status.kept(("pages", str(self.root)), lambda: status.pages_by_kind(self._vault()))
+                if v["ok"]
+                else {}
+            ),
             "first_run": not v["ok"],
             "vault": v["path"],
             "update": self.update_state(),

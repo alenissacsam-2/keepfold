@@ -432,6 +432,7 @@
     "files": [
       "src/dash/Palette.tsx",
       "src/dash/store.ts",
+      "src/screens/status.tsx",
       "src/sections.ts"
     ],
     "plural": false
@@ -1115,6 +1116,15 @@
     ],
     "plural": false
   },
+  "Applications": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Applied": {
     "where": [
       "app",
@@ -1294,6 +1304,15 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Areas": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1500,6 +1519,15 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Assessments": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1820,6 +1848,15 @@
       "src/screens/chat.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Browsing days": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -2908,7 +2945,8 @@
     ],
     "files": [
       "src/dash/brain/List.tsx",
-      "src/dash/study/PathDetail.tsx"
+      "src/dash/study/PathDetail.tsx",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -3881,7 +3919,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/List.tsx"
+      "src/dash/brain/List.tsx",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -4147,6 +4186,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Domains": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -7370,7 +7418,8 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/search.ts",
-      "src/dash/store.ts"
+      "src/dash/store.ts",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -9586,6 +9635,15 @@
     ],
     "plural": false
   },
+  "Mistakes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Mistakes to retry": {
     "where": [
       "app",
@@ -11235,6 +11293,7 @@
     ],
     "files": [
       "src/dash/brain/List.tsx",
+      "src/screens/status.tsx",
       "src/screens/vault.tsx",
       "src/setup/history.tsx"
     ],
@@ -12249,6 +12308,15 @@
     ],
     "plural": false
   },
+  "Open loops": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Open mistakes": {
     "where": [
       "app",
@@ -12551,6 +12619,15 @@
     ],
     "plural": false
   },
+  "Pages by kind": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Pages read per answer": {
     "where": [
       "app"
@@ -12798,7 +12875,8 @@
     "files": [
       "src/dash/brain/List.tsx",
       "src/dash/home/People.tsx",
-      "src/dash/store.ts"
+      "src/dash/store.ts",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -13237,7 +13315,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/reader/Reader.tsx"
+      "src/dash/reader/Reader.tsx",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -13289,7 +13368,8 @@
     ],
     "files": [
       "src/dash/brain/List.tsx",
-      "src/makers.tsx"
+      "src/makers.tsx",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -14026,6 +14106,15 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Resources": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -16847,7 +16936,17 @@
       "dash"
     ],
     "files": [
-      "src/dash/store.ts"
+      "src/dash/store.ts",
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Study tracks": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -16887,6 +16986,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Summaries": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },

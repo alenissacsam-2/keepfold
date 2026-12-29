@@ -21,6 +21,7 @@ __all__ = [
     "when",
     "notes",
     "vault",
+    "pages_by_kind",
     "indexed",
     "embedding",
     "imports",
@@ -80,6 +81,23 @@ def coverage(root: Path, n_notes: int | None = None) -> dict | None:
         return None
     n = notes(root) if n_notes is None else n_notes
     return {"notes": n, "indexed": min(held, n), "failed": max(0, n - held)}
+
+
+def pages_by_kind(v: Vault) -> dict[str, int]:
+    """Pages on disk per kind, the kinds with none left out. Counted, never read, through
+    `Vault.note_entries` (the folder rule the index scans). Private pages count, as in `notes`;
+    the site pages under browse/sites are left out, and browse/private is never entered."""
+    sites = v.root / Vault.KIND_DIRS["browse"] / "sites"
+    out = {}
+    for kind in Vault.KIND_DIRS:
+        n = sum(
+            1
+            for e in v.note_entries(kind)
+            if not (kind == "browse" and sites in Path(e.path).parents)
+        )
+        if n:
+            out[kind] = n
+    return out
 
 
 def vault(root: Path | None) -> dict:

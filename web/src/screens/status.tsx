@@ -27,7 +27,7 @@ type Row = {
   install?: { label: string; license?: string }; page?: string; action?: { label: string; go: string; at?: string };
 };
 type Data = {
-  rows?: Row[]; first_run?: boolean; chat_import?: boolean; update?: U; issue_url?: string; connects?: string[];
+  rows?: Row[]; pages?: Record<string, number>; first_run?: boolean; chat_import?: boolean; update?: U; issue_url?: string; connects?: string[];
   whats_new?: { show?: News[]; current?: News | null };
 };
 
@@ -107,6 +107,27 @@ function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
           <Collapsible.Panel keepMounted>{fine.map(draw)}</Collapsible.Panel>
         </Collapsible.Root>
       )}
+    </Panel>
+  );
+}
+
+/* Pages by kind: how many pages of each kind the notes folder holds, counts only (no page text). Kinds with no pages are left out. */
+const KIND_NAME = (): Record<string, string> => ({
+  concept: t('Concepts'), area: t('Areas'), domain: t('Domains'), mistake: t('Mistakes'), problem: t('Problems'),
+  assessment: t('Assessments'), application: t('Applications'), track: t('Study tracks'), session: t('Study sessions'),
+  me: t('About you'), resource: t('Resources'), note: t('Notes'), project: t('Projects'), decision: t('Decisions'),
+  journal: t('Journal'), loop: t('Open loops'), person: t('People'), browse: t('Browsing days'), rollup: t('Summaries'),
+});
+function Pages({ pages }: { pages: Record<string, number> }) {
+  const names = KIND_NAME();
+  const rows = Object.entries(pages).filter(([k, n]) => n > 0 && names[k]).sort((a, b) => b[1] - a[1]);
+  if (!rows.length) return null;
+  const total = rows.reduce((s, [, n]) => s + n, 0);
+  return (
+    <Panel title={t('Pages by kind')} id="pages" note={total.toLocaleString()}>
+      {rows.map(([k, n]) => (
+        <SettingsRow key={k} id={`pages-${k}`} label={names[k]} value={n.toLocaleString()} />
+      ))}
     </Panel>
   );
 }
@@ -258,6 +279,7 @@ function Status({ d }: { d: Data }) {
       )}
       <Problem rows={d.rows ?? []} />
       <Computer rows={d.rows ?? []} hm={h} at={at} />
+      <Pages pages={d.pages ?? {}} />
       <Work rows={d.rows ?? []} />
       <Edition />
       {!d.first_run && <ChatImport on={d.chat_import !== false} />}
