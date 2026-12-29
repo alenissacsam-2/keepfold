@@ -117,6 +117,7 @@ def build_server(
     private: bool = False,
     hooks: ServerHooks | None = None,
     call_lock: threading.Lock | None = None,
+    cwd: str | None = None,
 ) -> MCPServer:
     """Build the server with one core. The index build and the owner's start-up work (the
     format stamp, then the orphan sweep and catalog sync: `_start_work`) run on threads once
@@ -129,13 +130,17 @@ def build_server(
     `call_lock` (the brain's; `hooks` is None, so the personal server's tools and
     behaviour stay as they are): every tool call of this core runs in a worker thread under that
     one lock, shared by every client of the process, and its threads carry this call's context
-    (the client's preamble, keepfold.brain_mcp)."""
+    (the client's preamble, keepfold.brain_mcp).
+    `cwd` (the brain's): the client's folder, which its chats' taint markers are matched against;
+    None is this process's own folder."""
     if excluded:
         role = "reader"
     from mcp.server import mcpserver as sdk
 
     inject_sdk_names(Keepfold)
-    core = _make_core(vault, role, excluded, private=private, hooks=hooks, call_lock=call_lock)
+    core = _make_core(
+        vault, role, excluded, private=private, hooks=hooks, call_lock=call_lock, cwd=cwd
+    )
     server = sdk.MCPServer(
         "keepfold",
         version=_version("keepfold"),
@@ -179,9 +184,10 @@ def _make_core(
     private: bool,
     hooks: ServerHooks | None,
     call_lock: threading.Lock | None,
+    cwd: str | None = None,
 ) -> Keepfold:
     """The one `Keepfold` core of a server, set up for its hooks or the brain's shared lock."""
-    core = Keepfold(vault, role, build=None)  # the index build waits for the handshake
+    core = Keepfold(vault, role, build=None, cwd=cwd)  # the index build waits for the handshake
     core.excluded = excluded
     core.private = private
     if hooks is not None:

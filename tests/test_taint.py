@@ -862,3 +862,34 @@ def test_the_restrictions_follow_the_folder_marker(root, monkeypatch):
         assert out.get("error") != "refused_exposed"
 
     run(root, clean)
+
+
+def test_a_brain_core_matches_markers_by_the_clients_folder(two_projects, root, monkeypatch):
+    """The brain's core for a client is built with the client's folder (the preamble's cwd), not
+    the brain's own: the brain was started from project A, a chat in project B read a web page,
+    and B's session must still start exposed (and A's must not)."""
+    import threading
+
+    from keepfold import mcp_server
+    from keepfold.vault import Vault
+
+    a, b, _server = two_projects
+    monkeypatch.chdir(a)  # the brain's folder: where the first proxy happened to start it
+
+    def core_for(folder):
+        return mcp_server._make_core(
+            Vault(root),
+            "owner",
+            None,
+            private=False,
+            hooks=None,
+            call_lock=threading.Lock(),
+            cwd=str(folder),
+        )
+
+    in_a, in_b = core_for(a), core_for(b)
+    assert in_b.sessions.cwd == str(b) and in_a.sessions.cwd == str(a)
+    assert taint.run(call("WebFetch", b, url="https://example.test"))
+    _after_start(chat_marker(root))
+    assert in_b.sessions.require("patch").exposed
+    assert not in_a.sessions.require("patch").exposed

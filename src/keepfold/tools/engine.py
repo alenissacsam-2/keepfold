@@ -112,7 +112,13 @@ class Engine:
     """What every tool needs: the vault and its catalog and index, the gate and the
     call wrapper around each tool, the chat log and the rescans."""
 
-    def __init__(self, vault: Vault, role: str = "owner", build: bool | None = True):
+    def __init__(
+        self,
+        vault: Vault,
+        role: str = "owner",
+        build: bool | None = True,
+        cwd: str | None = None,
+    ):
         if role not in ROLES:
             raise invalid(f"role must be one of {', '.join(ROLES)}.")
         self.vault = vault
@@ -126,7 +132,9 @@ class Engine:
         self.over_mcp = False  # a tool call came over MCP: the client's profile applies
         self._uid = next(_UIDS)  # keeps this core's K memo of the index-bound cascade its own
         self._lesson_memo: tuple | None = None  # _withheld_lessons: (store gen, log token), ids
-        self.sessions = session_mod.SessionManager(vault)
+        # `cwd`: the folder of the client this core serves (a brain client's, from its preamble);
+        # None is this process's own. The taint markers of the client's chats match against it.
+        self.sessions = session_mod.SessionManager(vault, cwd=cwd)
         self.session: session_mod.Session | None = None
         self.log = self.sessions.log
         # build the index off the start-up path so the MCP handshake is not kept

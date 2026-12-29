@@ -165,7 +165,12 @@ async def serve(conn: Conn, req: dict, vault: Path) -> None:
         # copied in, so the core's own threads (core._ctx) carry the preamble too
         server = await anyio.to_thread.run_sync(
             lambda: mcp_server.build_server(
-                mcp_server.Vault(vault), pre.role, excluded, private=False, call_lock=CALL_LOCK
+                mcp_server.Vault(vault),
+                pre.role,
+                excluded,
+                private=False,
+                call_lock=CALL_LOCK,
+                cwd=pre.cwd,  # the client's folder, not the brain's own
             )
         )
         await conn.send(
