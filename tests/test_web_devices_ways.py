@@ -146,8 +146,8 @@ def test_the_same_network_switch_confirms_listens_and_opens_a_pairing_window(
                     OVERLAY_SAVED
                 ),  # the listener restarts to read the tick box: the window opens on the new one
                 press("#dv-window", "Open a pairing window"),
-                until("!!document.querySelector('#dv-window .dv-code')", 10000),
-                ev("document.querySelector('#dv-window .dv-code').textContent"),
+                until("!!document.querySelector('#dv-window .dv-id')", 10000),
+                ev("document.querySelector('#dv-window .dv-id').textContent"),
                 ev("document.querySelector('#dv-window').textContent"),
                 click(SWITCH),
                 until(f"{CHECKED(SWITCH)} === 'false'", 10000),
