@@ -1131,6 +1131,9 @@ def _restore_note(log: EventLog, target: dict) -> None:
 
 LESSON_VERDICTS = ("helped", "hurt", "no_effect", "confounded")  # Harness²'s four
 _LESSON_KEYS = ("playbook", "verdict", "evidence")
+# the tag that makes a note a playbook; here, not in keepfold.review, so the skill hook's import
+# stays light (review pulls in the whole index)
+PLAYBOOK_TAG = "playbook"
 
 
 def playbook_id(vault: Vault, ref, hidden, what: str, required: bool = False) -> str | None:
@@ -1138,8 +1141,6 @@ def playbook_id(vault: Vault, ref, hidden, what: str, required: bool = False) ->
     kind `what`; None when `ref` is None and not `required`. An unknown id, a page that is no
     playbook (a `note` tagged `playbook`) and a private or `hidden` page all get one message,
     so a reply never says a private page exists."""
-    from keepfold.review import PLAYBOOK_TAG  # review imports this module
-
     if ref is None and not required:
         return None
     pid = ref.strip().removeprefix("[[").removesuffix("]]") if isinstance(ref, str) else None

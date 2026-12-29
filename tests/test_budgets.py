@@ -39,6 +39,26 @@ HEAVY_KEEPFOLD = {
     "keepfold.semantic",
     "keepfold.cli",
 }
+# `keepfold remote-hook` runs the same report with its argv after `-c`, and Path.home on the
+# folder KEEPFOLD_TEST_HOME names (never the owner's ~/.keepfold)
+REMOTE_PROBE = PROBE.replace(
+    "sys.argv = ['keepfold', sys.argv[1]]",
+    "from pathlib import Path\n"
+    "Path.home = classmethod(lambda cls: Path(os.environ['KEEPFOLD_TEST_HOME']))\n"
+    "sys.argv = ['keepfold', *sys.argv[1:]]",
+)
+# what a remote client's Skill or Agent hook must not load: its answer has to land inside the
+# client's 3 s cap on a slow server, and the review package, the index and the CLI cost seconds
+# (skill_use's playbook check read the tag from review: events holds it now)
+REMOTE_SKILL_HEAVY = (
+    "keepfold.review",
+    "keepfold.index",
+    "keepfold.prime",
+    "keepfold.cli",
+    "keepfold.app",
+    "keepfold.semantic",
+    "keepfold.mcp_server",
+)
 
 
 # `keepfold mcp` as the console script runs it, stopped where serve() would start stdio: what it
@@ -122,6 +142,37 @@ def test_hook_import_budget(root, cmd, payload):
     assert {"prime-hook": "keepfold.prime_hook", "taint": "keepfold.vault"}[cmd] in got["keepfold"]
     assert not HEAVY & set(got["third"]), got["third"]
     assert not HEAVY_KEEPFOLD & set(got["keepfold"]), got["keepfold"]
+
+
+def test_remote_skill_import_budget(root, tmp_path):
+    """`keepfold remote-hook skill` (a joined client's Skill or Agent call, run over ssh) loads
+    no review package, index, CLI, prime or MCP SDK, and no numpy or model stack; it writes its
+    skill_use event and exits 0. ruamel stays: taint.config reads config.yaml with it."""
+    payload = {"session_id": "c1", "name": "skill:impeccable"}
+    r = subprocess.run(
+        [sys.executable, "-c", REMOTE_PROBE, "remote-hook", "skill", "--remote-protocol", "1"],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+        env={
+            **os.environ,
+            "KEEPFOLD_VAULT": str(root),
+            "KEEPFOLD_TEST_HOME": str(tmp_path / "remote-home"),
+        },
+    )
+    line = next(x for x in r.stderr.splitlines() if x.startswith("IMPORTS "))
+    got = json.loads(line.removeprefix("IMPORTS "))
+    assert r.returncode == 0, r.stderr  # the event was written
+    assert "keepfold.skill_hook" in got["keepfold"] and "keepfold.events" in got["keepfold"]
+    assert not HEAVY & set(got["third"]), got["third"]
+    heavy = [
+        m
+        for m in got["keepfold"]
+        if any(m == h or m.startswith(h + ".") for h in REMOTE_SKILL_HEAVY)
+    ]
+    assert not heavy, heavy
 
 
 def test_a_tagged_prompt_saves_without_the_sdk(root):
