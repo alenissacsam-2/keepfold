@@ -376,7 +376,7 @@ def test_pair_lan_without_host_turns_discovery_on_and_says_so_before_it_broadcas
         assert taint.config()["sync"]["lan"]["discover"] is True
     assert sent == [srv.settings().port]  # the probe went out, after the switch was on
     out = capsys.readouterr().out
-    assert out.count("sync: lan:") == 1 and "discover: false" in out
+    assert out.count("lan discover off") == 1
 
 
 def test_pair_lan_with_a_host_leaves_discovery_off(lan, monkeypatch, capsys):
@@ -388,7 +388,7 @@ def test_pair_lan_with_a_host_leaves_discovery_off(lan, monkeypatch, capsys):
         with pytest.raises(VaultError):
             cli_devices._pair_lan("127.0.0.1:1", lan.tmp / "vaultC", "Phone", 1)  # noqa: SLF001
         assert not srv.settings().discover
-    assert "sync: lan:" not in capsys.readouterr().out
+    assert "lan discover off" not in capsys.readouterr().out
 
 
 def test_pair_lan_without_host_under_local_model_only_sends_nothing_and_changes_nothing(
@@ -443,3 +443,17 @@ def test_pair_window_refuses_under_local_model_only_and_never_listens(lan, monke
     monkeypatch.setattr(srv, "Server", mock.Mock(side_effect=AssertionError))
     r = CliRunner().invoke(app, ["devices", "pair-window", "--vault", str(lan.vault.root)])
     assert r.exit_code != 0 and "Local model only" in r.output
+
+
+def test_sync_lan_discover_off_and_on_set_the_switch_without_editing_config(lan):
+    from typer.testing import CliRunner
+
+    from keepfold.cli import app
+
+    with lan.acting(lan.dev_c):
+        for word, want in (("on", True), ("off", False)):
+            r = CliRunner().invoke(app, ["sync", "lan", "discover", word])
+            assert r.exit_code == 0, r.output
+            assert srv.settings().discover is want
+    help_ = CliRunner().invoke(app, ["sync", "lan", "discover", "--help"]).output
+    assert all(len(line) <= 80 for line in help_.splitlines())
