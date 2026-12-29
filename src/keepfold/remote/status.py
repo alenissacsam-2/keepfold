@@ -152,7 +152,7 @@ def collect() -> dict:
     from keepfold import doctor, taint, update
 
     cfg, block = _config()
-    out = {"joined": cfg is not None or _path().is_file(), "config": block}
+    out: dict = {"joined": cfg is not None or _path().is_file(), "config": block}
     out |= {"clash_team": taint.joined_team(), "reachable": None, "rtt_ms": None, "error": None}
     out |= {"server": {}, "compatible": None}
     if block["error"]:
@@ -321,6 +321,8 @@ def run_test() -> tuple[dict, int]:
     if code != 0 or not data["joined"]:
         return out, code
     cfg = config.load()
+    if cfg is None:  # removed between the status read and now
+        return out, 1
     out["mcp"], out["hook"] = mcp_round_trip(cfg), hook_round_trip(cfg)
     failed = [r["error"] for r in (out["mcp"], out["hook"]) if r["error"]]
     if failed:
