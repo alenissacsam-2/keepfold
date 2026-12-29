@@ -1,0 +1,159 @@
+"""Work the shell hands off the draw loop: child `keepfold` runs, the detached app, quick capture.
+
+A command that prints runs as `python -m keepfold ...` in a child process (stdin closed, no
+colour, the page's width): the raw-mode terminal stays ours, the command's own globals and its
+commit stay in its own process, and a command that wants an answer exits 2 with its hint instead
+of hanging. Its output is untrusted text: escape sequences are removed here and `Canvas.put`
+strips whatever is left. Stdlib at import; the core is loaded inside the function that needs it.
+"""
+
+from __future__ import annotations
+
+import os
+import queue
+import re
+import subprocess
+import sys
+import threading
+from collections.abc import Callable
+from typing import Any, NamedTuple
+
+from keepfold.tui import cells
+
+CHILD_TIMEOUT_S = 120
+MAX_LINES = 300  # output lines kept per command
+_ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
+
+
+class Result(NamedTuple):
+    """What a child run gave back: its exit code, its output lines, and `problem` when it could
+    not run at all (`timeout` or `start`)."""
+
+    code: int
+    lines: list[str]
+    problem: str = ""
+
+
+def clean_output(text: str, columns: int) -> list[str]:
+    """Child output as display lines: escape sequences gone, trailing space gone, each line cut
+    to `columns`, at most MAX_LINES kept (the end of the output)."""
+    lines = [cells.truncate(_ANSI.sub("", line).rstrip(), columns) for line in text.splitlines()]
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines[-MAX_LINES:]
+
+
+def child_argv(argv: list[str]) -> list[str]:
+    """The command line that runs `keepfold <argv>` with the interpreter that runs the shell."""
+    return [sys.executable, "-m", "keepfold", *argv]
+
+
+def run_child(argv: list[str], columns: int) -> Result:
+    """Run `keepfold <argv>`, capture stdout then stderr, and clean them for the transcript."""
+    from keepfold._proc import NO_WINDOW
+
+    env = {**os.environ, "NO_COLOR": "1", "COLUMNS": str(columns), "PYTHONIOENCODING": "utf-8"}
+    try:
+        done = subprocess.run(
+            child_argv(argv),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            env=env,
+            timeout=CHILD_TIMEOUT_S,
+            creationflags=NO_WINDOW,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return Result(-1, [], "timeout")
+    except OSError as e:
+        return Result(-1, [], f"start: {type(e).__name__}")
+    text = (done.stdout + done.stderr).decode("utf-8", errors="replace")
+    return Result(done.returncode, clean_output(text, columns))
+
+
+def run_attached(argv: list[str]) -> int:
+    """Run `keepfold <argv>` on the real terminal (the shell has given it back); its exit code."""
+    try:
+        return subprocess.run(child_argv(argv), check=False).returncode
+    except OSError:
+        return -1
+
+
+def detach(argv: list[str]) -> bool:
+    """Start `keepfold <argv>` with no window and no streams, and do not wait for it."""
+    from keepfold._proc import NO_WINDOW
+
+    try:
+        subprocess.Popen(
+            child_argv(argv),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=NO_WINDOW,
+            start_new_session=os.name != "nt",
+        )
+    except OSError:
+        return False
+    return True
+
+
+class OwnerCore:
+    """`keepfold.capture`'s runner: `fn(core)` on an `app_clicks` core, under one lock, in a
+    session closed at once (committed, `keepfold undo` takes it back), as the app's boxes do."""
+
+    def __init__(self, root) -> None:
+        self.root = root
+        self._core: Any = None
+        self._lock = threading.Lock()
+
+    def __call__(self, fn: Callable[[Any], Any], summary: str) -> Any:
+        from keepfold.tools.keepfold import Keepfold
+        from keepfold.vault import Vault
+
+        with self._lock:
+            if self._core is None:
+                self._core = Keepfold(Vault(self.root))
+                self._core.app_clicks = True  # every write here is the user's own
+            core = self._core
+            try:
+                return fn(core)
+            finally:
+                if core.sessions.current is not None:
+                    core.sessions.close(summary=summary)
+
+
+class Spawner:
+    """Runs work on a daemon thread and hands each result back to the draw loop through `pump`
+    (so shell state is only ever touched by one thread). `threaded=False` runs the work at once,
+    for tests."""
+
+    def __init__(self, *, threaded: bool = True) -> None:
+        self.threaded = threaded
+        self.running = 0
+        self._done: queue.SimpleQueue = queue.SimpleQueue()
+
+    def spawn(self, work: Callable[[], Any], done: Callable[[Any], None]) -> None:
+        """Call `work()`; later `pump` calls `done(result)` with its value, or with the
+        exception it raised."""
+        self.running += 1
+        if self.threaded:
+            threading.Thread(target=self._run, args=(work, done), daemon=True).start()
+        else:
+            self._run(work, done)
+
+    def _run(self, work: Callable[[], Any], done: Callable[[Any], None]) -> None:
+        try:
+            result: Any = work()
+        except Exception as e:  # noqa: BLE001  handed to `done`, which reports it in the transcript
+            result = e
+        self._done.put((done, result))
+
+    def pump(self) -> bool:
+        """Run the `done` callbacks that are ready; True when there was one."""
+        any_done = False
+        while not self._done.empty():
+            done, result = self._done.get_nowait()
+            self.running -= 1
+            done(result)
+            any_done = True
+        return any_done
