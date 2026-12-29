@@ -19,8 +19,7 @@ from keepfold.vault import Note
 
 S, L, C = Audience.SKIP, Audience.LOCAL, Audience.CLOUD
 # The spec's table, written out. A cell is True/False, a condition, or {kind: condition}.
-# Conditions: "private_flag", "private_flag+tty" (both), "cloud_opt_in", "sw:<switch>"
-# (Chat's switch on).
+# Conditions: "private_flag", "private_flag+tty" (both), "sw:<switch>" (Chat's switch on).
 MATRIX = {
     "mcp": {S: False, L: False, C: True},
     "dashboard": {S: False, L: False, C: True},
@@ -33,7 +32,6 @@ MATRIX = {
         L: "sw:private",
         C: {"note": "sw:notes", "chat": "sw:chats", "browse": "sw:browsing", "study": "sw:notes"},
     },
-    "cloud_model": {S: False, L: False, C: "cloud_opt_in"},
     "app_home": {S: False, L: "private_flag", C: True},
 }
 SWITCHES = ("notes", "chats", "browsing", "private")
@@ -43,7 +41,7 @@ SWITCH_SETS = [
 ]
 
 
-def _expected(cell, kind, switches, private_flag, tty, cloud_opt_in) -> bool:
+def _expected(cell, kind, switches, private_flag, tty) -> bool:
     cell = cell[kind] if isinstance(cell, dict) else cell
     if isinstance(cell, bool):
         return cell
@@ -51,8 +49,6 @@ def _expected(cell, kind, switches, private_flag, tty, cloud_opt_in) -> bool:
         return private_flag
     if cell == "private_flag+tty":
         return private_flag and tty
-    if cell == "cloud_opt_in":
-        return cloud_opt_in
     return bool((switches or {}).get(cell.removeprefix("sw:")))
 
 
@@ -64,15 +60,14 @@ def test_matrix_covers_every_viewer_and_audience():
 @pytest.mark.parametrize("viewer", VIEWERS)
 def test_may_see_matrix(viewer):
     """Every audience, kind, switch set and flag; flags a viewer does not use never widen."""
-    for audience, kind, sw, pf, tty, opt in product(
-        Audience, KINDS, SWITCH_SETS, (False, True), (False, True), (False, True)
+    for audience, kind, sw, pf, tty in product(
+        Audience, KINDS, SWITCH_SETS, (False, True), (False, True)
     ):
-        want = _expected(MATRIX[viewer][audience], kind, sw, pf, tty, opt)
-        got = may_see(viewer, audience, kind, sw, private_flag=pf, tty=tty, cloud_opt_in=opt)
-        assert got is want, (viewer, audience, kind, sw, pf, tty, opt)
+        want = _expected(MATRIX[viewer][audience], kind, sw, pf, tty)
+        got = may_see(viewer, audience, kind, sw, private_flag=pf, tty=tty)
+        assert got is want, (viewer, audience, kind, sw, pf, tty)
         assert (
-            may_see(viewer, audience.value, kind, sw, private_flag=pf, tty=tty, cloud_opt_in=opt)
-            is want
+            may_see(viewer, audience.value, kind, sw, private_flag=pf, tty=tty) is want
         )  # browse.privacy's plain strings work too
 
 

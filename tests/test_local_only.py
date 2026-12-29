@@ -10,7 +10,7 @@ from conftest import note
 from mcp import Client
 from mcp.types import Implementation
 
-from keepfold import access, egress, mcp_server, profiles, taint
+from keepfold import egress, mcp_server, profiles, taint
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -83,12 +83,6 @@ def test_a_cloud_client_gets_no_pages_and_a_local_one_still_does(home, vroot):
 def test_only_the_literal_true_turns_it_on(home, text):
     _config(home, text)
     assert taint.local_model_only() is False
-
-
-def test_the_cloud_audience_is_refused(home):
-    assert access.may_see("cloud_model", "cloud", "note", cloud_opt_in=True)
-    _config(home, ON)
-    assert not access.may_see("cloud_model", "cloud", "note", cloud_opt_in=True)
 
 
 def test_egress_allows_only_loopback_entries(home):

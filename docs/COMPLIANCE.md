@@ -85,7 +85,7 @@ Open questions for the lawyer:
 | Integrity and confidentiality | Art. 5(1)(f), Art. 32 | Partly | As for Act section 8(5) and Rule 6. The trust centre lists the controls and the gaps, among them no file encryption by Keepfold. | [claim: docs/trust/controls.md::Gaps we know about; ee/keepfold_business/src/keepfold_business/tokens.py::kill] |
 | Accountability | Art. 5(2), Art. 24 | Deployer's duty | The trust pages and the claim checks help a reviewer. Keepfold keeps no records on behalf of the organisation. | [claim: org] |
 | Lawful basis | Art. 6 | Deployer's duty | The organisation names a basis for each purpose. Keepfold does not record one. | [claim: org] |
-| Conditions for consent and withdrawal | Art. 7 | Partly | As for Act sections 6 and 6(4). Keepfold keeps no consent record. | [claim: src/keepfold/access.py::cloud_opt_in; src/keepfold/share.py::set_kill] |
+| Conditions for consent and withdrawal | Art. 7 | Partly | As for Act sections 6 and 6(4). Keepfold keeps no consent record. | [claim: src/keepfold/browse/privacy.py::_hidden_categories; src/keepfold/share.py::set_kill] |
 | Child's consent | Art. 8 | Not covered | No age check and no parental consent flow. | [claim: n/a] |
 | Special categories, such as health | Art. 9 | Partly | A chat imported as private, such as health, never feeds the shared profile. Private pages stay out of AI app tools. The Article 9 condition is the organisation's. | [claim: docs/PRIVACY.md::Your data; src/keepfold/access.py::audience_of_note] |
 | Transparent communication and time limits for requests | Art. 12 | Deployer's duty | Keepfold has no request log and no deadline clock. | [claim: org] |

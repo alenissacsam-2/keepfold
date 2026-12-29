@@ -36,7 +36,6 @@ VIEWERS = (
     "start_card",
     "terminal",
     "chat_local",
-    "cloud_model",
     "app_home",
 )
 # Chat's switch (ask.SOURCES) for each kind's CLOUD records; studying sits under "notes"
@@ -52,7 +51,6 @@ def may_see(
     *,
     private_flag: bool = False,
     tty: bool = False,
-    cloud_opt_in: bool = False,
 ) -> bool:
     """May `viewer` see a `kind` record of `audience`? SKIP: nobody. The other cells:
 
@@ -61,7 +59,6 @@ def may_see(
       stdout are both a TTY; the caller checks them).
     - chat_local: LOCAL under `switches["private"]`; CLOUD under the kind's switch
       (KIND_SWITCH). `switches` None counts as every switch off.
-    - cloud_model: CLOUD only, and only when `cloud_opt_in` (the user opted this data in).
     - app_home: the app's home page; CLOUD, and LOCAL only with `private_flag` (the app's
       Private switch is unlocked).
 
@@ -79,13 +76,10 @@ def may_see(
         return audience is Audience.CLOUD or (private_flag and tty)
     if viewer == "app_home":
         return audience is Audience.CLOUD or private_flag
-    if viewer == "chat_local":
-        switches = switches or {}
-        key = "private" if audience is Audience.LOCAL else KIND_SWITCH[kind]
-        return bool(switches.get(key))
-    from keepfold import taint  # local model only counts cloud as skip (the one config read)
-
-    return audience is Audience.CLOUD and cloud_opt_in and not taint.local_model_only()
+    # viewer is chat_local here (VIEWERS is checked above)
+    switches = switches or {}
+    key = "private" if audience is Audience.LOCAL else KIND_SWITCH[kind]
+    return bool(switches.get(key))
 
 
 def audience_of_note(note: Note, hidden: Iterable[str] | None = None) -> Audience:
