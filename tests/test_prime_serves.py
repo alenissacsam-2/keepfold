@@ -42,10 +42,13 @@ def test_keyphrase_drops_the_resume_words_and_keeps_the_project():
     for prompt in (
         f"where did I leave off on the {project}",
         f"what was I doing on the {project}",
-        f"continue the {project}",
+        f"continue with the {project}",
         f"pick up where I left off on the {project}",
     ):
         assert prime_blocks.keyphrase(prompt) == project, prompt
+    # a bare "continue" or "back to" is a topic word, not a resume cue
+    assert "continue" in prime_blocks.keyphrase("explain the continue statement in python")
+    assert "back" in prime_blocks.keyphrase("teach me back to basics recursion")
 
 
 def test_a_quiz_me_prompt_serves_the_concept_the_chats_bury(root, monkeypatch):

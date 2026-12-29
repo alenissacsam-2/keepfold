@@ -56,7 +56,8 @@ TYPED_KINDS = ("concept", "decision", "assessment", "project")  # what the keyph
 ASK_PHRASES = re.compile(
     r"\b(?:teach me|quiz me|test me|explain|i (?:do not|don'?t|dont) (?:get|understand)"
     r"|what was i working on|where did i leave off|where i left off|what was i doing"
-    r"|carry on with|continue with|get back to|left off|leave off|pick up|continue|back to)\b",
+    r"|carry on with|continue with|get back to|left off|leave off|pick up)\b",  # not a bare
+    # "continue" or "back to": a student asks about Python's `continue` or goes "back to basics"
     re.IGNORECASE,
 )
 REVIEW_STATUSES = ("proposed", "accepted")  # a decision in these has a review that can be missed
