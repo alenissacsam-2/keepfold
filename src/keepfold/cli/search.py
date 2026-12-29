@@ -11,8 +11,17 @@ from typing import Annotated
 import typer
 
 from keepfold import i18n
-from keepfold.cli.common import VaultOpt, cli_command, is_terminal, open_vault
+from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, is_terminal, open_vault
 from keepfold.cli.root import app, examples
+
+
+def _hit_json(h: dict) -> dict:
+    """The fields the text line prints, cleaned as it cleans them; a missing via or anchor_for
+    is null."""
+    from keepfold import render  # not at import: render pulls in the planner
+
+    row = {k: h.get(k) for k in ("score", "match", "id", "title", "via", "anchor_for")}
+    return {k: render.term(v) if isinstance(v, str) else v for k, v in row.items()}
 
 
 def _query_filter(idx, q):
@@ -59,6 +68,28 @@ def _print_misses(misses: list[dict]) -> None:
         typer.echo(f"{p['score']:.3f}  {p['id']}: {p['reason']}\n         " + _parts(p))
 
 
+def _json_refusal(json_out: bool, explain: bool, show_misses: bool) -> None:
+    """--json lists the hits only: the trace views stay text."""
+    from keepfold.vault import VaultError
+
+    if json_out and (explain or show_misses):
+        raise VaultError(
+            "invalid_argument", "--json lists the hits; use it without --explain or --show-misses."
+        )
+
+
+def _show_hits(
+    hits: list[dict], shown: list[dict], rank: dict, parts: list[dict] | None, json_out: bool
+) -> None:
+    """The hits as one JSON list, or as the text lines (and "no hits" when there are none)."""
+    if json_out:
+        echo_json([_hit_json(h) for h in shown])
+        return
+    _print_shown(shown, rank, parts)
+    if not hits:
+        typer.echo(i18n.t("no hits"))
+
+
 def _print_shown(shown: list[dict], rank: dict, parts: list[dict] | None) -> None:
     """One line per hit; with a trace (`parts`), each ranked hit's score parts below it."""
     from keepfold import render
@@ -103,10 +134,11 @@ def recall_cmd(
     show_misses: bool = typer.Option(
         False, help="Also list the next 5 pages that missed the cut, and why."
     ),
+    json_out: JsonOpt = False,
 ) -> None:
     """Find pages by meaning or keyword, plus the pages they link to.
 
-    Never logs a recall."""
+    Never logs a recall. --json prints the hits as one JSON list instead."""
     from datetime import date
 
     from keepfold import anchor, harvest, semantic
@@ -115,6 +147,7 @@ def recall_cmd(
     from keepfold.events import EventLog, local_day
     from keepfold.index import Index
 
+    _json_refusal(json_out, explain, show_misses)
     v = open_vault(vault)
     idx = Index(v, Catalog.load(v))
     ex = {} if explain or show_misses else None
@@ -134,9 +167,7 @@ def recall_cmd(
     rank = {h["id"]: k for k, h in enumerate(hits)}
     evs = list(EventLog(v).iter_events()) if hits else []
     shown = anchor.serve(idx, v, hits, q.topic, evs=evs, keep=keep, quiet=harvest.quiet(evs))
-    _print_shown(shown, rank, parts if explain else None)
-    if not hits:
-        typer.echo(i18n.t("no hits"))
+    _show_hits(hits, shown, rank, parts if explain else None, json_out)
     if show_misses:
         _print_misses(misses)
 

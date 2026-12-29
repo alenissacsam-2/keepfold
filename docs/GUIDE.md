@@ -221,13 +221,13 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 
 | Command | What it does |
 |---|---|
-| `keepfold today` | Prints today's plan |
+| `keepfold today` | Prints today's plan; `--json` prints `{items, budget}` instead (shapes in [tools.md](tools.md#json-for-scripts-doctor-recall-today)) |
 | `keepfold cram [test]` | A one-page cram sheet for a dated test, to print the night before ([below](#cram-sheet-before-a-test)): `--topic <name>` makes one for a concept, area or domain with no test, `--out <file>` writes it, `--json` prints JSON |
 | `keepfold demo` | Tries the app on a made-up learner's vault ([below](#try-it-on-a-made-up-vault)): `--no-open` prints the link only, `--port` picks the port |
 | `keepfold app` | The Keepfold app in your browser (stops after 30 minutes idle); `--window` opens it in its own window with a tray icon, as the **Keepfold** shortcut does on Windows; `--safe` is read-only (no background work, no changes), for backing up or exporting when the app misbehaves |
 | `keepfold brief` | Your brief, teaching contract and Today |
 | `keepfold dashboard` | Opens the Keepfold app's home, starting the app if needed, and rewrites `index.md` |
-| `keepfold recall "query"` | Searches your notes folder by meaning and keywords, and by sound for Hindi and Malayalam typed in either script ("bharat" finds "भारत"), and finds Chinese words inside a sentence ("疫苗" in "今天带小猫去打疫苗"); `--explain` traces the search: how the question was read (topic, dates, order, services) and each hit's scores (meaning, keywords, sound, fused, recency) |
+| `keepfold recall "query"` | Searches your notes folder by meaning and keywords, and by sound for Hindi and Malayalam typed in either script ("bharat" finds "भारत"), and finds Chinese words inside a sentence ("疫苗" in "今天带小猫去打疫苗"); `--explain` traces the search: how the question was read (topic, dates, order, services) and each hit's scores (meaning, keywords, sound, fused, recency); `--json` prints the hits as a JSON list instead |
 | `keepfold ask "question"` | Answers from your notes, saved AI chats and browsing with your local model, with sources; `--private` adds private notes and private browsing (run it yourself, not through an AI app) |
 | `keepfold claims --summary` | How well Keepfold knows you, per page (and which lines you clicked vs a chat relayed) |
 | `keepfold claims --unasked` | What chats saved about you without asking, each with its undo |
@@ -260,7 +260,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold undo <session>` | Reverts one chat's changes |
 | `keepfold history <page>` | One page's history from the notes folder's git ([below](#page-history)): `--show <rev>` prints an old version, `--restore <rev>` puts it back, `--limit N`, `--json` |
 | `keepfold correct "<wrong>" --to "<right>"` | Lists every place one wrong claim lives and the fix for each, and sends the about-me fixes to Review with `--propose` ([below](#fix-a-wrong-fact-everywhere)) |
-| `keepfold doctor` | Health check, including which Claude apps are connected and when each last called Keepfold, and per import source the page-length quartiles and the share of pages that are mostly links or numbers only (numbers only, never page text) |
+| `keepfold doctor` | Health check, including which Claude apps are connected and when each last called Keepfold, and per import source the page-length quartiles and the share of pages that are mostly links or numbers only (numbers only, never page text); `--json` prints the check list as a JSON list of rows (the same exit code) |
 | `keepfold doctor --report` | The details to paste into a bug report: versions and each check's state, with no paths, names or notes (the app's Status, Something not working?, Copy details prints the same) |
 | `keepfold doctor --security` | A self-test of Keepfold's memory guards ([below](#the-security-self-test)) |
 | `keepfold lint` / `keepfold relink` | Find notes folder problems / fix the Obsidian links. Set `lint: {date_conflicts: true}` in config.yaml to also flag dated statements that contradict each other (off by default) |

@@ -12,7 +12,7 @@ from typing import Annotated
 import typer
 
 from keepfold import i18n, taint
-from keepfold.cli.common import VaultOpt, open_vault
+from keepfold.cli.common import JsonOpt, VaultOpt, echo_json, open_vault
 from keepfold.cli.root import app, examples
 
 
@@ -172,6 +172,15 @@ def _print_checks(vault: Path | None, deep: bool) -> None:
         raise typer.Exit(1)
 
 
+def _print_checks_json(vault: Path | None, deep: bool) -> None:
+    """The same checks as one JSON list of {status, name, detail, fix} (fix null when there is
+    none), in the English text; exit 1 on any FAIL, as the text list does."""
+    results = doctor_results(vault, deep)
+    echo_json([{"status": s, "name": n, "detail": d, "fix": f or None} for s, n, d, f in results])
+    if any(r[0] == "FAIL" for r in results):
+        raise typer.Exit(1)
+
+
 DoctorPrivacy = Annotated[
     bool, typer.Option("--privacy", help="Print only where Keepfold connects.")
 ]
@@ -239,6 +248,7 @@ def doctor(
     export: DoctorExport = None,
     fix_permissions: DoctorFixPermissions = False,
     deep: DoctorDeep = False,
+    json_out: JsonOpt = False,
 ) -> None:
     """Check that Keepfold works here and list where it connects.
 
@@ -246,9 +256,12 @@ def doctor(
     then lists where Keepfold connects. Exits 1 on any FAIL. --security runs the offline red team
     instead. --report prints the details for a bug report (--no-logs drops the log tails).
     --fix-permissions sets owner-only permissions on the vault folder; it is the only way an
-    existing vault's permissions change."""
+    existing vault's permissions change. --json prints the check list as JSON instead."""
     from keepfold import doctor as doctor_mod
 
+    if json_out and (privacy or security or report or export or fix_permissions):
+        typer.echo("--json prints the check list; use it without the other options.", err=True)
+        raise typer.Exit(1)
     if fix_permissions:
         _fix_permissions(vault)
     elif export:
@@ -259,6 +272,8 @@ def doctor(
         typer.echo("\n".join(doctor_mod.connects()))
     elif security:
         _run_red_team()
+    elif json_out:
+        _print_checks_json(vault, deep)
     else:
         _print_checks(vault, deep)
 
