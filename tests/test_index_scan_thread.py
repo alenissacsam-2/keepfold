@@ -223,3 +223,29 @@ def test_a_call_does_not_take_the_lock_while_the_thread_runs(vault, big):
     assert time.monotonic() - start < 1.0
     taken.set()
     th.join(5)
+
+
+def test_a_write_between_the_scans_own_steps_is_not_lost(vault, big, monkeypatch):
+    """The thread's scan lists the files, then syncs: a page this process writes after the
+    listing is marked dirty, and the scan's outside sync (which lists nothing of it) must leave
+    the mark for the next sync, not take it and drop it."""
+    monkeypatch.setattr(engine, "RESCAN_S", 600.0)
+    wrote = threading.Event()
+    real = IndexStore.sync
+
+    def sync(self, catalog, paths=None, outside=None):
+        out = real(self, catalog, paths, outside)
+        if threading.current_thread().name == THREAD and paths is not None and not wrote.is_set():
+            # the own-writes step is done, the outside sync is next: its listing is older
+            vault.create_note("note", "inside", {"title": "Inside"}, "# Inside\n\nquokkaword\n")
+            wrote.set()
+        return out
+
+    monkeypatch.setattr(IndexStore, "sync", sync)
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    assert wrote.wait(20)
+    with core.index._store.lock:  # the thread holds it from its first step to its last
+        pass
+    core._refresh_index()
+    assert [h["id"] for h in core.index.find("quokkaword")] == ["inside"]
