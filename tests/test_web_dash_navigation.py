@@ -27,7 +27,7 @@ from _web_dash_helpers import (  # noqa: F401  (fixtures)
     type_text,
     url,
 )
-from _web_shell_helpers import click, ev, key, run_page, until, wait
+from _web_shell_helpers import MOD, click, ev, key, run_page, until, wait
 from test_app import (  # noqa: F401  (a fixture)
     call,
     fakes,
@@ -310,7 +310,7 @@ def test_the_sidebar_is_the_apps_too_every_row_is_a_hash_link_and_the_active_row
         "none",
         "normal",
     )  # one lit pill, and no ember dot on it
-    assert v[3] == 246 and "k-glass" in v[4] and v[5] == ["Search or doCtrl K", "Ctrl K"]
+    assert v[3] == 246 and "k-glass" in v[4] and v[5] == [f"Search or do{MOD} K", f"{MOD} K"]
     clean(out)
 
 
