@@ -1991,6 +1991,7 @@
       "src/JobLine.tsx",
       "src/feedback.tsx",
       "src/screens/about.tsx",
+      "src/screens/devices-join.tsx",
       "src/screens/llm.tsx",
       "src/screens/vault.tsx",
       "src/shell/QuickCapture.tsx"
@@ -3095,12 +3096,30 @@
     ],
     "plural": false
   },
+  "Connected to {name}. Check that this is the ID shown on the first computer.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
+    ],
+    "plural": false
+  },
   "Connected.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Connecting to the first computer…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
     ],
     "plural": false
   },
@@ -5416,6 +5435,15 @@
     ],
     "plural": false
   },
+  "Finish joining": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
+    ],
+    "plural": false
+  },
   "Finish paper": {
     "where": [
       "app",
@@ -7212,6 +7240,15 @@
     ],
     "plural": false
   },
+  "It shows this second code once it has added this computer. Type it here to finish.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
+    ],
+    "plural": false
+  },
   "It stopped before it could run. Check Setup, then run it again.": {
     "where": [
       "app"
@@ -7309,7 +7346,8 @@
       "app"
     ],
     "files": [
-      "src/screens/business.tsx"
+      "src/screens/business.tsx",
+      "src/screens/devices-join.tsx"
     ],
     "plural": false
   },
@@ -7322,6 +7360,15 @@
     ],
     "plural": false
   },
+  "Join {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
+    ],
+    "plural": false
+  },
   "Joined": {
     "where": [
       "app"
@@ -7329,6 +7376,24 @@
     "files": [
       "src/SettingsIndex.tsx",
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Joined code shown on {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
+    ],
+    "plural": false
+  },
+  "Joined {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
     ],
     "plural": false
   },
@@ -9307,6 +9372,24 @@
     ],
     "plural": false
   },
+  "Look for computers": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
+    ],
+    "plural": false
+  },
+  "Look for my other computers on this network": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Look quality": {
     "where": [
       "app",
@@ -9323,6 +9406,15 @@
     ],
     "files": [
       "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
+  "Looking for computers on this network was off, so Look turned it on. To turn it off, run keepfold sync lan discover off.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
     ],
     "plural": false
   },
@@ -10426,6 +10518,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "No computer here has a pairing window open. Open one on your first computer: Devices > Open a pairing window.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
     ],
     "plural": false
   },
@@ -11830,12 +11931,12 @@
     ],
     "plural": false
   },
-  "On the first computer, open Devices and choose Open a pairing window. Then run this here:": {
+  "On the first computer, open Devices and choose Open a pairing window. Then look for it here.": {
     "where": [
       "app"
     ],
     "files": [
-      "src/screens/devices.tsx"
+      "src/screens/devices-join.tsx"
     ],
     "plural": false
   },
@@ -16485,6 +16586,15 @@
     ],
     "plural": false
   },
+  "Start again": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
+    ],
+    "plural": false
+  },
   "Start at login": {
     "where": [
       "app"
@@ -18005,6 +18115,7 @@
       "app"
     ],
     "files": [
+      "src/screens/devices-join.tsx",
       "src/screens/devices.tsx"
     ],
     "plural": false
@@ -18688,6 +18799,7 @@
       "app"
     ],
     "files": [
+      "src/screens/devices-join.tsx",
       "src/screens/devices.tsx"
     ],
     "plural": false
@@ -18725,6 +18837,7 @@
       "app"
     ],
     "files": [
+      "src/screens/devices-join.tsx",
       "src/screens/devices.tsx"
     ],
     "plural": false
@@ -19547,6 +19660,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for {name} to add this computer.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices-join.tsx"
     ],
     "plural": false
   },

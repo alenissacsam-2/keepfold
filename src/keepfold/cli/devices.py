@@ -6,7 +6,6 @@ the flow. Pairing needs a person on both computers: the code shown on the new on
 first one, only there, after the first one has answered the new one. No command prints a key.
 """
 
-import hmac
 import re
 import time
 from pathlib import Path
@@ -25,6 +24,10 @@ lan_app = typer.Typer(no_args_is_help=True, help="Sync with your computers on th
 sync_app.add_typer(usb_app, name="usb")
 sync_app.add_typer(git_app, name="git")
 sync_app.add_typer(lan_app, name="lan")
+lan_discover_app = typer.Typer(
+    no_args_is_help=True, help="Looking for your computers on this network."
+)
+lan_app.add_typer(lan_discover_app, name="discover")
 
 FolderOpt = Annotated[
     Path | None,
@@ -254,16 +257,9 @@ def sync_git_setup_cmd(
 
 
 def _set_lan(**values: bool) -> None:
-    from keepfold import taint
+    from keepfold.sync.lan import joining
 
-    taint.write_config(
-        lambda cfg: {
-            "sync": {
-                **(cfg.get("sync") or {}),
-                "lan": {**((cfg.get("sync") or {}).get("lan") or {}), **values},
-            }
-        }
-    )
+    joining.set_lan(**values)
 
 
 @lan_app.command("on")
@@ -280,6 +276,22 @@ def sync_lan_off_cmd() -> None:
     """Stop answering other computers over the network."""
     _set_lan(listen=False)
     typer.echo("Same-network sync listening is off.")
+
+
+@lan_discover_app.command("on")
+@cli_command
+def sync_lan_discover_on_cmd() -> None:
+    """Send a probe on this network to find your computers (sync.lan.discover)."""
+    _set_lan(discover=True)
+    typer.echo("This computer looks for your computers on this network when it syncs or pairs.")
+
+
+@lan_discover_app.command("off")
+@cli_command
+def sync_lan_discover_off_cmd() -> None:
+    """Stop sending probes and answering them; computers you named (peer) still sync."""
+    _set_lan(discover=False)
+    typer.echo("Looking for computers on this network is off.")
 
 
 @lan_app.command("peer")
@@ -403,54 +415,38 @@ def _lan_target(host: str | None) -> tuple[str, int]:
     return addr, port
 
 
-def _joined_ok(expected: str, typed: str | None) -> bool:
-    """Is `typed` the code the first computer shows after it approved? Compared in constant time."""
-    return hmac.compare_digest((typed or "").strip().encode(), expected.encode())
-
-
 def _pair_lan(host: str | None, into: Path | None, name: str | None, wait: int) -> None:
     """`devices pair --lan`: ask, show the session code, wait for the approval over the same
     window, then ask for the code the first computer shows once it approved (only that computer
-    can show it) and join into `into` (what `devices join` does for a folder)."""
+    can show it) and join into `into` (what `devices join` does for a folder). The steps are
+    `sync.lan.joining`'s, which the app's Add this computer runs too."""
     import shutil
 
-    from keepfold import devicekeys, taint
-    from keepfold.sync import pairing, transports
-    from keepfold.sync.lan import client
-    from keepfold.sync.lan import server as srv
-    from keepfold.sync.lan.channel import ChannelError
-    from keepfold.vault import Vault, invalid
+    from keepfold import devicekeys
+    from keepfold.sync import pairing
+    from keepfold.sync.lan import joining
+    from keepfold.vault import invalid
 
     if into is None:
         raise invalid("Give --into, a new or empty folder for the vault.")
-    if taint.config_error() or taint.local_model_only():  # the switch `sync_peers` also honours
-        raise invalid("Network features are off (Local model only), so this cannot pair.")
+    joining.refuse_if_off()
     # no --host means a broadcast probe, which `sync.lan.discover` gates: turn it on, and say so
-    if host is None and not srv.settings().discover:
-        _set_lan(discover=True)
+    if host is None and joining.turn_on_discover():
         typer.echo(
             "Looking for computers on this network was off. Pairing turned it on, so this computer "
-            "now sends a probe on your network. To turn it off, set `discover: false` under "
-            "`sync: lan:` in ~/.keepfold/config.yaml."
+            "now sends a probe on your network. To turn it off, run `keepfold sync lan discover "
+            "off`."
         )
     address, port = _lan_target(host)
-    key = devicekeys.own_sign_key()
-    stage = Path.home() / ".keepfold" / "sync" / "lan-join"
-    shutil.rmtree(stage, ignore_errors=True)
-    try:
-        asked = client.guest_pair(address, port, key, _name(name), stage)
-    except ChannelError as e:
-        raise invalid(
-            f"The other computer closed the connection ({e.code}). Its pairing window may be "
-            "shut, or someone else is pairing; wait a few seconds and try again."
-        ) from None
+    key, stage = devicekeys.own_sign_key(), joining.stage_dir()
+    asked = joining.ask(address, port, key, _name(name), stage)
     who, kid = asked["approver"], asked["entry"]["kid"]
     typer.echo(f"This computer's ID: {devicekeys.short_kid(kid)}")
     typer.echo(f"Connected to {who['name']}, ID {devicekeys.label(who['kid'])}. Check that ID.")
     typer.echo(f"Code: {asked['code']}")
     typer.echo(f"Type this code only on {who['name']}, in `keepfold devices approve`.")
     deadline, looks = time.monotonic() + wait, 1
-    while f"{kid}/snapshot.sig" not in _lan_fetch(address, port, key, stage):
+    while not joining.look(address, port, key, stage, kid):
         looks += 1
         if time.monotonic() >= deadline or looks > LAN_LOOKS:
             raise invalid(
@@ -462,7 +458,7 @@ def _pair_lan(host: str | None, into: Path | None, name: str | None, wait: int) 
     for _ in range(pairing.MAX_TRIES):  # never a join on a timeout or on a wrong code
         ask = f"Joined code shown on {who['name']}"
         typed = typer.prompt(ask, default="", show_default=False)  # no terminal: aborts, no join
-        if _joined_ok(asked["joined"], typed):
+        if joining.joined_ok(asked["joined"], typed):
             break
         typer.echo("That is not the code on the first computer.", err=True)
     else:
@@ -471,26 +467,8 @@ def _pair_lan(host: str | None, into: Path | None, name: str | None, wait: int) 
             "The joined code did not match, so this computer did not join. If the first computer "
             "shows no code, something other than your computer answered: do not join."
         )
-    dest = pairing.join(stage, into)
-    shutil.rmtree(stage, ignore_errors=True)
-    where = transports.default_relay(devicekeys.devices(Vault(dest))[0]["kid"])
-    where.mkdir(parents=True, exist_ok=True)
-    taint.write_config(lambda cfg: {"sync": {**(cfg.get("sync") or {}), "folder": str(where)}})
-    client.remember_peer(who["kid"], client.format_hostport(address, port))
-    _set_lan(discover=True)
+    dest = joining.finish(stage, into, address, port, who["kid"])
     typer.echo(f"vault restored to {dest}\nNext: run `keepfold setup --vault {dest}`.")
-
-
-def _lan_fetch(address: str, port: int, key, stage: Path) -> list[str]:
-    """One look at the first computer: what arrived for this computer, or nothing when it was not
-    reachable this time (a gap of 3 s between looks, a window that shut)."""
-    from keepfold.sync.lan import client
-    from keepfold.sync.lan.channel import ChannelError
-
-    try:
-        return client.guest_fetch(address, port, key, stage)
-    except ChannelError, OSError:
-        return []
 
 
 @devices_app.command("pair")

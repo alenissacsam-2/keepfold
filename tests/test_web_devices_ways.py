@@ -103,7 +103,14 @@ def test_the_ways_panel_lists_every_way_off_and_a_drive_and_a_round_work(tmp_pat
     clean(out)
     v = out["vals"]
     assert v[2] == "How your computers meet"
-    assert v[3] == ["dv-lan", "dv-lan-overlay", "dv-usb", "dv-folder-row", "dv-git"]
+    assert v[3] == [
+        "dv-lan",
+        "dv-lan-overlay",
+        "dv-lan-discover",
+        "dv-usb",
+        "dv-folder-row",
+        "dv-git",
+    ]
     assert (
         v[4] == "false" and v[5] is True
     )  # the switch is off and the tick box cannot be used until it is on
@@ -201,3 +208,36 @@ def test_a_git_remote_shows_its_host_only_and_a_syncthing_folder_its_badge(tmp_p
     assert "github.com" in git and state == "Set up"
     assert not any(x in page for x in ("alice", "tok3n", "private-owner", "secret-repo"))
     assert badge == "Syncthing" and "Syncthing carries this folder" in folder
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_discover_tick_box_turns_looking_off_and_on_while_the_switch_is_off(
+    tmp_path, url, world
+):
+    """dv-lan-discover: its own tick box under Same network, usable without the listener, saved in config.yaml."""
+    box = "#dv-lan-discover [role=checkbox]"
+    with world["a"].on():
+        out = run_page(
+            tmp_path,
+            url + PAGE,
+            [
+                READY,
+                until("!!document.querySelector('#dv-lan-discover')", 8000),
+                ev(CHECKED(box)),
+                ev(OFF(box)),
+                ev("document.querySelector('#dv-lan-discover').textContent"),
+                click(box),
+                until(f"{CHECKED(box)} === 'true'", 10000),
+                until("window.__calls.includes('POST /api/devices/lan/discover')", 5000),
+                click(box),
+                until(f"{CHECKED(box)} === 'false'", 10000),
+            ],
+            init=[STUB],
+        )
+        on_after_off = server.settings().discover
+    clean(out)
+    v = out["vals"]
+    assert v[2] == "false" and v[3] is False  # off by default, and not tied to the listener switch
+    assert "Look for my other computers on this network" in v[4]
+    assert on_after_off is False

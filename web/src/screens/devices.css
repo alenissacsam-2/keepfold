@@ -19,4 +19,6 @@
 #dv-window.pad { padding-bottom: 4px; } /* nothing below it needs a big gap (the empty note or the approve form has its own top) */
 #dv-window .dv-err:empty { min-height: 0; margin: 0; } /* its error line takes room only while it has a message */
 .dv-join-net { padding-block-end: 12px; }
-@media (max-width: 639.98px) { #dv-lan-overlay .kr-state { display: none; } } /* the blank state column only aligns on a wide row; stacked, it would just indent the box */
+#dv-join-net:focus { outline: none; } /* focus lands here so a keyboard user is not left on a button that went away */
+#dv-join-net .dv-form { padding-inline: 0; }
+@media (max-width: 639.98px) { #dv-lan-overlay .kr-state, #dv-lan-discover .kr-state { display: none; } } /* the blank state column only aligns on a wide row; stacked, it would just indent the box */

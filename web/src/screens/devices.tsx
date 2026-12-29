@@ -7,6 +7,7 @@ import { confirmDialog, toast } from '../feedback';
 import { meta, t, tc, tn, tr } from '../i18n';
 import { jobFailed, onJobEnd, useJobWait, type Job } from '../job';
 import { loadSection } from '../lifecycle';
+import { JoinNetwork } from './devices-join';
 import { moment } from './moment';
 import './devices.css';
 
@@ -15,7 +16,7 @@ import './devices.css';
    "How your computers meet" lists the ways the same files travel (the same network, a USB drive, the sync folder, a git remote) with one Sync now over all of them. The server sends a git remote as its host name only. */
 type Device = { kid: string; name: string; revoked_at?: string | null; this_device: boolean; last_sync?: number | null };
 type Waiting = { kid: string; name: string; short: string; v: number | null; ref: string | null; ready: boolean };
-type Lan = { listen: boolean; overlay: boolean; listening: boolean; blocked_hint: boolean; blocked_at?: number | null; addresses: string[]; window: { label: string; left: number } | null; peers: { name: string; last_sync?: number | null }[] };
+type Lan = { listen: boolean; overlay: boolean; discover: boolean; listening: boolean; blocked_hint: boolean; blocked_at?: number | null; addresses: string[]; window: { label: string; left: number } | null; peers: { name: string; last_sync?: number | null }[] };
 type Usb = { state: 'plugged' | 'unplugged' | 'not_set_up'; label: string | null; foreign: boolean };
 type Ways = { lan: Lan; usb: Usb; folder: { path: string; exists: boolean; kind: string } | null; git: string | null };
 type Last = { at: number; ways: string[]; problem: { way: string; text: string; error: boolean } | null };
@@ -123,7 +124,7 @@ function AddAnother({ d }: { d: Data }) {
 /** On a computer that is not on the list yet: the folder the first computer set up, then the wait for its answer, then the code to read out. */
 type Shown = { approver: string; short: string; folder: string; code?: string; late?: boolean };
 function JoinHere() {
-  const [how, setHow] = useState('folder'); // the folder form is the one that works from this page; the network way is a command (below)
+  const [how, setHow] = useState('folder');
   const [folder, setFolder] = useState('');
   const [shown, setShown] = useState<Shown | null>(null);
   const form = useForm(async () => {
@@ -154,12 +155,7 @@ function JoinHere() {
         <Seg id="dv-join-how" label={t('How to add this computer')} value={how} onChange={setHow}
           items={[{ id: 'net', label: t('On this network') }, { id: 'folder', label: t('Through a folder or drive') }]} />
       </div>
-      {how === 'net' && (
-        <div className="dv-form pad dv-join-net" id="dv-join-net">
-          <p>{t('On the first computer, open Devices and choose Open a pairing window. Then run this here:')}</p>
-          <Pre text="keepfold devices pair --lan --into <an empty folder>" />
-        </div>
-      )}
+      {how === 'net' && <JoinNetwork reload={reload} />}
       {how === 'folder' && <><form className="dv-form pad" onSubmit={form.submit} noValidate>
         <label htmlFor="dv-folder">{t('Sync folder')}</label>
         <p className="help" id="dv-folder-h">{t('The folder your first computer set up and your sync tool carries.')}</p>
@@ -216,6 +212,11 @@ function Lan({ lan }: { lan: Lan }) {
     try { await api('/api/devices/lan/overlay', { on }); void reload(); } catch (e) { setError((e as Error).message); return false; }
     return true;
   };
+  const discover = async (on: boolean) => {
+    setError('');
+    try { await api('/api/devices/lan/discover', { on }); void reload(); } catch (e) { setError((e as Error).message); return false; }
+    return true;
+  };
   const state = lan.blocked_hint ? <State s="warn" word={t('Windows may be blocking it')} />
     : !lan.listen ? <State s="off" /> : lan.listening ? <State s="ok" word={t('Listening')} /> : <State s="warn" word={t('Not listening')} />;
   return (
@@ -228,6 +229,8 @@ function Lan({ lan }: { lan: Lan }) {
         </>} />
       <SettingsRow id="dv-lan-overlay" state={<span aria-hidden="true" />} label={t('Also accept Tailscale addresses')}
         check={{ checked: lan.overlay, disabled: !lan.listen, id: 'dv-lan-overlay-box', quiet: true, onChange: overlay }} />
+      <SettingsRow id="dv-lan-discover" state={<span aria-hidden="true" />} label={t('Look for my other computers on this network')}
+        check={{ checked: lan.discover, id: 'dv-lan-discover-box', quiet: true, onChange: discover }} />
       <Err id="dv-lan-e" text={error} />
     </>
   );
