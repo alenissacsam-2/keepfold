@@ -36,6 +36,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Changed
 
+- The app opens faster on big notes folders: the home sends each note's opening line, not its whole text, and a note's text comes when you open it.
 - `keepfold backup --no-private` also drops lines in your own pages that name a private subject.
 - `keepfold forget` counts the files it could not read and reports them, instead of passing over them quietly.
 - A new backup is written, synced and checked before an older one is pruned.

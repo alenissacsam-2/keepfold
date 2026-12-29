@@ -165,7 +165,7 @@ def test_get_never_changes_anything(app, vault, home, fakes):
         code = call(app, "GET", path)[0]
         assert code in (
             (404,)
-            if path in ("/api/home/site", "/api/chat/passage", "/api/home/mesh")
+            if path in ("/api/home/site", "/api/home/page", "/api/chat/passage", "/api/home/mesh")
             else (400,)  # Then and now with no day: the sentence, never a 500
             if path == "/api/then"
             else (200, 405)
