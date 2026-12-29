@@ -42,7 +42,7 @@ does not touch them; the vault-copy count will say how many of the 13 they were.
 
 ## Privacy
 The vault is private. COPY only (`robocopy`, deleted at the end); `Path.home` patched to a
-throwaway home in that process, `~/.keepfold/config.yaml` and `D:\LearnerVault` never touched.
+throwaway home in that process, the owner's config and the real vault never touched.
 The prompt file and per-prompt ids stay outside the repo; the results here are counts only.
 
 ## Addendum 1 (written after the **fix** arm was run on the vault copy, before the next arm)
