@@ -502,3 +502,39 @@ an edit, and the shared page walk equal to the per-call walks.
 the store), the 3 `planner.hidden` calls (150 ms each) and `week_summary`'s other pieces; the
 remaining lint time is the page walk (1 s) and `_check_page`'s link checks. A per-page derived
 memo keyed by the directory listing's stat would remove the walk from every caller.
+
+## PRIMEOPT, 29 Dec 2026: one event view per prime, and the browsing search kept per store state
+
+Two of PRIMEPROF's "Not done" items. Method as PRIMEPROF: bytecode compiled first, `Path.home`
+patched, a synthetic vault (`scripts/gen_vault.py --seed 1`, 7,000 pages and 50,000 pages with
+100,000 events) plus 8,000 synthetic browsing visits (the vault generator makes none), full
+`keepfold_prime` through `_call`, ten generic topic prompts, warm mean of 10, old tree from
+`git archive` on `PYTHONPATH`, A B A B. Shared PC under other load: indicative only.
+
+**Changed (the context text is byte for byte the same, md5 compared on three prompts):**
+
+- `events.pinned_view()`: for the length of one call on one thread, `EventLog.view()` returns the
+  first view it built (the log's files are statted once). An append by this process (`appended()`
+  moves) drops it; `keepfold_prime` runs inside it. The pin never outlives the call.
+- `browse.items.search` keeps its picks (the privacy verdicts, the costly part) per its arguments
+  and the state it reads: the browsing store's file and WAL stamp, the parsed settings, the site
+  cache file, the item vector files and the embedder. A hit rebuilds only the passage dicts
+  (`_item`: the day-page `is_file` check stays fresh). 64 entries, then cleared.
+- `page_weights._chat_page`: a non-lazy index keeps `is_chat` per page per index generation
+  (`Index.memo`), as a lazy one already did in the store.
+
+| | before | after |
+|---|---|---|
+| views built per prime | 10.3 to 11.3 | 1.0 |
+| 7,000 pages, mean of 10, round 1 / 2 | 518 / 474 ms | 437 / 408 ms |
+| 50,000 pages, mean of 10, round 1 / 2 | 5,278 / 5,006 ms | 3,760 / 2,596 ms |
+| `browse.items.search`, 8,000 visits, none visible (unjudged) | 55 ms | 2 to 3 ms (repeat) |
+
+The 50k round 1 "before" run built the index and the first chat events (so its output md5 differs
+from the later runs, which are equal). Tests: `tests/test_prime_opt.py` pins one build for nine
+views and equal events, a new view after an append, the pin ending with the call, the memoised
+search equal to the fresh one, a new visit found at once, and a setting or verdict change
+dropping the kept picks.
+
+Limits: a write by another process during one prime is not seen until the call ends; the kept
+picks do not cover edits to files under the vault the judge never reads.
