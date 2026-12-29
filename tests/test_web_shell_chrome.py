@@ -578,6 +578,54 @@ def test_a_toast_shows_one_at_a_time_is_held_on_hover_and_on_focus_and_an_error_
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
+# the page keeps the toasts' room at all times, so a toast coming or going never moves the content
+READ_BOT = "(() => { const b = document.querySelector('#bot').getBoundingClientRect(); const t = document.querySelector('.toast'); return [Math.round(document.documentElement.scrollTop * 10) / 10, b.top, b.bottom, t ? t.getBoundingClientRect().top : null]; })()"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_toast_coming_and_going_never_moves_a_long_page_scrolled_to_its_end(tmp_path, url):
+    out = run_page(
+        tmp_path,
+        url + LAB,
+        [
+            until("!!document.querySelector('#st-toast')"),
+            ev(
+                "(() => { const m = document.querySelector('.ks-main'); const s = document.createElement('div'); s.style.height = '2500px'; const b = document.createElement('button'); b.id = 'bot'; b.textContent = 'Last'; m.append(s, b); document.documentElement.scrollTo({top: 1e6, behavior: 'instant'}); return 1; })()"
+            ),
+            wait(200),
+            ev(READ_BOT),  # 2: at the end, no toast
+            ev("document.querySelector('#st-toast').click(); 1"),
+            until("!!document.querySelector('.toast')", 2000),
+            wait(400),
+            ev(READ_BOT),  # 5: toast showing (the room is added below the content, nothing moves)
+            ev(
+                "document.documentElement.scrollTo({top: 1e6, behavior: 'instant'}); 1"
+            ),  # 6: on to the new end
+            wait(100),
+            ev(READ_BOT),  # 7: the last control clears the toast
+            until("!document.querySelector('.toast')", 6000),
+            wait(300),
+            ev(READ_BOT),  # 9: toast gone
+            ev("document.querySelector('#st-toast').click(); 1"),
+            until("!!document.querySelector('.toast')", 2000),
+            wait(400),
+            click(".toast-x"),
+            until("!document.querySelector('.toast')", 3000),
+            wait(300),
+            ev(READ_BOT),  # 13: closed by hand
+        ],
+        init=[STUB],
+        limit=150,
+    )
+    v = out["vals"]
+    before, shown, end, gone, closed = v[2], v[5], v[7], v[9], v[13]
+    for ref, after in ((before, shown), (end, gone), (end, closed)):
+        assert abs(after[0] - ref[0]) <= 1 and abs(after[1] - ref[1]) <= 1, (ref, after)
+    assert end[3] is not None and end[2] <= end[3], end  # the last control clears the toast
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
 DIALOG = "(() => { const d = document.querySelector('[role=alertdialog].dialog'); return d ? [d.querySelector('.dialog-title').textContent, document.activeElement.id] : null; })()"
 
 

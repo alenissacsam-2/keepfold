@@ -55,6 +55,7 @@ function add(msg: string, o: ToastOpts, timeout: number, data?: ToastData): stri
     },
   });
   current = id;
+  document.documentElement.dataset.toasted = ''; // the page keeps the toasts' room until the next place is drawn (scroll.ts), so a toast leaving never shortens it
   shown.push({ id, sticky });
   live.set({ on: true });
   say(msg, o.kind === 'error');
