@@ -52,7 +52,10 @@ class _SyncMixin(SyncHost):
             return set()
         with self.lock:
             with self._dirty_lock:
-                dirty, self._dirty = self._dirty, set()
+                if outside is None:
+                    dirty, self._dirty = self._dirty, set()
+                else:  # its listing is older than any mark made since: they wait for the next sync
+                    dirty = set()
             wanted = None if paths is None else {Path(p) for p in paths} | dirty
             if self._bad_check:  # the background quick_check failed
                 self.quarantine("quick_check")
