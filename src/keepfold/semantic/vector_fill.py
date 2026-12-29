@@ -71,8 +71,8 @@ FILL_SAVE_S = 5.0  # seconds between the background fill's saves, so a search se
 QUERY_LRU = 64  # query vectors kept (`query_vector`): recall, visits and the topic hub share one
 
 BATCH = 64
-# Batches of pages whose chunk-0 texts are length-sorted together; not for `newest` (the build), whose
-# priority order (me/ pages, a near test's concepts, by need) and per-batch saves are the product.
+# Batches of pages whose chunk-0 texts are length-sorted together; not for `newest` (the build),
+# whose priority order (me/ pages, a near test's concepts, by need) and saves are the product.
 HEAD_WINDOW = 8
 PROGRESS_S = 5.0  # a long embedding pass says how far it got
 INDEXING_MIN = (
