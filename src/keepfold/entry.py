@@ -145,8 +145,16 @@ def _taint_is_quiet(raw: str) -> bool:
 
 
 def _run_exposure_hook(raw: str) -> None:
-    """The taint or skill-hook run: it reads `raw`, writes nothing and exits 0."""
-    if sys.argv[1:2] == ["skill-hook"]:
+    """The taint or skill-hook run: it reads `raw`, writes nothing and exits 0. On a computer
+    that joined a server the payload goes there (keepfold.remote.hooks), never to a local vault."""
+    from keepfold import remote
+
+    skill = sys.argv[1:2] == ["skill-hook"]
+    if remote.joined():
+        from keepfold.remote import hooks
+
+        (hooks.forward_skill if skill else hooks.forward_taint)(raw)
+    elif skill:
         from keepfold import skill_hook
 
         skill_hook.run(raw)
@@ -159,6 +167,13 @@ def _prime_hook(client: str | None) -> None:
     On a team-joined computer the plugin's hook primes from the team instead."""
     if taint.joined_team():  # as `business hook`
         _prime_from_team(client)
+        return
+    from keepfold import remote
+
+    if remote.joined():  # the server primes; this computer's vault is never read or written
+        from keepfold.remote import hooks
+
+        hooks.forward_prime(taint.read_stdin(), client)
         return
     from keepfold import brain_client
 

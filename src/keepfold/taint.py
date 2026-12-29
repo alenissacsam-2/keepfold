@@ -470,10 +470,23 @@ def _exposing(raw: str) -> tuple[str, dict] | None:
         or EXCLUDED.match(tool)
         or GEMINI_OWN.match(tool)
         or not _exposes(tool, hook)
-        or _marked(hook)
+        or _already_sent(hook)
     ):
         return None
     return tool, hook
+
+
+def _already_sent(hook: dict) -> bool:
+    """Whether this chat's exposure is already on record and fresh. On a computer that joined a
+    server (`keepfold remote`) the record is the client's own stamp of the server's last ok
+    (keepfold.remote.hooks); otherwise the vault's marker. Either way it is a cheap read."""
+    from keepfold import remote
+
+    if remote.joined():
+        from keepfold.remote import hooks
+
+        return hooks.recently_forwarded(hook)
+    return _marked(hook)
 
 
 REFRESH_S = 300  # an exposed session rewrites its marker at most this often

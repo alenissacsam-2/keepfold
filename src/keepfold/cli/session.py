@@ -23,8 +23,11 @@ def session_sweep(vault: VaultOpt = None) -> None:
     """Close sessions whose server has exited or that have idled 2 hours.
 
     Only sessions with no close event."""
+    from keepfold import remote
     from keepfold import session as session_mod
 
+    if vault is None and remote.joined():
+        return  # the server closes its own sessions (its brain, and its own sweep)
     _closed(session_mod.sweep(open_vault(vault, upgrade=False)))
 
 
