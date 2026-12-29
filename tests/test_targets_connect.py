@@ -258,6 +258,7 @@ def test_every_config_write_follows_a_shown_plan():
         (old, "_mig_old_rule", "write"),
         (old, "_mig_hooks", "write"),
         ("cli/connect.py", "_desktop_change", "edit_json"),
+        ("cli/connect.py", "print_ssh_mcp_config", "codex_text"),  # prints the TOML, writes nothing
     }  # `keepfold setup`: ask() per file first
     assert _callers({"write", "edit_json", "codex_text"}, bare_in=pkg) == writers
     # the one place bytes reach a config file: the writer and Undo
