@@ -2771,7 +2771,7 @@
   "When it says added, run this here to bring your notes over:": "जब “जुड़ गया” दिखे, तो अपने नोट यहाँ लाने के लिए इसे यहीं चलाएँ:",
   "Your devices": "आपके डिवाइस",
   "A Keepfold drive of another notes folder": "किसी दूसरे नोट्स फ़ोल्डर की Keepfold ड्राइव",
-  "Also accept Tailscale or WireGuard addresses": "Tailscale या WireGuard के पते भी स्वीकार करें",
+  "Also accept Tailscale addresses": "Tailscale के पते भी स्वीकार करें",
   "Drive or folder on it": "ड्राइव, या उस पर कोई फ़ोल्डर",
   "Git remote": "Git रिमोट",
   "How your computers meet": "आपके कंप्यूटर आपस में कैसे मिलते हैं",
@@ -3494,5 +3494,13 @@
   "Your preferences for how it writes to you": "वह आपको कैसे लिखे, इसकी आपकी पसंद",
   "Your profile, goals, journal, people and past chats": "आपकी प्रोफ़ाइल, लक्ष्य, डायरी, लोग और पुरानी चैट",
   "Your project pages": "आपके प्रोजेक्ट पेज",
-  "{n} of {total} kinds": "{total} में से {n} प्रकार"
+  "{n} of {total} kinds": "{total} में से {n} प्रकार",
+  "Same network is on, but this computer may be blocking it. Allow Keepfold in the firewall, then try again.": "“वही नेटवर्क” चालू है, पर यह कंप्यूटर इसे रोक रहा हो सकता है। फ़ायरवॉल में Keepfold को अनुमति दें, फिर दोबारा कोशिश करें।",
+  "state::Set up": "सेट अप है",
+  "How to add this computer": "इस कंप्यूटर को कैसे जोड़ें",
+  "On this network": "इस नेटवर्क पर",
+  "Through a folder or drive": "फ़ोल्डर या ड्राइव से",
+  "On the first computer, open Devices and choose Open a pairing window. Then run this here:": "पहले कंप्यूटर पर डिवाइस खोलें और “जोड़ने की विंडो खोलें” चुनें। फिर इसे यहाँ चलाएँ:",
+  "ampm::AM": "पूर्वाह्न",
+  "ampm::PM": "अपराह्न"
 }
