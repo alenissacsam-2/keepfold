@@ -327,15 +327,18 @@ def devices_pair_window_cmd(
 ) -> None:
     """On the FIRST computer: let a new computer on this network ask to join.
 
-    Listens for the length of the window (the app's own listener, when it runs, has the same
-    window on its Devices page). Same-network sync stays as it was set by `keepfold sync lan`.
-    Keep this running until the new computer has joined."""
-    from keepfold import devicekeys, egress
+    Listens for the length of the window. The app's own listener, when it
+    runs, has the same window on its Devices page. Same-network sync stays
+    as `keepfold sync lan` set it. Keep this running until the new computer
+    has joined."""
+    from keepfold import devicekeys, taint
     from keepfold.sync.lan import server
     from keepfold.vault import invalid
 
     v = open_vault(vault)
-    if not egress.allowed(server.MODULE, stamp=True):
+    # only Local model only (or an unreadable config) forbids it: with `sync.lan.listen` off the
+    # listener lives for the window alone, then stops
+    if taint.config_error() or taint.local_model_only():
         raise invalid("Network features are off (Local model only), so this cannot listen.")
     try:
         live = server.Server(v, port=port, pair_discovery=True).start()
@@ -414,6 +417,7 @@ def _pair_lan(host: str | None, into: Path | None, name: str | None, wait: int) 
     from keepfold import devicekeys, taint
     from keepfold.sync import pairing, transports
     from keepfold.sync.lan import client
+    from keepfold.sync.lan import server as srv
     from keepfold.sync.lan.channel import ChannelError
     from keepfold.vault import Vault, invalid
 
@@ -421,6 +425,14 @@ def _pair_lan(host: str | None, into: Path | None, name: str | None, wait: int) 
         raise invalid("Give --into, a new or empty folder for the vault.")
     if taint.config_error() or taint.local_model_only():  # the switch `sync_peers` also honours
         raise invalid("Network features are off (Local model only), so this cannot pair.")
+    # no --host means a broadcast probe, which `sync.lan.discover` gates: turn it on, and say so
+    if host is None and not srv.settings().discover:
+        _set_lan(discover=True)
+        typer.echo(
+            "Looking for computers on this network was off. Pairing turned it on, so this computer "
+            "now sends a probe on your network. To turn it off, set `discover: false` under "
+            "`sync: lan:` in ~/.keepfold/config.yaml."
+        )
     address, port = _lan_target(host)
     key = devicekeys.own_sign_key()
     stage = Path.home() / ".keepfold" / "sync" / "lan-join"
@@ -505,12 +517,18 @@ def devices_pair_cmd(
 ) -> None:
     """On the NEW computer: ask to join, wait for an answer, then show the code.
 
-    Nothing is written to any vault. On the first computer run `keepfold devices approve`; when
-    the code appears here, type it there (only there), wait for the folder to sync, then run
-    `keepfold devices join`. Run this again before the code shows to keep waiting; after it
-    shows, running it again starts over. With --lan there is no folder: the first computer runs
-    `keepfold devices pair-window`, this one lists it, shows the code, and once the first computer
-    has approved asks for the joined code that computer then shows, and joins into --into."""
+    Nothing is written to any vault. On the first computer run `keepfold
+    devices approve`. When the code appears here, type it there (only
+    there), wait for the folder to sync, then run `keepfold devices join`.
+    Run this again before the code shows to keep waiting. After it shows,
+    running it again starts over.
+
+    With --lan there is no folder. The first computer runs `keepfold
+    devices pair-window`. This one lists it and shows the code. Once the
+    first computer has approved, it asks for the joined code that computer
+    then shows, and joins into --into. Without --host it looks for the
+    window by broadcast, and turns on `sync.lan.discover` first if that
+    was off."""
     from keepfold import devicekeys
     from keepfold.sync import pairing, relay
 

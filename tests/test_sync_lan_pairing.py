@@ -332,3 +332,89 @@ def test_pair_lan_refuses_under_local_model_only(lan, monkeypatch):
             f"127.0.0.1:{lan.server.port}", lan.tmp / "vaultC", "Phone", 1
         )
     assert not lan.server.guest_codes
+
+
+def test_pair_lan_without_host_turns_discovery_on_and_says_so_before_it_broadcasts(
+    lan, monkeypatch, capsys
+):
+    from keepfold import taint
+    from keepfold.cli import devices as cli_devices
+    from keepfold.sync.lan import discover
+
+    sent = []
+    monkeypatch.setattr(discover, "find_pair_windows", lambda port, **kw: sent.append(port) or [])
+    assert not srv.settings().discover
+    with lan.acting(lan.dev_c):
+        with pytest.raises(VaultError, match="No computer"):
+            cli_devices._pair_lan(None, lan.tmp / "vaultC", "Phone", 1)  # noqa: SLF001
+        assert srv.settings().discover is True
+        assert taint.config()["sync"]["lan"]["discover"] is True
+    assert sent == [srv.settings().port]  # the probe went out, after the switch was on
+    out = capsys.readouterr().out
+    assert out.count("sync: lan:") == 1 and "discover: false" in out
+
+
+def test_pair_lan_with_a_host_leaves_discovery_off(lan, monkeypatch, capsys):
+    from keepfold.cli import devices as cli_devices
+
+    monkeypatch.setattr(cli_devices, "_lan_target", lambda host: ("127.0.0.1", 1))
+    monkeypatch.setattr(client, "guest_pair", mock.Mock(side_effect=channel.ChannelError("x")))
+    with lan.acting(lan.dev_c):
+        with pytest.raises(VaultError):
+            cli_devices._pair_lan("127.0.0.1:1", lan.tmp / "vaultC", "Phone", 1)  # noqa: SLF001
+        assert not srv.settings().discover
+    assert "sync: lan:" not in capsys.readouterr().out
+
+
+def test_pair_lan_without_host_under_local_model_only_sends_nothing_and_changes_nothing(
+    lan, monkeypatch
+):
+    from keepfold.cli import devices as cli_devices
+    from keepfold.sync.lan import discover
+
+    monkeypatch.setattr("keepfold.taint.local_model_only", lambda cfg=None: True)
+    monkeypatch.setattr(discover, "find_pair_windows", mock.Mock(side_effect=AssertionError))
+    with lan.acting(lan.dev_c):
+        with pytest.raises(VaultError, match="Local model only"):
+            cli_devices._pair_lan(None, lan.tmp / "vaultC", "Phone", 1)  # noqa: SLF001
+        assert not srv.settings().discover
+
+
+def test_pair_window_listens_with_the_switch_off_and_stops_when_it_ends(lan, monkeypatch):
+    from typer.testing import CliRunner
+
+    from keepfold.cli import app
+    from keepfold.cli import devices as cli_devices
+
+    made = []
+    real = srv.Server
+
+    def spy(*a, **kw):
+        made.append(
+            real(
+                *a,
+                **{**kw, "host": "127.0.0.1", "port": 0},
+                folder=lan.folder,
+                inbox=lan.tmp / "inbox",
+            )
+        )
+        return made[-1]
+
+    monkeypatch.setattr(srv, "Server", spy)
+    monkeypatch.setattr(cli_devices.time, "sleep", mock.Mock(side_effect=KeyboardInterrupt))
+    assert not srv.settings().listen
+    r = CliRunner().invoke(app, ["devices", "pair-window", "--vault", str(lan.vault.root)])
+    assert r.exit_code == 0, r.output
+    assert "listens only while the window is open" in r.output
+    assert len(made) == 1 and made[0]._stop.is_set()  # noqa: SLF001
+
+
+def test_pair_window_refuses_under_local_model_only_and_never_listens(lan, monkeypatch):
+    from typer.testing import CliRunner
+
+    from keepfold.cli import app
+
+    monkeypatch.setattr("keepfold.taint.local_model_only", lambda cfg=None: True)
+    monkeypatch.setattr(srv, "Server", mock.Mock(side_effect=AssertionError))
+    r = CliRunner().invoke(app, ["devices", "pair-window", "--vault", str(lan.vault.root)])
+    assert r.exit_code != 0 and "Local model only" in r.output
