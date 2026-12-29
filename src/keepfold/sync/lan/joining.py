@@ -15,11 +15,12 @@ from pathlib import Path
 
 from keepfold import devicekeys as dk
 from keepfold import taint
+from keepfold.secret_rules import log_exc
 from keepfold.sync import pairing, transports
 from keepfold.sync.lan import client
 from keepfold.sync.lan import server as srv
 from keepfold.sync.lan.channel import ChannelError
-from keepfold.vault import Vault, invalid
+from keepfold.vault import Vault, VaultError, invalid
 
 MODULE = "sync/lan/joining.py"
 POLL = 15  # seconds between a new computer's looks for its approval ...
@@ -196,8 +197,13 @@ class Join:
                 self.state = "joined"
             return {"ok": True, "vault": str(dest), "name": who["name"]}
         except Exception as e:  # noqa: BLE001  (the page shows why; the job fails with it)
+            if not isinstance(e, VaultError):  # its text may hold a path: type only, log the rest
+                log_exc()
+                e = invalid(
+                    f"The join stopped on an unexpected error ({type(e).__name__}). Start again."
+                )
             if not self.over.is_set():
-                self._fail(str(e) or type(e).__name__)
-            raise
+                self._fail(str(e))
+            raise e from None
         finally:
             shutil.rmtree(stage, ignore_errors=True)

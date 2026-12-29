@@ -277,3 +277,17 @@ def test_the_discover_switch_turns_looking_off_and_on_without_editing_config(app
 
 def test_the_discover_switch_needs_a_notes_folder_to_be_on(net):
     assert call(net.app, "POST", "/api/devices/lan/discover", {"on": True})[0] == 400
+
+
+def test_an_unexpected_error_shows_its_type_only_and_is_logged(net, monkeypatch, capsys):
+    secret = "C:\\Users\\someone\\private\\stage"
+
+    def boom(*a, **k):
+        raise PermissionError(13, "Access is denied", secret)
+
+    monkeypatch.setattr(joining, "ask", boom)
+    call(net.app, "POST", JOIN, {"host": net.host})
+    job = wait_job(net.app)
+    assert "PermissionError" in job["error"] and secret not in job["error"]
+    assert secret not in view(net)["error"] and view(net)["state"] == "failed"
+    assert "PermissionError" in capsys.readouterr().err  # the server side keeps the cause

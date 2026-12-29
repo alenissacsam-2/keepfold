@@ -26,6 +26,10 @@ EXCERPT_MAX = 180  # characters of a page's opening text a row carries
 EXCERPT_SCAN = 500  # characters of the body the excerpt reads (a cut body is still an opening)
 SAID_MAX = 140  # a chat's first words, for its title (the page cuts it again at 70)
 SEEK_MAX = 40  # pages a word search returns
+SEEK_WORDS = (
+    12  # words a search reads: more only costs time under the shared lock, never finds more
+)
+BACK_MAX = 200  # linking pages one page's reader gets a line for
 SNIPPET_MAX = 110  # characters of the sentence a hit shows
 BACK_LINE_MAX = 240  # characters of the line a backlink shows
 
@@ -264,7 +268,7 @@ class PageViews:
         """The pages a search finds, best first: [{id, snippet}] (a title word scores 4, an alias
         3, the summary 2, the text 1; every word must be somewhere). The snippet is the sentence
         of the text that matched, else the summary; always plain text."""
-        words = query.lower().split()
+        words = query.lower().split()[:SEEK_WORDS]
         if not words:
             return []
         hits = []

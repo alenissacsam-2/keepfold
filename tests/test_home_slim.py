@@ -222,6 +222,31 @@ def test_seek_ranks_a_title_word_over_an_alias_over_the_summary_over_the_text():
     assert home_pages.PageViews().seek(rows, "  ") == []
 
 
+def test_seek_reads_only_the_first_words_of_a_long_query():
+    rows = [{"id": "p", "title": "x", "body": " ".join(f"w{i}" for i in range(30))}]
+    words = " ".join(f"w{i}" for i in range(home_pages.SEEK_WORDS))
+    views = home_pages.PageViews()
+    assert [h["id"] for h in views.seek(rows, words + " absent")] == ["p"]  # the 13th is not read
+    assert [h["id"] for h in views.seek(rows, "absent " + words)] == []  # the 1st is
+
+
+def test_a_page_gives_at_most_back_max_backlink_lines_in_page_order(root):
+    n = home_pages.BACK_MAX + 20
+    _note(root, "notes", "hub", {"id": "hub", "title": "Hub", "kind": "note"}, "# Hub\n")
+    for i in range(n):
+        _note(
+            root,
+            "notes",
+            f"zl{i:03d}",
+            {"id": f"zl{i:03d}", "title": f"L{i}", "kind": "note"},
+            "see [[hub]]\n",
+        )
+    cache = _cache(root)
+    back = cache.page("hub")["back"]
+    pages = [p["id"] for p in cache.get()["pages"] if p["id"].startswith("zl")]
+    assert len(back) == home_pages.BACK_MAX and list(back) == pages[: home_pages.BACK_MAX]
+
+
 def test_the_backlink_line_is_the_first_line_naming_the_page():
     body = "Intro\n- see [[t]] for more\n[[t|again]]"
     assert home_pages.back_line(body, "t") == "see [[t]] for more"

@@ -29,6 +29,7 @@ import statistics
 import threading
 from collections import OrderedDict
 from datetime import UTC, date, datetime, time, timedelta
+from itertools import islice
 from pathlib import Path
 from time import monotonic
 
@@ -55,7 +56,7 @@ from keepfold.browse import store
 from keepfold.catalog import CATALOG
 from keepfold.events import DAY_ROLLOVER, STUDY_MODES, live, local_day
 from keepfold.home_check import COLD_N, cold_check, cold_due  # noqa: F401  (home.cold_check)
-from keepfold.home_pages import PageViews, back_line
+from keepfold.home_pages import BACK_MAX, PageViews, back_line
 from keepfold.render import plain, term
 from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Vault, VaultError, is_private, parse_error
 from keepfold.vault.note import Note
@@ -375,11 +376,12 @@ class HomeCache:
         row = next((p for p in pages if p["id"] == page_id), None)
         if row is None:
             return None
-        back = {
-            p["id"]: ln
+        lines = (
+            (p["id"], ln)
             for p in pages
             if page_id in (p["links"] or ()) and (ln := back_line(p["body"], page_id))
-        }
+        )
+        back = dict(islice(lines, BACK_MAX))  # the first BACK_MAX in page order, not every one
         return {"id": page_id, "body": row["body"], "back": back}
 
     def seek(self, query: str) -> list[dict]:
