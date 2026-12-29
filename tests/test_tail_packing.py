@@ -63,10 +63,12 @@ def test_packed_tails_equal_the_per_page_path(tmp_path):
 
 
 def test_crash_mid_build_marks_nothing_done_and_a_rerun_equals_a_clean_build(tmp_path):
-    clean = semantic.vectors(_vault(tmp_path, "c"), Counting(), 4, budget=None)
+    n = Counting()
+    clean = semantic.vectors(_vault(tmp_path, "c"), n, 4, budget=None)
+    assert n.calls >= 2  # chunk 0 of every page, then the packed tails
     idx = _vault(tmp_path, "d")
     with pytest.raises(RuntimeError):
-        semantic.vectors(idx, Counting(fail_on=3), 4, budget=None)
+        semantic.vectors(idx, Counting(fail_on=2), 4, budget=None)
     semantic._MEM.clear()
     again = semantic.vectors(idx, Counting(), 4, budget=None)
     _same(clean, again)
