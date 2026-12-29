@@ -411,16 +411,21 @@ def migrate(
 def version_cmd(
     as_json: Annotated[
         bool,
-        typer.Option("--json", help="One JSON object: version, python, edition, install_mode."),
+        typer.Option(
+            "--json",
+            help="One JSON object: version, remote_protocol, python, edition, install_mode.",
+        ),
     ] = False,
 ) -> None:
     """Print the version, Python, edition and install mode (`--json` for scripts)."""
     import platform
 
     from keepfold import flags, update
+    from keepfold.remote import REMOTE_PROTOCOL
 
     info = {
         "version": update.current(),
+        "remote_protocol": REMOTE_PROTOCOL,
         "python": platform.python_version(),
         "edition": flags.edition(),
         "install_mode": update.mode(),
