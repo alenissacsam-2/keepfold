@@ -14,6 +14,7 @@ from typer.testing import CliRunner
 from keepfold import clients, flags, update
 from keepfold.ai_apps import files
 from keepfold.cli import app
+from keepfold.remote import REMOTE_PROTOCOL
 
 runner = CliRunner()
 BASE = ["setup", "--print-mcp-config"]
@@ -142,13 +143,14 @@ def _fail(*a, **k):
     raise AssertionError("print-only: no client config may be written")
 
 
-def test_version_json_has_the_four_keys(monkeypatch):
+def test_version_json_has_its_keys(monkeypatch):
     monkeypatch.setattr(flags, "edition", lambda: "business")
     monkeypatch.setattr(update, "mode", lambda: "installer")
     r = runner.invoke(app, ["version", "--json"])
     assert r.exit_code == 0, r.output
     assert json.loads(r.stdout) == {
         "version": dist_version("keepfold"),
+        "remote_protocol": REMOTE_PROTOCOL,
         "python": platform.python_version(),
         "edition": "business",
         "install_mode": "installer",

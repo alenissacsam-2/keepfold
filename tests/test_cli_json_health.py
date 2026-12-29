@@ -77,7 +77,7 @@ def test_recall_json_leaves_out_a_private_page_the_text_leaves_out(vault):
 
 def test_recall_json_refuses_the_trace_views(vault):
     r = runner.invoke(app, ["recall", "two pointers", "--json", "--explain", "--vault", str(vault)])
-    assert r.exit_code == 1 and "--json" in r.output and r.stdout == ""
+    assert r.exit_code == 2 and "--json" in r.output and r.stdout == ""  # invalid_argument
 
 
 def test_today_json_has_the_text_items_and_nothing_else(vault):

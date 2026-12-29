@@ -122,7 +122,7 @@ def test_a_bad_mirror_is_refused_before_any_download(hub, monkeypatch, bad):
     msg = str(e.value).replace("https://hf-mirror.com", "")
     assert "pw@" not in msg and bad not in msg
     r = CliRunner().invoke(app, ["model", "download", "--preset", "fast"])
-    assert r.exit_code == 1 and "model mirror must be an https" in r.output
+    assert r.exit_code == 2 and "model mirror must be an https" in r.output  # invalid_argument
     assert state["endpoints"] == []  # nothing was fetched
 
 

@@ -281,9 +281,9 @@ def test_the_cli_sets_switches_and_lists(vault):
     out = run("list")[1]
     assert "night: off" in out and "lab: on, daily 20:15 -> notify" in out
     assert [r["on"] for r in routines.load(vault) if r["id"] == "night"] == [False]
-    assert run("set", "lab", "--trigger", "soon", "--action", "notify")[0] == 1
-    assert run("set", "lab", "--trigger", "daily 20:15", "--action", "shell")[0] == 1
-    assert run("on", "nope")[0] == 1
+    assert run("set", "lab", "--trigger", "soon", "--action", "notify")[0] == 2
+    assert run("set", "lab", "--trigger", "daily 20:15", "--action", "shell")[0] == 2
+    assert run("on", "nope")[0] == 2  # all three: invalid_argument
     assert run("run", "lab")[0] == 0
 
 

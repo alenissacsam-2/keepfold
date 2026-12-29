@@ -500,4 +500,4 @@ def test_the_night_cli_turns_on_runs_and_reports(vault, monkeypatch):
     assert hubs(vault, "loose-0") == ["a-x-1"]
     out = call("status", *at)
     assert "last result: unsure 1, left 1" not in out and "last result: filed 1" in out
-    assert "No night pass 'nope'" in call("run", "--pass", "nope", *at, code=1)
+    assert "No night pass 'nope'" in call("run", "--pass", "nope", *at, code=2)  # invalid_argument
