@@ -3482,5 +3482,13 @@
   "No computer here has a pairing window open. Open one on your first computer: Devices > Open a pairing window.": "ഇവിടെ ഒരു കമ്പ്യൂട്ടറിലും ജോടിയാക്കൽ വിൻഡോ തുറന്നിട്ടില്ല. നിങ്ങളുടെ ആദ്യത്തെ കമ്പ്യൂട്ടറിൽ തുറക്കുക: ഉപകരണങ്ങൾ > ജോടിയാക്കൽ വിൻഡോ തുറക്കുക.",
   "On the first computer, open Devices and choose Open a pairing window. Then look for it here.": "ആദ്യത്തെ കമ്പ്യൂട്ടറിൽ ഉപകരണങ്ങൾ തുറന്ന് “ജോടിയാക്കൽ വിൻഡോ തുറക്കുക” തിരഞ്ഞെടുക്കുക. എന്നിട്ട് ഇവിടെ അത് തിരയുക.",
   "Start again": "വീണ്ടും തുടങ്ങുക",
-  "Waiting for {name} to add this computer.": "ഈ കമ്പ്യൂട്ടറിനെ ചേർക്കാൻ {name}-നായി കാത്തിരിക്കുന്നു."
+  "Waiting for {name} to add this computer.": "ഈ കമ്പ്യൂട്ടറിനെ ചേർക്കാൻ {name}-നായി കാത്തിരിക്കുന്നു.",
+  "Disk encryption": "ഡിസ്ക് എൻക്രിപ്ഷൻ",
+  "on": "ഓൺ",
+  "not known": "അറിയില്ല",
+  "If this computer is lost or stolen, anyone can read your notes from its disk.": "ഈ കമ്പ്യൂട്ടർ നഷ്ടപ്പെടുകയോ മോഷ്ടിക്കപ്പെടുകയോ ചെയ്താൽ, അതിന്റെ ഡിസ്കിൽ നിന്ന് ആർക്കും നിങ്ങളുടെ നോട്ടുകൾ വായിക്കാം.",
+  "Turn on BitLocker for that drive (Settings > Privacy & security > Device encryption, or Control Panel > BitLocker Drive Encryption).": "ആ ഡ്രൈവിനായി BitLocker ഓണാക്കുക (Settings > Privacy & security > Device encryption, അല്ലെങ്കിൽ Control Panel > BitLocker Drive Encryption).",
+  "Turn on FileVault (System Settings > Privacy & Security > FileVault).": "FileVault ഓണാക്കുക (System Settings > Privacy & Security > FileVault).",
+  "Put the volume on LUKS (cryptsetup), or enable native ZFS encryption.": "വോളിയം LUKS-ൽ (cryptsetup) ഇടുക, അല്ലെങ്കിൽ ZFS-ന്റെ സ്വന്തം എൻക്രിപ്ഷൻ ഓണാക്കുക.",
+  "Encrypt the volume with your operating system's tool.": "വോളിയം നിങ്ങളുടെ ഓപ്പറേറ്റിംഗ് സിസ്റ്റത്തിന്റെ ടൂൾ ഉപയോഗിച്ച് എൻക്രിപ്റ്റ് ചെയ്യുക."
 }

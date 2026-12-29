@@ -27,6 +27,10 @@ for _name in ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS"):
 # (test_mcp_brain.py, test_mcp_failover.py and brain_transport.py clear this)
 os.environ["KEEPFOLD_NO_BRAIN"] = "1"
 
+# a test run over SSH must not trip the remote guard (keepfold.remote_guard); its tests set these
+for _name in ("SSH_CONNECTION", "SSH_CLIENT"):
+    os.environ.pop(_name, None)
+
 # newer git starts maintenance in the background after a commit, which creates and removes
 # .git/objects/maintenance.lock while a test copies or snapshots a vault; off for the whole
 # session, in the env so the git every subprocess runs sees it too
@@ -580,6 +584,11 @@ def _status_probes_fresh(monkeypatch):
     from keepfold.app import winpath
 
     monkeypatch.setattr(status, "keepfold_version", lambda exe: update.current())
+    # the disk row: never the real BitLocker/LUKS probe (seconds); tests/test_disk_warning.py
+    # sets its own answer
+    from keepfold import fde
+
+    monkeypatch.setattr(fde, "cached", lambda path, **kw: fde.Status("on", "faked", "faked"))
     monkeypatch.setattr(winpath, "in_system", lambda folder: False)
 
 

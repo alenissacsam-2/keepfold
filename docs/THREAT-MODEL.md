@@ -35,6 +35,10 @@ What Keepfold protects, from whom, and what it does not protect. [PRIVACY.md](PR
 - **Telegram.** If you switch the phone bot on, what passes through it can be read by Telegram.
 - **Your operating system.** Keepfold does not encrypt the live vault.
 
+## A server you reach over SSH
+
+A VPS or other server holds the vault as plain files, and its disk can be copied, snapshotted or retired without you. When `keepfold mcp` or `keepfold app` starts inside an SSH session (`SSH_CONNECTION` or `SSH_CLIENT` is set), Keepfold checks once, at start, that the disk under the vault is encrypted (LUKS, BitLocker, FileVault or ZFS). If it is not, or Keepfold cannot tell, it refuses to start: one line on stderr, nothing on stdout, exit code 1. The config key `remote.allow_unencrypted_disk: true` overrides it and logs the risk on every start. This is a check of the disk, not a lock: it does not protect a running server from someone who is logged in as you, and it does not look at the network path (use SSH or another encrypted tunnel).
+
 ## If your laptop is stolen
 
 A thief who gets past your sign-in, or who takes the disk out, can read the vault, the private pages and `~/.keepfold` as plain files. Keepfold does not encrypt them. What helps, most useful first:

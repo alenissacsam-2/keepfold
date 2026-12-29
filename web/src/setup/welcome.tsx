@@ -282,6 +282,7 @@ function StepYou({ d }: { d: D }) {
         ) : !d.vault.moved && (
           <p className="wg-ok">{tr('Your notes go to {path}', { path: <span className="mono">{s.path ?? defaultPath(d)}</span> })}</p>
         )}
+        {d.disk && <p className="wg-ok" role="note">{d.disk.label}: {d.disk.value}. {d.disk.detail}</p> /* the server's words (Status's disk row); a warning, never a block */}
       </div>
       <Collapsible.Root className="wg-more" defaultOpen={!!d.vault.moved /* a folder that is gone must be seen */}>
         <Collapsible.Trigger className="wg-more-t">

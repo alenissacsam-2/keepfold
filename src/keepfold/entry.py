@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-from keepfold import file_guard, taint
+from keepfold import file_guard, remote_guard, taint
 
 
 def stopped() -> None:
@@ -190,6 +190,7 @@ def _serve_mcp(opts: dict) -> None:
     """`keepfold mcp` with options `_mcp_options` understood: through the brain's proxy when it
     is wanted, else the server in this process."""
     taint.utf8_stdio()  # as the CLI's callback does
+    remote_guard.enforce(opts.get("vault"))  # over SSH: only from an encrypted disk; once, here
     from keepfold import mcp_proxy  # the proxy imports neither the SDK
 
     if mcp_proxy.wanted(opts.get("private", False)):  # nor keepfold.vault; falls to mcp_server

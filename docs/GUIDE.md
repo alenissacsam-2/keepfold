@@ -313,6 +313,30 @@ Add `--propose` to send the fixes to the Review in the Keepfold app. Only about-
 
 `--json` prints the list for a script. `--limit` sets how many places to list (50 by default); the count left out is printed. Without `--to`, every place is listed as stale with no new line. To remove a page or line from everywhere instead, use `keepfold forget`.
 
+### Disk encryption: the warning and the Status row
+
+Keepfold does not encrypt your notes folder; your computer's disk encryption does. If the disk under your notes folder is not encrypted, or Keepfold cannot tell, it says so in plain words and lets you carry on:
+
+- **Setup.** `keepfold setup` prints a "Disk encryption is off" (or "not known") line before its checks, and the app's welcome and the Setup page show the same warning.
+- **Status.** The app's Status page has a Disk encryption row: on (with the method), off, or not known. Not known counts as off.
+- **The fix.** On Windows, turn on BitLocker or Device encryption (Settings > Privacy & security > Device encryption). On a Mac, turn on FileVault. On Linux, put the volume on LUKS, which is set up when you install the system.
+- **Why.** If the computer is lost or stolen, anyone can read the notes from its disk.
+
+Keepfold asks the operating system once and keeps the answer for ten minutes, because the Windows check takes a few seconds. `keepfold doctor` asks again each time it runs.
+
+### Running Keepfold on a server you reach over SSH
+
+When `keepfold mcp` (or `keepfold app`) starts inside an SSH session, Keepfold checks the disk once, at start. If the disk under the notes folder is not encrypted, or cannot be read, it does not start: it prints one line on stderr that says why and names the fix (LUKS), and exits with an error. Nothing is printed on stdout, so an AI app sees a server that failed to start. A start on your own computer, without SSH, is never checked.
+
+To run anyway, add this to `~/.keepfold/config.yaml`:
+
+```yaml
+remote:
+  allow_unencrypted_disk: true
+```
+
+Every start then prints a warning that a lost, stolen or retired server hands over your notes.
+
 ### Encrypted backups, restore and shred
 
 A backup zip holds everything in your notes folder, private browsing included. Until you set up encryption it is a plain zip, and `keepfold doctor` warns "backups are not encrypted".

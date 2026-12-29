@@ -33,6 +33,8 @@ if TYPE_CHECKING:
         TEMP_VAULT,
         archive_row,
         backup_row,
+        disk_row,
+        disk_warning,
         git_row,
         moved_row,
         night_gap_row,

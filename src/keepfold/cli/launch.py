@@ -44,8 +44,10 @@ def app_cmd(
 
     Set up Keepfold, connect AI apps and the local model, and manage browsing and your vault from
     it. Runs on 127.0.0.1 only and stops after 30 minutes idle."""
+    from keepfold import remote_guard
     from keepfold.app import server
 
+    remote_guard.enforce(vault or taint._vault_root())  # over SSH (a tunnel): encrypted disk only
     if window and not safe:
         from keepfold.app import desktop
 

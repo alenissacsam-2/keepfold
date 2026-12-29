@@ -349,6 +349,8 @@ class SetupRoutes(AppHost):
             "first_prompts": list(cli.FIRST_PROMPTS),
             "connect_skipped": _connect_skipped(),
             "welcome_done": cfg.get("welcome_done") is True,
+            # a plain warning (never a block) when the notes' disk is not known to be encrypted
+            "disk": status.disk_warning(self.root if self.entry() else None),
             "guides": {**chats.GUIDES, **importers.GUIDES},
             "imports": status.imports(self.root if self.entry() else None),
             "watched": self._watched(),

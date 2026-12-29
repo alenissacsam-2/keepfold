@@ -280,6 +280,11 @@ def _claude_code_step(plan: _SetupPlan, ask) -> None:
 def _verify_and_finish(root: Path, yes: bool) -> None:
     """Run the doctor, say what to try first and offer to open the app; exit 1 when a check
     FAILed, once the rest has been said."""
+    from keepfold import fde
+
+    if not (disk := fde.cached(root)).on:  # a warning, never a stop
+        word = "off" if disk.state == "off" else "not known"
+        typer.echo(f"\nwarning  Disk encryption is {word}. {fde.warning()}")
     typer.echo("\nChecks:")
     failed = False
     try:

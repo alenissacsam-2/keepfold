@@ -28,7 +28,9 @@ def mcp(
     ] = False,
 ) -> None:
     """Serve the Keepfold MCP tools over stdio."""
-    from keepfold import mcp_server  # the mcp SDK is only needed here
+    from keepfold import mcp_server, remote_guard  # the mcp SDK is only needed here
+
+    remote_guard.enforce(vault)  # over SSH: only from an encrypted disk
 
     mcp_server.main(vault, role, private)  # the console script runs it without this CLI too
 
