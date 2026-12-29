@@ -724,3 +724,61 @@ One question (`q-p-11`) moved, and no other row of any model changed. The interv
 ### E-RARE arms B and C removed (28 Dec 2026)
 
 The joint run (RARE-B + the best abstention gate, full LongMemEval, 500 haystacks) failed the pre-registered joint reading: official-30 absent 1.2 to 1.4 of 30 against a floor of 5, held-out false-absent 0.64% to 0.91% [UB 1.34% to 1.67%] against 0.5% [1.0%]; numbers in `docs/benchmarks/abstention.md` ("E-ABS full LongMemEval run"). Arms B and C (`semantic.rank.RARE_ARM`, `keyword_arm.rare_pages`, `_reserve_rare`) are removed from the product code; `keyword_arm.rare_terms` stays (the abstention features read it). The code is in commit `566b9c6b` and earlier.
+
+## Boosts
+
+Every multiplicative factor on a hit's score, read from the code. Factors below 1 lower a page, factors above 1 raise it. Each is a product of `page_weights._factors` (`semantic/page_weights.py`) unless noted.
+
+| Boost | Value | When it applies | File |
+|---|---|---|---|
+| Recency, recent | 1 + 0.12 x exp(-age / 180 days) | a dated journal page, or an imported chat page, unless the query is `is_current` | `semantic/page_weights.py:60`, `:215` (`_recency`) |
+| Recency, current | 1 + 0.3 x exp(-age / 90 days) | any dated page, when the query asks how things are now (`is_current`) | `semantic/page_weights.py:62`, `:215` |
+| Chat | 0.8 (bge-small, and the default), 0.9 (EmbeddingGemma) | an imported chat page, unless `chats` is set or a `quiet` weight applies | `semantic/fusion_table.py:103`, `:112`, `:115`; `semantic/page_weights.py:_factors` |
+| Quiet | 0 (hidden) or 0.4 (`QUIET_WEIGHT`), replaces the chat factor | a harvested or empty chat page, per `harvest.quiet` | `harvest.py:32`; `semantic/page_weights.py:_factors` |
+| Stale status | 0.5 (`STALE_WEIGHT`) | decision superseded or retired, project archived, loop dropped | `semantic/page_weights.py:47`, `:48` |
+| Older version | 0.5 (`STALE_WEIGHT`) | an imported file that a newer import of the same file replaced | `semantic/page_weights.py:47`, `:_replaced` |
+| Faded decision | 0.8 (`FADED_WEIGHT`) | a decision a revise in the user's chat faded | `semantic/page_weights.py:59` |
+| Topic hub | 0.6 (`HUB_WEIGHT`) | a note tagged `topic` (`is_hub`) | `semantic/page_weights.py:55`; `topics/hub_tree.py:60` |
+| Overdue | 0.8 (`OVERDUE_WEIGHT`) | a proposed decision whose `review_on` day has passed | `semantic/page_weights.py:56` |
+| Graph hop | 0.5 per hop (`DECAY`) | a page reached through a link, scored from its seed (not a page factor) | `semantic/hit_slots.py:32` |
+
+The own-page boost (`semantic/rank.py:_boost_own`) adds the top score to the user's own page. That is addition, not a product, so it is not in the range below.
+
+Range of the page-factor product (`page_weights._w_max` gives the same top): the largest is 1.30, a dated page with no lowering factor under an `is_current` query. The smallest non-zero is 0.20, a harvested chat page with `quiet` 0.4 and an older version (0.4 x 0.5 = 0.20), before any recency factor, which only raises it. A `quiet` weight of 0 drops the hit (product 0). Some factors cannot meet: a proposed decision is never superseded, and a topic hub is a note, not a decision, so no two of them stack.
+
+## Per-language table
+
+nDCG@10 from search alone, unless the row says otherwise. `bm25` is words only (no model), `Fast` is bge-small. A `-` means no number is committed for that cell. The Malayalam and Hindi romanised cells have no per-language figure in these sections, only the six-language total. Figures from the sections above; read the source for the run and the interval.
+
+| Language | Script form | Model | Metric | Value | Source |
+|---|---|---|---|---|---|
+| English | Latin | bm25 | nDCG@10 | 0.737 | `docs/benchmarks/search.md`, "Six more languages", run `search-20261218-005301` |
+| English | Latin | Fast | nDCG@10 | 0.794 | same |
+| Hindi | Devanagari | bm25 | nDCG@10 | 0.750 | same |
+| Hindi | Devanagari | Fast | nDCG@10 | 0.785 | same |
+| Hindi | romanised | bm25 | nDCG@10 | - | - |
+| Hindi | romanised | Fast | nDCG@10 | - | - |
+| Malayalam | Malayalam | bm25 | nDCG@10 | 0.783 | same, run `search-20261218-005301` |
+| Malayalam | Malayalam | Fast | nDCG@10 | 0.768 | same |
+| Malayalam | romanised | bm25 | nDCG@10 | - | - |
+| Malayalam | romanised | Fast | nDCG@10 | - | - |
+| Chinese | Han | bm25 | nDCG@10 | 0.952 | same, run `search-20261218-005301` |
+| Chinese | Han | Fast | nDCG@10 | 0.947 | same |
+| Bengali | Bengali | bm25 | nDCG@10 | 0.737 | "After romanised search and the six language packs", run `search-20261218-073126` |
+| Bengali | Bengali | Fast | nDCG@10 | 0.747 | same |
+| Urdu | Perso-Arabic | bm25 | nDCG@10 | 0.385 | same |
+| Urdu | Perso-Arabic | Fast | nDCG@10 | 0.385 | same |
+| Urdu | Perso-Arabic | bm25 | recall@5 (odd half, 30 queries, fixture) | 0.400 | "E-URDU", `tests/fixtures/urdu/` |
+| Urdu | Perso-Arabic | Fast | recall@5 (odd half, 30 queries, fixture) | 0.400 | same |
+| Marathi | Devanagari | bm25 | nDCG@10 | 0.599 | "After romanised search", run `search-20261218-073126` |
+| Marathi | Devanagari | Fast | nDCG@10 | 0.652 | same |
+| Telugu | Telugu | bm25 | nDCG@10 | 0.632 | same |
+| Telugu | Telugu | Fast | nDCG@10 | 0.581 | same |
+| Tamil | Tamil | bm25 | nDCG@10 | 0.742 | same |
+| Tamil | Tamil | Fast | nDCG@10 | 0.665 | same |
+| Nepali | Devanagari | bm25 | nDCG@10 | 0.665 | same |
+| Nepali | Devanagari | Fast | nDCG@10 | 0.655 | same |
+| Six new languages together | romanised only | bm25 | nDCG@10 | 0.281 | same, run `search-20261218-073126` |
+| Six new languages together | romanised only | Fast | nDCG@10 | 0.238 | same |
+
+Row count: 28 (the Urdu row appears twice because the recall@5 figure is a different metric).
