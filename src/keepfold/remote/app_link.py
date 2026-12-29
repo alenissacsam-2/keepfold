@@ -3,8 +3,9 @@
 The server runs `keepfold app --no-open --port N` and prints its link; ssh forwards this
 computer's 127.0.0.1:N to the server's 127.0.0.1:N (the same number on both ends, because the
 app checks the Host header), and the link is opened here with its `?t=` key unchanged. The
-forward binds 127.0.0.1 only. The link is never logged. The server's app stops on its own
-30-minute idle rule after the tunnel ends."""
+forward binds 127.0.0.1 only. The link is never logged. The server's app gets
+`--exit-with-stdin` and stops when the ssh session ends (its stdin closes); its 30-minute idle
+rule is the fallback."""
 
 from __future__ import annotations
 
@@ -65,7 +66,8 @@ def _pump(pipe, kind: str, out: queue.Queue) -> None:
 
 def _serve(cfg: Remote, port: int, no_open: bool, echo) -> None:
     vault = ["--vault", cfg.vault] if cfg.vault else []
-    tokens = [cfg.keepfold_path, "app", "--no-open", "--port", str(port), *vault]
+    tokens = [cfg.keepfold_path, "app", "--no-open", "--exit-with-stdin", "--port", str(port)]
+    tokens += vault
     proc = transport.tunnel(cfg, port, port, tokens)
     lines: queue.Queue = queue.Queue()
     for pipe, kind in ((proc.stdout, "out"), (proc.stderr, "err")):
@@ -75,6 +77,9 @@ def _serve(cfg: Remote, port: int, no_open: bool, echo) -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        with contextlib.suppress(OSError):
+            if proc.stdin:
+                proc.stdin.close()  # the server's app sees EOF and stops, even if ssh lingers
         proc.terminate()
         try:
             proc.wait(5)

@@ -39,6 +39,10 @@ def app_cmd(
             "notes. Backup and export still work.",
         ),
     ] = False,
+    *,
+    exit_with_stdin: Annotated[
+        bool, typer.Option("--exit-with-stdin", hidden=True, help="Stop when stdin closes.")
+    ] = False,
 ) -> None:
     """Open the Keepfold app in your browser.
 
@@ -59,4 +63,5 @@ def app_cmd(
         port=port,
         echo=typer.echo,
         safe=safe,
+        exit_with_stdin=exit_with_stdin,
     )
