@@ -209,10 +209,11 @@ def _ask(c: Conn, op: bytes) -> str | None | object:
     return ""
 
 
-def prime(raw: str, client: str = "claude-code") -> str | None:
+def prime(raw: str, client: str = "claude-code", names: list[str] | None = None) -> str | None:
     """The hook's stdout for one payload, answered by a running brain: its answer's `out`
     (byte for byte), "" when the answer is lost after the op was sent or Windows is logging
-    off, or None when the caller should run the cold path."""
+    off, or None when the caller should run the cold path. `names` (a remote client's project
+    names, `keepfold remote-hook prime`) go in the op for the project-first Related block."""
     try:
         cwd = os.getcwd()
     except OSError:  # the folder was removed under the AI app
@@ -227,6 +228,7 @@ def prime(raw: str, client: str = "claude-code") -> str | None:
             "project": os.environ.get("CLAUDE_PROJECT_DIR"),
             "vault_env": vault_env,
             "budget_ms": BUDGET_MS,
+            **({} if names is None else {"names": names}),
         }
     )
     if len(op) > OP_MAX:

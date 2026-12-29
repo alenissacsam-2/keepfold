@@ -15,6 +15,8 @@ REMOTE_PROTOCOL = 1  # what `keepfold version --json` reports as `remote_protoco
 CLIENT_PROTOCOLS = frozenset({REMOTE_PROTOCOL})  # server protocols this client can talk to
 SERVER_PROTOCOLS = frozenset({REMOTE_PROTOCOL})  # client protocols this server accepts
 HOOK_CAP_S = 3.0  # wall clock for one hook forward: a slow server must not stall a prompt
+# the server's share of it for `remote-hook prime`: the rest is ssh's handshake and start-up
+REMOTE_PRIME_BUDGET_S = 1.5
 # fills the refusing reader's "{excluded}" slot for an excluded folder on the client: it is true
 # and carries no path; it reads "the folder open in the AI app (on its own computer) is excluded"
 REMOTE_EXCLUDED = "open in the AI app (on its own computer)"

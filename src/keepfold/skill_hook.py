@@ -81,6 +81,16 @@ def _append(root, sid: str, name: str) -> None:
         )
 
 
+def _log(sid: str, name: str) -> bool:
+    """Append the `skill_use` event for chat `sid` and `name`; False (nothing written) when there
+    is no vault or the chat typed `//off`. A bad name raises."""
+    root = prime_hook.root_for()
+    if root is None or not root.is_dir() or (root / prime_hook.OFF / sid).is_file():
+        return False
+    _append(root, sid, name)
+    return True
+
+
 def run(raw: str) -> None:
     """Handle one hook payload; prints nothing and never raises."""
     try:
@@ -91,11 +101,23 @@ def run(raw: str) -> None:
             return
         if excluded(*session_dirs(cwd if isinstance(cwd, str) else None)):
             return
-        root = prime_hook.root_for()
-        if root is None or not root.is_dir() or (root / prime_hook.OFF / sid).is_file():
-            return
-        _append(root, sid, name)
+        _log(sid, name)
     except Exception as e:  # noqa: BLE001  (garbage stdin, a busy vault, plumbing: never the chat's)
         from keepfold import crashlog
 
         crashlog.record("skill_hook", e)
+
+
+def run_remote(sid: str, name: str) -> bool:
+    """`keepfold remote-hook skill`: the event for a remote client's chat, True if appended. The
+    client decided its folder is not excluded (a server cannot judge it) and sent only `name`,
+    which must be `skill:<x>` or `agent:<x>` and pass skill_use's checks. Never raises."""
+    try:
+        if not (prime_hook.SID_RE.fullmatch(sid) and name.startswith(("skill:", "agent:"))):
+            return False
+        return _log(sid, name)
+    except Exception as e:  # noqa: BLE001  (a bad name, a busy vault, plumbing)
+        from keepfold import crashlog
+
+        crashlog.record("skill_hook", e)
+        return False

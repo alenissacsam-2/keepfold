@@ -29,6 +29,7 @@ KEY_LEN = 16
 MAX_NAMES = 3
 SLUG_MAX = 64
 _NAME = r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?"
+NAME_RE = re.compile(_NAME)  # one name of a label (a slug)
 LABEL_RE = re.compile(rf"[0-9a-f]{{{KEY_LEN}}}(?::{_NAME}(?:,{_NAME}){{0,{MAX_NAMES - 1}}})?")
 
 

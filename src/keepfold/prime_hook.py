@@ -193,6 +193,7 @@ def answer(
     budget=None,
     mark_first=True,
     rank=None,
+    names=None,
 ) -> tuple[str, threading.Thread | None]:
     """`run`'s stdout and the prime thread left running past `budget` seconds (BUDGET when
     None), else None. The warm hook runs this in the app for another process, so
@@ -200,7 +201,9 @@ def answer(
     unset; see root_for) stand in for this process's own; with `mark_first` False the chat is
     marked primed only once its prime is served, so a late one is retried on the next prompt.
     `rank` (prime.core's): None reads `prime.rank` (flags.prime_rank); a cold hook
-    has no embedder, so it ranks by words either way."""
+    has no embedder, so it ranks by words either way. `names` (a remote client's project-name
+    slugs, `keepfold remote-hook prime`) stand in for the names of the app's folder, which this
+    process cannot see."""
     from keepfold import flags
 
     late: list[threading.Thread] = []
@@ -215,14 +218,16 @@ def answer(
         mark_first=mark_first,
         late=late,
         rank=rank,
+        names=names,
     )
     return out, late[-1] if late else None
 
 
 # What one hook call carries: the payload (`hook`), the app's MCP name and its output event's
 # name, the chat's session id and folder, the vault root, and the prime's budget, whether the
-# chat is marked before its prime is served, the list late threads join and the prime's rank.
-_Turn = namedtuple("_Turn", "hook name event_out sid cwd root budget mark_first late rank")
+# chat is marked before its prime is served, the list late threads join, the prime's rank and
+# the project names a remote client sent (None: the folder's own).
+_Turn = namedtuple("_Turn", "hook name event_out sid cwd root budget mark_first late rank names")
 
 
 def _read_turn(raw, client, dirs, vault_env, **rest) -> _Turn | None:
@@ -243,7 +248,7 @@ def _read_turn(raw, client, dirs, vault_env, **rest) -> _Turn | None:
     return _Turn(hook, name, event_out, sid, cwd, root, **rest)
 
 
-def _answer(raw, client, *, dirs, vault_env, budget, mark_first, late, rank) -> str:
+def _answer(raw, client, *, dirs, vault_env, budget, mark_first, late, rank, names) -> str:
     """The hook's output for one payload; "" for anything it must not answer, and on any error
     (garbage stdin, a busy vault lock, a broken vault), which it only logs."""
     try:
@@ -256,6 +261,7 @@ def _answer(raw, client, *, dirs, vault_env, budget, mark_first, late, rank) -> 
             mark_first=mark_first,
             late=late,
             rank=rank,
+            names=names,
         )
         if turn is None:
             return ""
@@ -295,6 +301,7 @@ def _session_start(turn: _Turn, off: bool) -> str:
         budget=turn.budget,
         late=turn.late,
         rank=turn.rank,
+        names=turn.names,
     )
     done = AGAIN_SOURCES[source]
     if got is None:
@@ -381,6 +388,7 @@ def _first_prime(turn: _Turn, prompt: str, note: list[str]) -> str:
         budget=turn.budget,
         late=turn.late,
         rank=turn.rank,
+        names=turn.names,
     )
     if got is not None and not turn.mark_first:
         _mark(vault, sid)
@@ -625,20 +633,22 @@ def _light(
     budget=None,
     late: list | None = None,
     rank: str | None = None,
+    names=None,
 ) -> tuple[str, list[str]] | None:
     """prime.core's context for `prompt` and the `^c-…` ids of the claim lines it serves,
     within `budget` seconds (BUDGET when None), else None (its thread left running and added
     to `late`, so the caller can exit without waiting). Without `seen` a short Related block
     follows (`_related`; `cwd`: the app's folder). With `seen` (a primed chat's served
     ids) the context is only delta.lines: "" when nothing new matches. `rank`: prime.core's
-    (None: by meaning when this process's embedder is warm, as `keepfold eval loop` measures)."""
+    (None: by meaning when this process's embedder is warm, as `keepfold eval loop` measures).
+    `names`: the project names of a remote client's folder (see `answer`)."""
     from keepfold.vault import Vault
 
     _preload()
     vault = Vault(root)
     box: dict = {}
     # the caller's context goes with it: a team server's read gate asks who reads (seams)
-    work = {"seen": seen, "client": client, "cwd": cwd, "rank": rank}
+    work = {"seen": seen, "client": client, "cwd": cwd, "rank": rank, "names": names}
     t = threading.Thread(
         target=contextvars.copy_context().run,
         args=(_prime_into, box, vault, prompt),
@@ -670,7 +680,7 @@ def _left_running(
     crashlog.timing(secret_rules.log_safe(TimeoutError(msg)))
 
 
-def _prime_into(box: dict, vault, prompt, *, seen, client, cwd, rank) -> None:
+def _prime_into(box: dict, vault, prompt, *, seen, client, cwd, rank, names) -> None:
     """The prime thread: puts (context, served ids) into `box["out"]`; on any error it logs
     and leaves `box` empty (no traceback on stderr; the caller nudges instead)."""
     from datetime import UTC, datetime
@@ -691,7 +701,9 @@ def _prime_into(box: dict, vault, prompt, *, seen, client, cwd, rank) -> None:
             vault, prompt, evs, datetime.now(UTC), held, xr, allow, client, rank, seen is None
         )  # `letter`, first only
         state = _Prime(vault, prompt, seen, client, scopes, allow, evs, ai, held, xr, parts, left)
-        out, ids, served, trimmed = _first_context(state, cwd) if seen is None else _delta(state)
+        out, ids, served, trimmed = (
+            _first_context(state, cwd, names) if seen is None else _delta(state)
+        )
         # before `out` is handed over: the process may exit as soon as it is
         if seen is None or ids:
             xray.record(vault, "prime-hook", client, served, trimmed, len(out), xr.get("rank"))
@@ -705,10 +717,10 @@ def _prime_into(box: dict, vault, prompt, *, seen, client, cwd, rank) -> None:
         _crash(e)
 
 
-def _first_context(state: _Prime, cwd) -> tuple[str, list[str], dict, dict]:
+def _first_context(state: _Prime, cwd, names=None) -> tuple[str, list[str], dict, dict]:
     """A chat's first prime: the core's parts, a short Related block and, when the app has the
     whole vault (no `allow` filter), the capture line last. (text, served ids, X-ray's served
-    and trimmed)."""
+    and trimmed). `names`: see `_project_here`."""
     from datetime import UTC, datetime
 
     from keepfold import delta, prime
@@ -716,7 +728,7 @@ def _first_context(state: _Prime, cwd) -> tuple[str, list[str], dict, dict]:
     vault, parts = state.vault, state.parts
     ids = [c for c, _ in delta.claim_lines(vault, parts)]
     served, trimmed = state.xr["served"], state.xr["trimmed"]
-    related = _related(vault, state.prompt, cwd, state.scopes, held=state.held)
+    related = _related(vault, state.prompt, cwd, state.scopes, held=state.held, names=names)
     served["related"] = _put_related(state, related)
     if state.allow is None and (
         cap := prime.capture_line(  # dropped first
@@ -766,16 +778,21 @@ def _slug(text) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(text).casefold()).strip("-")
 
 
-def _project_here(pages: dict, cwd) -> str | None:
+def _project_here(pages: dict, cwd, names=None) -> str | None:
     """The id of the project page of the repo `cwd` is in: the names projectid gives it (the
     main working tree's folder, the origin's repo name, this worktree's folder; else the folder
-    itself) name the project, by id, title or alias, so every worktree of a repo finds it."""
+    itself) name the project, by id, title or alias, so every worktree of a repo finds it.
+    `names` (a remote client's, already slugs) are those names when this process cannot see the
+    folder; they only choose which of the owner's own pages comes first."""
     from keepfold import projectid
     from keepfold.index import aliases
 
-    if not (isinstance(cwd, str) and cwd):
+    if names is not None:
+        wanted = [_slug(n) for n in names]
+    elif isinstance(cwd, str) and cwd:
+        wanted = [_slug(n) for n in projectid.names(cwd) or [Path(cwd).name]]
+    else:
         return None
-    wanted = [_slug(n) for n in projectid.names(cwd) or [Path(cwd).name]]
     for name in filter(None, wanted):
         for i, e in sorted(pages.items()):
             if e.kind == "project" and name in {
@@ -818,7 +835,7 @@ def _related_pair(vault, pages: dict, i: str, here) -> tuple[str, str] | None:
 
 
 def _related(
-    vault, prompt: str, cwd, scopes, *, held=frozenset(), seen=None
+    vault, prompt: str, cwd, scopes, *, held=frozenset(), seen=None, names=None
 ) -> list[tuple[str, str]]:
     """Up to RELATED_MAX (id, summary or title) of project and decision pages, no model:
     the project page of the repo `cwd` is in first, then keyword hits on prime.terms (title or
@@ -843,7 +860,7 @@ def _related(
     }
     if not pages:
         return []
-    here = _project_here(pages, cwd)
+    here = _project_here(pages, cwd, names)
     words = prime.terms(prompt)
     floor, cap = (1, RELATED_MAX) if seen is None else (RELATED_FLOOR, RELATED_LATER)
     ranked = sorted(

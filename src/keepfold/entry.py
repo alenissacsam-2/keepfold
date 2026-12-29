@@ -91,6 +91,8 @@ def main() -> None:
         _run_exposure_hook(raw)
     elif sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
         _prime_hook(client)
+    elif sys.argv[1:2] == ["remote-hook"]:  # a remote client's hook, over ssh: no CLI import
+        _remote_hook()
     elif sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
         _announce()
         _serve_mcp(opts)
@@ -163,6 +165,16 @@ def _prime_hook(client: str | None) -> None:
         sys.stdout.write(out)
 
 
+def _remote_hook() -> None:
+    """`keepfold remote-hook KIND` (hidden): what a `keepfold remote` client's hooks run here
+    over ssh. Its answer is on stdout, its refusal one line on stderr, its code the exit."""
+    from keepfold.remote import serve
+
+    taint.utf8_stdio()
+    if code := serve.main(sys.argv[2:], sys.stdin.buffer):
+        raise SystemExit(code)
+
+
 def _prime_from_team(client: str | None) -> None:
     """Prime from the team through the business package; a hook never fails the chat."""
     try:
@@ -175,16 +187,25 @@ def _prime_from_team(client: str | None) -> None:
         crashlog.record("prime_hook", e)
 
 
-def _prime_cold(raw: str, client: str | None, start: float) -> None:
-    """The prime hook with no app to ask: answer in this process within the budget, then log the
-    ring row. A prime still running past its budget must not hold the exit."""
+def _prime_cold(
+    raw: str,
+    client: str | None,
+    start: float,
+    *,
+    names: list[str] | None = None,
+    budget: float | None = None,
+) -> None:
+    """The prime hook with no app to ask: answer in this process within the budget (`budget`
+    seconds from `start`, else prime_hook.BUDGET), then log the ring row. A prime still running
+    past its budget must not hold the exit. `names`: see prime_hook.answer."""
     from keepfold import logwriter, prime_hook
 
     logwriter.EXIT_S = 1.0  # its X-ray rows wait at most this at exit, after the answer
     out, pending = prime_hook.answer(
         raw,
         *([client] if client else []),
-        budget=max(prime_hook.BUDGET - (time.monotonic() - start), 0.5),
+        budget=max((budget or prime_hook.BUDGET) - (time.monotonic() - start), 0.5),
+        names=names,
     )
     if out:
         sys.stdout.write(out)
