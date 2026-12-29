@@ -268,6 +268,11 @@ def test_every_config_write_follows_a_shown_plan():
     }
     entry = {  # who may start a change: Apply, disconnect, the refresh, migrate, Undo
         ("cli/connect.py", "disconnect", "apply_all"),
+        (
+            "remote/join.py",
+            "point_apps",
+            "apply_all",
+        ),  # `remote join`: plan_all shown and asked first
         ("app/routes/setup.py", "SetupRoutes.connect_apply.run", "apply_all"),
         ("forget/receipt.py", "_refresh_rules", "refresh_rules"),
         ("cli/rules.py", "_refresh", "refresh_rules"),  # `rules lessons on|off`
