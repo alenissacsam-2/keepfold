@@ -3,6 +3,37 @@
 One section per idea id. A PASS is built into the product; a FAIL keeps only the script and the
 result here.
 
+## L26: partial-vector search rule: FAIL by the letter of the bar at 80% (lower bound -1.10 pt vs -1.00), pass at 20% and 50%
+
+Pre-registration: `docs/benchmarks/prereg/L26.md` (commit `cb676170a`, before any score).
+Script: `scripts/exp_l26_partial.py` (`--selfcheck` runs on the fake embedder). Rule: `fa38396f2`
+(5 Dec): a page with no vector yet ranks as keyword search ranks it (no cover floor, `kw + W_PHON x
+phonetic`); there is no coverage threshold. Model Fast (bge-small, product loader files), fixture
+`tests/fixtures/bench`, 687 answerable questions, nDCG@10 (the bench's own primary), fill = share of
+chunk vectors in `fill_later` order, paired bootstrap 10,000 draws seed 0. Quality only.
+
+Lead decision (29 Dec): the rule stays as shipped. Taking it out (arm C) costs 4 to 9.5 pt at every partial fill, and the 80% miss comes from the fusion itself, which is already 0.99 pt under keyword-only at full fill (arm D). The fusion weights at high fill belong to the search work, not to this rule.
+
+| coverage | A keyword only | B rule ON | C rule OFF | B-A (95% interval) | B-C (95% interval) |
+|---|---|---|---|---|---|
+| 20% | 0.690 | 0.693 | 0.600 | +0.31 pt (-0.23 to +0.85) | +9.33 pt (+7.25 to +11.56) |
+| 50% | 0.690 | 0.695 | 0.600 | +0.52 pt (-0.36 to +1.41) | +9.50 pt (+7.40 to +11.78) |
+| 80% | 0.690 | 0.690 | 0.648 | -0.03 pt (-1.10 to +1.01) | +4.23 pt (+2.71 to +5.83) |
+| 100% (D) | 0.690 | 0.680 | 0.680 | -0.99 pt (-2.27 to +0.23) | 0 |
+
+Bar (set first): B-A >= -0.5 pt and lower bound >= -1.0 pt at 20, 50 and 80%. Points all pass;
+the 80% lower bound is -1.10 pt, 0.10 pt under the line, so the letter of the bar fails there.
+The rule does what it is for: it recovers 4 to 9.5 pt over the old behaviour (C) at every partial
+fill and costs nothing at 100% (B equals C). Half-filled search with the rule sits at keyword-only
+(+0.5 pt at 50%, interval spans 0).
+
+Finding beyond the bar: fully filled fusion (D) is itself 0.99 pt under keyword-only on this
+metric (interval -2.27 to +0.23). That gap is the fusion's, not the rule's, and it is why B
+trends down toward A as coverage grows. Not tested: other models, 90/95%, MRR/R@k, held-out and
+no-answer sets, the product's own paths. Smallest fix idea if the 80% line must hold: none from the
+rule; the lever is the fusion weights at high fill, which this run did not vary. No product code
+changed.
+
 ## L51: delete `cloudllm`? DELETE RECOMMENDED (local 2B acceptable 96/100, bar 80)
 
 Pre-registration: `docs/benchmarks/prereg/L51.md` (commit `7c37e9be`, before any model output).
