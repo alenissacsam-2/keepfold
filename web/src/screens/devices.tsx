@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Input, Pill, Row as SettingsRow, State, Unfold } from '../kit';
+import { Input, Pill, Row as SettingsRow, Seg, State, Unfold } from '../kit';
 import { Alert, Button, Empty, Panel, Pre, lead } from '../settings/ui';
 import { job } from '../actions';
 import { api } from '../api';
 import { confirmDialog, toast } from '../feedback';
-import { meta, t, tn, tr } from '../i18n';
+import { meta, t, tc, tn, tr } from '../i18n';
 import { jobFailed, onJobEnd, useJobWait, type Job } from '../job';
 import { loadSection } from '../lifecycle';
 import { moment } from './moment';
@@ -101,7 +101,7 @@ function Window({ lan }: { lan: Lan }) {
           <p className="help">{t('Open it for 10 minutes so a new computer on this network can ask to join.')}</p>
           <Button id="dv-pair-open" onClick={open}>{t('Open a pairing window')}</Button>
         </>
-      ) : <p className="help">{t('Turn on Same network above to open a pairing window.')}</p>}
+      ) : <p className="help">{lan.listen ? t('Same network is on, but this computer may be blocking it. Allow Keepfold in the firewall, then try again.') : t('Turn on Same network above to open a pairing window.')}</p>}
       <p id="dv-pair-e" className="dv-err" role="alert">{error && <><Alert />{error}</>}</p>
     </div>
   );
@@ -114,7 +114,7 @@ function AddAnother({ d }: { d: Data }) {
       {d.waiting.length === 0 ? (
         <Empty kind="none">{t('No computer is waiting. On the new one, open Devices and choose Show code. Its request reaches this computer through the sync folder.')}</Empty>
       ) : (
-        d.waiting.map((w) => <div key={`${w.kid}-${w.ref}`} className="pad"><Approve w={w} only={d.waiting.length === 1} /></div>)
+        d.waiting.map((w) => <Approve key={`${w.kid}-${w.ref}`} w={w} only={d.waiting.length === 1} />)
       )}
     </Panel>
   );
@@ -123,6 +123,7 @@ function AddAnother({ d }: { d: Data }) {
 /** On a computer that is not on the list yet: the folder the first computer set up, then the wait for its answer, then the code to read out. */
 type Shown = { approver: string; short: string; folder: string; code?: string; late?: boolean };
 function JoinHere() {
+  const [how, setHow] = useState('folder'); // the folder form is the one that works from this page; the network way is a command (below)
   const [folder, setFolder] = useState('');
   const [shown, setShown] = useState<Shown | null>(null);
   const form = useForm(async () => {
@@ -149,7 +150,17 @@ function JoinHere() {
   }, [waiting, asked, fail]);
   return (
     <Panel title={t('Add this computer')} id="dv-join">
-      <form className="dv-form pad" onSubmit={form.submit} noValidate>
+      <div className="dv-join-seg">
+        <Seg id="dv-join-how" label={t('How to add this computer')} value={how} onChange={setHow}
+          items={[{ id: 'net', label: t('On this network') }, { id: 'folder', label: t('Through a folder or drive') }]} />
+      </div>
+      {how === 'net' && (
+        <div className="dv-form pad dv-join-net" id="dv-join-net">
+          <p>{t('On the first computer, open Devices and choose Open a pairing window. Then run this here:')}</p>
+          <Pre text="keepfold devices pair --lan --into <an empty folder>" />
+        </div>
+      )}
+      {how === 'folder' && <><form className="dv-form pad" onSubmit={form.submit} noValidate>
         <label htmlFor="dv-folder">{t('Sync folder')}</label>
         <p className="help" id="dv-folder-h">{t('The folder your first computer set up and your sync tool carries.')}</p>
         <div className="st-field-row">
@@ -158,8 +169,8 @@ function JoinHere() {
           <Button type="submit" variant="primary">{t('Show code')}</Button>
         </div>
         <p id="dv-folder-e" className="dv-err" role="alert">{form.error && <><Alert />{form.error}</>}</p>
-      </form>
-      {shown && (
+      </form></>}
+      {how === 'folder' && shown && (
         <div className="pad dv-shown" id="dv-shown">
           {shown.code ? (
             <>
@@ -215,7 +226,7 @@ function Lan({ lan }: { lan: Lan }) {
           {lan.listening && lan.addresses.length > 0 && <p>{tr('Listening on {addresses}', { addresses: <span data-user-content>{lan.addresses.join(', ')}</span> })}</p>}
           {lan.listen && lan.peers.map((p) => <p key={p.name}>{tr('Last sync with {name} {time}', { name: <span data-user-content>{p.name}</span>, time: p.last_sync ? moment(p.last_sync) : t('not yet') })}</p>)}
         </>} />
-      <SettingsRow id="dv-lan-overlay" label={t('Also accept Tailscale or WireGuard addresses')}
+      <SettingsRow id="dv-lan-overlay" state={<span aria-hidden="true" />} label={t('Also accept Tailscale addresses')}
         check={{ checked: lan.overlay, disabled: !lan.listen, id: 'dv-lan-overlay-box', quiet: true, onChange: overlay }} />
       <Err id="dv-lan-e" text={error} />
     </>
@@ -270,7 +281,7 @@ function FolderRow({ f }: { f: NonNullable<Ways['folder']> }) {
 
 function GitRow({ host }: { host: string | null }) {
   return host ? (
-    <SettingsRow id="dv-git" label={t('Git remote')} state={<State s="ok" word={t('Set up')} />} value={<span data-user-content>{host}</span>} />
+    <SettingsRow id="dv-git" label={t('Git remote')} state={<State s="ok" word={tc('state', 'Set up')} />} value={<span data-user-content>{host}</span>} />
   ) : (
     <SettingsRow id="dv-git" label={t('Git remote')} state={<State s="off" word={t('Not set up')} />}
       detail={<><p>{t('To use a private git repository, run this command.')}</p><Pre text="keepfold sync git setup <remote>" /></>} />

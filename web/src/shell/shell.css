@@ -207,7 +207,8 @@ html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink
   .ks::after { display: block; }
   .ks-side, .ks-dock { display: none; }
   .ks-tabs { display: grid; }
-  .ks-main { padding-top: 18px; }
+  .ks-main { padding-top: 18px; padding-bottom: calc(var(--ks-clear) + var(--job-h, 0px)); } /* the last panel scrolls clear of the job line */
+  html:has(.toasts .toast) .ks-main { padding-bottom: calc(var(--ks-clear) + var(--job-h, 0px) + 96px); } /* and of a toast, which sits over it */
   .ks-hero { min-height: 0; }
   .ks-hero[data-mascot] { grid-template-columns: minmax(0, 1fr) auto; }
   .ks-mascot { width: 44px; height: auto; }

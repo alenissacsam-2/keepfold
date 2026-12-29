@@ -909,7 +909,7 @@
     ],
     "plural": false
   },
-  "Also accept Tailscale or WireGuard addresses": {
+  "Also accept Tailscale addresses": {
     "where": [
       "app"
     ],
@@ -6656,6 +6656,15 @@
     ],
     "plural": false
   },
+  "How to add this computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "How to update": {
     "where": [
       "app",
@@ -11821,6 +11830,15 @@
     ],
     "plural": false
   },
+  "On the first computer, open Devices and choose Open a pairing window. Then run this here:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "On the new computer, choose this ID.": {
     "where": [
       "app"
@@ -11847,6 +11865,15 @@
     ],
     "files": [
       "src/dash/home/Anniversary.tsx"
+    ],
+    "plural": false
+  },
+  "On this network": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -14724,6 +14751,15 @@
     ],
     "plural": false
   },
+  "Same network is on, but this computer may be blocking it. Allow Keepfold in the firewall, then try again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Sat": {
     "where": [
       "app"
@@ -15499,7 +15535,6 @@
       "src/SettingsIndex.tsx",
       "src/screens/business.tsx",
       "src/screens/chat.tsx",
-      "src/screens/devices.tsx",
       "src/screens/phone.tsx"
     ],
     "plural": false
@@ -18176,6 +18211,15 @@
     ],
     "files": [
       "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "Through a folder or drive": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -21412,6 +21456,24 @@
     ],
     "plural": false
   },
+  "ampm::AM": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/moment.ts"
+    ],
+    "plural": false
+  },
+  "ampm::PM": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/moment.ts"
+    ],
+    "plural": false
+  },
   "and {n} more": {
     "where": [
       "app"
@@ -22584,6 +22646,15 @@
     ],
     "files": [
       "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "state::Set up": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },

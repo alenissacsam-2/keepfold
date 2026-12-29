@@ -2770,7 +2770,7 @@
   "When it says added, run this here to bring your notes over:": "ചേർത്തു എന്ന് കാണുമ്പോൾ, നിങ്ങളുടെ നോട്ടുകൾ ഇവിടെ കൊണ്ടുവരാൻ ഇത് ഇവിടെ ഓടിക്കുക:",
   "Your devices": "നിങ്ങളുടെ ഉപകരണങ്ങൾ",
   "A Keepfold drive of another notes folder": "മറ്റൊരു നോട്ട്സ് ഫോൾഡറിന്റെ Keepfold ഡ്രൈവ്",
-  "Also accept Tailscale or WireGuard addresses": "Tailscale അല്ലെങ്കിൽ WireGuard വിലാസങ്ങളും സ്വീകരിക്കുക",
+  "Also accept Tailscale addresses": "Tailscale വിലാസങ്ങളും സ്വീകരിക്കുക",
   "Drive or folder on it": "ഡ്രൈവ്, അല്ലെങ്കിൽ അതിലെ ഒരു ഫോൾഡർ",
   "Git remote": "Git റിമോട്ട്",
   "How your computers meet": "നിങ്ങളുടെ കമ്പ്യൂട്ടറുകൾ എങ്ങനെ കണ്ടുമുട്ടുന്നു",
@@ -3493,5 +3493,13 @@
   "Your preferences for how it writes to you": "അത് നിങ്ങളോട് എങ്ങനെ എഴുതണം എന്നതിനുള്ള ഇഷ്ടങ്ങൾ",
   "Your profile, goals, journal, people and past chats": "നിങ്ങളുടെ പ്രൊഫൈൽ, ലക്ഷ്യങ്ങൾ, ഡയറി, ആളുകൾ, പഴയ ചാറ്റുകൾ",
   "Your project pages": "നിങ്ങളുടെ പ്രോജക്റ്റ് പേജുകൾ",
-  "{n} of {total} kinds": "{total}-ൽ {n} തരം"
+  "{n} of {total} kinds": "{total}-ൽ {n} തരം",
+  "Same network is on, but this computer may be blocking it. Allow Keepfold in the firewall, then try again.": "“ഒരേ നെറ്റ്‌വർക്ക്” ഓണാണ്, പക്ഷേ ഈ കമ്പ്യൂട്ടർ അത് തടയുന്നുണ്ടാകാം. ഫയർവാളിൽ Keepfold-ന് അനുമതി നൽകി വീണ്ടും ശ്രമിക്കുക.",
+  "state::Set up": "സെറ്റപ്പ് ആണ്",
+  "How to add this computer": "ഈ കമ്പ്യൂട്ടർ എങ്ങനെ ചേർക്കാം",
+  "On this network": "ഈ നെറ്റ്‌വർക്കിൽ",
+  "Through a folder or drive": "ഒരു ഫോൾഡറിലൂടെയോ ഡ്രൈവിലൂടെയോ",
+  "On the first computer, open Devices and choose Open a pairing window. Then run this here:": "ആദ്യത്തെ കമ്പ്യൂട്ടറിൽ ഉപകരണങ്ങൾ തുറന്ന് “ജോടിയാക്കൽ വിൻഡോ തുറക്കുക” തിരഞ്ഞെടുക്കുക. എന്നിട്ട് ഇത് ഇവിടെ പ്രവർത്തിപ്പിക്കുക:",
+  "ampm::AM": "രാവിലെ",
+  "ampm::PM": "ഉച്ചയ്ക്ക് ശേഷം"
 }

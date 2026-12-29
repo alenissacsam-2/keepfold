@@ -1,6 +1,7 @@
 /* Settings > Devices: the code form and the code shown on the new computer. Tokens only (shell/tokens.css). */
 .dv-form { padding: 4px 24px 8px; }
 .dv-form.pad { padding-inline: 24px; }
+.dv-join-seg { padding: 4px 24px 12px; }
 .dv-form label { display: block; margin-bottom: 6px; font-weight: 560; }
 .dv-form .help { margin: 0 0 8px; }
 .dv-in { width: 9ch; font-variant-numeric: tabular-nums; letter-spacing: 0.18em; }
@@ -15,3 +16,7 @@
 .dv-shown p { margin: 0; }
 .dv-code { margin: 0; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; font-size: 40px; }
 @media (max-width: 639.98px) { .dv-id { font-size: 26px; } .dv-code { font-size: 34px; } .dv-form, .dv-form.pad, .dv-rowerr { padding-inline: 16px; } }
+#dv-window.pad { padding-bottom: 4px; } /* nothing below it needs a big gap (the empty note or the approve form has its own top) */
+#dv-window .dv-err:empty { min-height: 0; margin: 0; } /* its error line takes room only while it has a message */
+.dv-join-net { padding-block-end: 12px; }
+@media (max-width: 639.98px) { #dv-lan-overlay .kr-state { display: none; } } /* the blank state column only aligns on a wide row; stacked, it would just indent the box */
