@@ -11,6 +11,7 @@ SPAWN = {"run", "Popen", "call", "check_call", "check_output"}
 # (file, enclosing function): why it needs no NO_WINDOW
 ALLOWED = {
     ("installer/build.py", "main"): "build time, in the developer's terminal",
+    ("src/keepfold/tui/jobs.py", "run_attached"): "shell gives /setup its console",
 }
 
 

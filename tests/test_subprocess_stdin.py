@@ -9,7 +9,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SPAWN = {"run", "Popen", "call", "check_call", "check_output"}
 # (file, enclosing function): why it keeps the inherited stdin
-ALLOWED: dict[tuple[str, str], str] = {}
+ALLOWED: dict[tuple[str, str], str] = {
+    ("src/keepfold/tui/jobs.py", "run_attached"): "/setup reads the real keyboard",
+}
 
 
 def _takes(fn: ast.AST | None, arg: str) -> bool:
