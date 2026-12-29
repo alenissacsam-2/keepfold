@@ -343,6 +343,13 @@ def _say_chat_caps(vault) -> None:
     )
 
 
+def _run_estimated(run, dry_run: bool, capped: bool = True) -> dict:
+    """`run(dry)`, preceded by a dry pass that prints the estimate when this is a real run."""
+    if capped and not dry_run:
+        _say_estimate(run(True))
+    return run(dry_run)
+
+
 def _say_estimate(r: dict) -> None:
     """Before a big import writes anything: what the dry pass found and what the caps leave out."""
     from keepfold import sources
@@ -431,9 +438,9 @@ def _import_tiered(
     if t is sources.Audience.SKIP:
         typer.echo(f"{src.label}: skip, so nothing was imported.")
     elif kind == "notes":
-        if not dry_run:
-            _say_estimate(importers.import_notes(v, path, flavor, True, tier=t, caps=caps))
-        r = importers.import_notes(v, path, flavor, dry_run, tier=t, caps=caps)
+        r = _run_estimated(
+            lambda dry: importers.import_notes(v, path, flavor, dry, tier=t, caps=caps), dry_run
+        )
         typer.echo(
             f"{importers.LABELS[r['source']]}: {r['new']} new notes, {r['same']} "
             f"already imported, {r['skipped']} skipped (hidden, not text or over "
@@ -441,9 +448,8 @@ def _import_tiered(
         )
         typer.echo(importers.report_line(importers.LABELS[r["source"]], r))
     elif kind in more_sources.SOURCE_OF:
-        if src.capped and not dry_run:
-            _say_estimate(sources.run(v, src, t, True, caps))
-        typer.echo(importers.report_line(src.label, sources.run(v, src, t, dry_run, caps)) + dry)
+        r = _run_estimated(lambda d: sources.run(v, src, t, d, caps), dry_run, src.capped)
+        typer.echo(importers.report_line(src.label, r) + dry)
         if kind == "whatsapp":
             _stage_whatsapp(src, v, dry_run)
         if kind in ("docs", "zotero") and not dry_run:
