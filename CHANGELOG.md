@@ -25,6 +25,13 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Watched folders have an Include images option (off by default) for their documents.
 - Roo Code in VS Code is a connection target, next to Cline.
 - Date search reads last-year and month-ending words in Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Konkani, Gujarati and Sinhala, and month names in Thai, Burmese, Khmer and Arabic (machine drafts; corrections welcome).
+- Sync has four ways to carry the same encrypted files: a sync folder, a USB drive, a git remote and the same network. `keepfold sync now` uses every way that is set up. Set up a drive with `keepfold sync usb setup <drive>` and a repository with `keepfold sync git setup <remote>`. Keepfold uses your own git sign-in and stores no password or token.
+- Same-network sync: `keepfold sync lan on` lets your paired computers sync with this one, `keepfold sync lan off` stops it, `keepfold sync lan peer <device id> <address>` remembers a computer, and `keepfold sync serve` answers them from a terminal until Ctrl-C. A later sync over the network needs the app, or `keepfold sync serve`, running on the other computer.
+- Listening on the network and looking for your other computers are both off until you turn them on. Nothing listens or sends a probe under Local model only.
+- A new computer can join over the network: on the first computer run `keepfold devices pair-window` (10 minutes, or `--minutes` up to 60; the app's Devices page opens the same window), then on the new one run `keepfold devices pair --lan --into <empty folder>`. It shows a 6-digit code to type on the first computer, and once that computer approves it shows a second joined code to type on the new one. The new computer joins only with that code, so a computer that pretends to be your first one cannot make you join.
+- `keepfold devices pair --lan` without `--host` looks for the window by broadcast, and says so when it turns looking for your computers on. To turn it off again, set `discover: false` under `sync: lan:` in `config.yaml`.
+- The Devices page has "How your computers meet": the same network (a switch and the pairing window), a USB drive, the sync folder and a git remote, with one Sync now for all of them. When a computer on your network gets no answer, it says "Windows may be blocking it".
+- Reaching a computer on your network that is asleep or gone gives up after 3 seconds, and the sync report says so.
 
 ### Changed
 
