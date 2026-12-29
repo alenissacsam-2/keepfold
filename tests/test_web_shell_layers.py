@@ -674,7 +674,9 @@ def test_a_manage_page_wears_the_same_privacy_pill_and_private_lock_as_home_and_
 PILL = "(() => { const p = document.querySelector('.apal-pill'), r = document.querySelector('.apal [aria-selected=true]'); return [!!p, document.querySelectorAll('.apal-pill').length, Math.round(p.getBoundingClientRect().top - r.getBoundingClientRect().top)]; })()"
 
 AFTER_FRAMES = (
-    "new Promise((ok) => { let n = 3; const f = () => (--n ? requestAnimationFrame(f) : ok(" + PILL + ")); requestAnimationFrame(f); })"
+    "new Promise((ok) => { let n = 3; const f = () => (--n ? requestAnimationFrame(f) : ok("
+    + PILL
+    + ")); requestAnimationFrame(f); })"
 )
 
 

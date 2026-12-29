@@ -408,7 +408,9 @@ def test_the_tab_bar_replaces_the_sidebar_under_768_with_no_sideways_scroll_and_
             until(
                 "[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent === 'Kept.')"
             ),
-            until_skip("document.querySelector('.ks-sheet') === null"),  # the sheet leaves after the ember fill and its exit transition
+            until_skip(
+                "document.querySelector('.ks-sheet') === null"
+            ),  # the sheet leaves after the ember fill and its exit transition
             ev("window.__calls.filter((c) => c === 'POST /api/capture').length"),
             ev("document.querySelector('.ks-sheet') === null"),
         ],
