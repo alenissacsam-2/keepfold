@@ -194,6 +194,7 @@ def _loop(shell: Shell, session: Session) -> None:
             dirty = True
             if shell.handle(key, now) == commands.QUIT:
                 return
+        shell.tick(now)
         dirty = shell.spawner.pump() or dirty
         while shell.actions:
             _run_suspended(shell.actions.pop(0), shell, session)

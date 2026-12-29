@@ -56,6 +56,7 @@ class Shell:
         self.toast: tuple[str, float] | None = None
         self.actions: list[commands.Suspend] = []
         self.size = (80, 24)
+        self.page_state: dict[str, Any] = {}  # one record per page that keeps state, by page name
 
     @property
     def root(self) -> Path | None:
@@ -210,6 +211,10 @@ class Shell:
                 self.fresh_home = result
 
         self.spawner.spawn(work, done)
+
+    def tick(self, now: float) -> None:
+        """The loop calls this every pass: the showing page may start work."""
+        PAGES[self.page].tick(self, now)
 
     # ---------- keys ----------
 

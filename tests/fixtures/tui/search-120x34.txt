@@ -1,0 +1,34 @@
+ ◆ KEEPFOLD                                          ~/LearnerVault                                ○ brain off   09:41
+  Home   Today   Search   Brain   Hub ○   Settings
+─────────────────━━━━━━─────────────────────────────────────────────────────────────────────────────────────────────────
+
+  Search   3 matches in 38 ms · words only · on this computer only      ↑↓ select   enter open in the app   esc clear
+
+  ▌  1  Rust lifetimes: notes               [[notes/rust-lifetimes]]   │ Rust lifetimes: notes
+  ▌     ▰▰▰▰▰▱ 0.88  A lifetime names how long a reference stays v…    │ note · updated 2 d ago · 4 links
+                                                                       │
+     2  Rust lifetimes, worked …   [[study/rust-lifetimes-examples]]   │ A lifetime names how long a reference stays
+        ▰▰▰▱▱▱ 0.50  Words in a page.                                  │ valid. The compiler checks that every borrow
+                                                                       │ outlives its use; annotations like 'a only
+     3  The Rust Book, chapter 10.3       [[sources/rust-book-ch10]]   │ describe relationships between references and
+        Words in a page.                                               │ never extend a lifetime. Open question: when
+                                                                       │ does a struct need two lifetimes?
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+                                                                       │
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ › rust lifetimes                                                                                                   │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+   / commands   ? keys   ctrl+c quit                                                            on this computer only

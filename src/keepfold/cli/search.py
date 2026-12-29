@@ -24,7 +24,7 @@ def _hit_json(h: dict) -> dict:
     return {k: render.term(v) if isinstance(v, str) else v for k, v in row.items()}
 
 
-def _query_filter(idx, q):
+def query_filter(idx, q):
     """The tools and filter behind a query's date range, sites or order; (None, None) when it
     names none of them."""
     if q.between is None and not q.sites and not q.sort:
@@ -36,13 +36,13 @@ def _query_filter(idx, q):
     return tools, tools._q_keep(q, None)
 
 
-def _search_hits(v, idx, q, *, limit: int, hops: int, ex):
+def search_hits(v, idx, q, *, limit: int, hops: int, ex):
     """(hits, notice, filter) of the parsed query, as keepfold_recall ranks them: the topic
     ranked, kept to the range and services, in the asked order."""
     from keepfold import harvest, semantic
     from keepfold.events import EventLog
 
-    tools, keep = _query_filter(idx, q)
+    tools, keep = query_filter(idx, q)
     hits, notice = semantic.search(
         idx,
         q.topic,
@@ -152,7 +152,7 @@ def recall_cmd(
     idx = Index(v, Catalog.load(v))
     ex = {} if explain or show_misses else None
     q = query_mod.parse(query, date.fromisoformat(local_day(datetime.now(UTC))))
-    hits, notice, keep = _search_hits(v, idx, q, limit=limit, hops=hops, ex=ex)
+    hits, notice, keep = search_hits(v, idx, q, limit=limit, hops=hops, ex=ex)
     if notice:
         typer.echo(notice, err=True)
     if explain:
