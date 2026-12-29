@@ -208,6 +208,8 @@ ignore_imports = [
     "keepfold.redteam -> keepfold.**",
     "keepfold.brain_mcp -> keepfold.**",
     "keepfold.mcp_proxy -> keepfold.**",
+    # the ssh stream is a mcp_proxy._Child; imported on first use, not at start-up
+    "keepfold.remote.transport -> keepfold.mcp_proxy",
     # the breaks that exist today, to be moved out of the interfaces and deleted from here
     # old launchers still name keepfold.taint:main, which forwards to entry.main
     "keepfold.taint -> keepfold.entry",

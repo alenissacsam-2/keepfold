@@ -25,10 +25,19 @@ class SessionManager:
     """Opens, resumes and closes the sessions of one vault (one per MCP server or CLI run)."""
 
     def __init__(
-        self, vault: Vault, *, client: str | None = None, clock=datetime.now, cwd: str | None = None
+        self,
+        vault: Vault,
+        *,
+        client: str | None = None,
+        clock=datetime.now,
+        cwd: str | None = None,
+        remote_key: str | None = None,
     ):
         self.vault, self.client, self.clock = vault, client, clock
         self.cwd = cwd or os.getcwd()  # the folder the AI app started this server in
+        # a `keepfold remote` client's folder key: its chats' taint markers match by it too (the
+        # client's hooks forward the key, never a folder); None for a local client
+        self.remote_key = remote_key
         self.log = EventLog(vault)  # share this one so idempotency keys stay cached
         self.current: session_model.Session | None = None
         # The latest outside read. Exposure follows time, not the session: any session
@@ -96,12 +105,13 @@ class SessionManager:
         Claude reads outside text with a non-Keepfold tool. A marker newer than this server's
         start and under 2 h old exposes like a Keepfold read. Only the markers of chats in this
         server's folder (and the vault-wide one, written when a payload names no chat) count, so
-        a web read in another project's chat leaves this one clean. shortcut: two chats in one
-        folder share exposure (the safe direction); the server cannot learn Claude Code's
-        session id, so folder is the finest key."""
+        a web read in another project's chat leaves this one clean. A remote client's chats count
+        by its folder key as well (marker_times: a union, so the key only adds).
+        shortcut: two chats in one folder share exposure (the safe direction); the server cannot
+        learn Claude Code's session id, so folder is the finest key."""
         if self.current is not None and self.current.exposed:
             return
-        newest = max(taint.marker_times(self.vault.root, self.cwd), default=None)
+        newest = max(taint.marker_times(self.vault.root, self.cwd, self.remote_key), default=None)
         if newest is None:
             return
         t = datetime.fromtimestamp(newest, UTC)

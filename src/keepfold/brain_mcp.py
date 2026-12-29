@@ -35,6 +35,7 @@ from keepfold.brain_proto import dist_version as version
 
 if TYPE_CHECKING:
     from keepfold.brain_host import Conn, OpHandler
+    from keepfold.remote.label import RemoteArgs
 
 ENV_ALLOW = frozenset({"KEEPFOLD_CHATS_DIR", "KEEPFOLD_CHAT_EXPORT_DIR"})  # read per client
 ROLES = ("owner", "reader")
@@ -56,6 +57,7 @@ class Preamble(NamedTuple):
     client_pid: int | None
     version: str
     code: str
+    remote: RemoteArgs | None = None  # a `keepfold remote` client's label, or that it is excluded
 
 
 CONTEXT: contextvars.ContextVar[Preamble | None] = contextvars.ContextVar(
@@ -79,7 +81,8 @@ def _text(v, n: int = FIELD_MAX) -> bool:
 
 def parse_preamble(req: dict) -> Preamble | None:
     """The preamble in an `mcp` op line; None when it is malformed. Only ENV_ALLOW names are
-    kept from `env`, and only string values."""
+    kept from `env`, and only string values. `remote`, when present, must be exactly
+    {"label": str | None, "excluded": bool} with a label of the folder-label form and not both."""
     cwd, project, env = req.get("cwd"), req.get("project"), req.get("env", {})
     pid, ver, code, role = (
         req.get("client_pid"),
@@ -97,6 +100,8 @@ def parse_preamble(req: dict) -> Preamble | None:
         and (pid is None or type(pid) is int)
     ):
         return None
+    if (remote := _remote(req.get("remote"))) is False:
+        return None
     return Preamble(
         cwd,
         project,
@@ -106,7 +111,27 @@ def parse_preamble(req: dict) -> Preamble | None:
         pid,
         ver,
         code,
+        remote,
     )
+
+
+def _remote(raw) -> RemoteArgs | None | bool:
+    """The RemoteArgs of a preamble's `remote` entry; None when there is none, False when it is
+    malformed (the preamble is then refused: a bad label never goes unnoticed)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) != {"label", "excluded"}:
+        return False
+    from keepfold.remote.label import LABEL_RE, RemoteArgs
+
+    label, excluded = raw["label"], raw["excluded"]
+    if (
+        type(excluded) is not bool
+        or (label is not None and not (isinstance(label, str) and LABEL_RE.fullmatch(label)))
+        or (label is not None and excluded)
+    ):
+        return False
+    return RemoteArgs(label, excluded)
 
 
 def op(vault: Path) -> OpHandler:
@@ -124,10 +149,21 @@ def _load():
     return mcp_server
 
 
-def _excluded(pre: Preamble) -> str | None:
+def excluded_folder(remote: RemoteArgs | None, cwd: str | None, project: str | None):
+    """The `exclude:` folder a session is refused for, else None. A remote client that says its
+    folder is excluded is refused (its exclude list is the one on its own computer); otherwise
+    this server's own list is checked against `cwd` and `project`. A label never lifts either."""
+    if remote is not None and remote.excluded:
+        from keepfold.remote import REMOTE_EXCLUDED
+
+        return REMOTE_EXCLUDED
     from keepfold import taint
 
-    return taint.excluded(pre.cwd, pre.project)
+    return taint.excluded(cwd, project)
+
+
+def _excluded(pre: Preamble) -> str | None:
+    return excluded_folder(pre.remote, pre.cwd, pre.project)
 
 
 def _nodelay(conn: Conn) -> None:
@@ -165,7 +201,13 @@ async def serve(conn: Conn, req: dict, vault: Path) -> None:
         # copied in, so the core's own threads (core._ctx) carry the preamble too
         server = await anyio.to_thread.run_sync(
             lambda: mcp_server.build_server(
-                mcp_server.Vault(vault), pre.role, excluded, private=False, call_lock=CALL_LOCK
+                mcp_server.Vault(vault),
+                pre.role,
+                excluded,
+                private=False,
+                call_lock=CALL_LOCK,
+                cwd=pre.cwd,  # the client's folder, not the brain's own
+                remote=pre.remote,
             )
         )
         await conn.send(

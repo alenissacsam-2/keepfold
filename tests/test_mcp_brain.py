@@ -616,3 +616,23 @@ def test_console_script_spawns_the_brain_and_serves(tmp_path, brain_env):
         p.stdout.close()
         p.stderr.close()
         _stop_brain(vault)
+
+
+def test_a_brain_session_uses_the_clients_folder(root, brain_env, tmp_path, monkeypatch):
+    """The session a brain builds for a client runs in that client's cwd (the preamble's), so
+    its taint markers match that client's folder, not the brain's own."""
+    seen = []
+    real = mcp_server.Keepfold.keepfold_find
+
+    @functools.wraps(real)  # the tool's signature is read from it
+    def find(self, *a, **kw):
+        seen.append(self.sessions.cwd)
+        return real(self, *a, **kw)
+
+    monkeypatch.setattr(mcp_server.Keepfold, "keepfold_find", find)
+    client_folder = tmp_path / "client-project"
+    client_folder.mkdir()
+    with brain_up(root), Wire(root, cwd=str(client_folder)) as w:
+        w.handshake()
+        w.call("keepfold_find", {"query": "q"})
+    assert seen == [str(client_folder)] and os.getcwd() != str(client_folder)

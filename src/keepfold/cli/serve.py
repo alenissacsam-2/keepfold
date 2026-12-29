@@ -26,11 +26,16 @@ def mcp(
             "ones included. For local models only; needs browse.private_mcp: true.",
         ),
     ] = False,
+    remote_protocol: Annotated[str | None, typer.Option(hidden=True)] = None,
+    remote_label: Annotated[str | None, typer.Option(hidden=True)] = None,
+    remote_excluded: Annotated[bool, typer.Option("--remote-excluded", hidden=True)] = False,
 ) -> None:
     """Serve the Keepfold MCP tools over stdio."""
-    from keepfold import mcp_server  # the mcp SDK is only needed here
+    from keepfold import entry, mcp_server  # the mcp SDK is only needed here
 
-    mcp_server.main(vault, role, private)  # the console script runs it without this CLI too
+    # `keepfold remote` starts this over ssh; the three hidden options are its folder label
+    remote = entry.remote_args(remote_protocol, remote_label, remote_excluded, private)
+    mcp_server.main(vault, role, private, remote)  # the console script runs it without this CLI
 
 
 @app.command()

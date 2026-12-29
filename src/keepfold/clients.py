@@ -111,7 +111,9 @@ def server_entry(command: str, vault: Path) -> dict:
 
 # Trust boundary: these values become ssh arguments on the owner's computer. A host that starts
 # with "-" would be read as an ssh option (CWE-88), so every value must match these first.
-SSH_HOST = re.compile(r"(?:[A-Za-z0-9][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-Za-z0-9._-]*")
+SSH_USER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+SSH_HOSTNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # `keepfold remote` validates the halves
+SSH_HOST = re.compile(rf"(?:{SSH_USER.pattern}@)?{SSH_HOSTNAME.pattern}")  # host or user@host
 REMOTE_PATH = re.compile(r"[A-Za-z0-9._~/][A-Za-z0-9._~/+-]*")  # no leading "-", no spaces
 REMOTE_KEEPFOLD = "~/.local/bin/keepfold"  # the uv tool / Linux install path; --remote-keepfold
 

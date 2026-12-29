@@ -45,11 +45,15 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from keepfold import brain_client, brain_mcp, taint
 from keepfold import brain_proto as proto
 from keepfold.brain_proto import LazyLog
 from keepfold.brain_proto import dist_version as version  # not importlib.metadata: see there
+
+if TYPE_CHECKING:
+    from keepfold.remote.label import RemoteArgs
 
 OK_S = 60.0  # the brain's ok: the first client of a new brain waits for it to load the SDK
 LINE_MAX = brain_mcp.LINE_MAX
@@ -83,8 +87,15 @@ def _code() -> str:
     return hashlib.sha256(f"{version('keepfold')}:{m}".encode()).hexdigest()[:16]
 
 
-def preamble(role: str) -> dict:
-    """The first frame a proxy sends the brain: who it is, from where, and which version."""
+def _tail(remote: RemoteArgs | None) -> tuple:
+    """`remote` as an optional last argument: nothing when there is none, so a call without a
+    remote is exactly the call as before `--remote-*` existed."""
+    return () if remote is None else (remote,)
+
+
+def preamble(role: str, remote: RemoteArgs | None = None) -> dict:
+    """The first frame a proxy sends the brain: who it is, from where, and which version.
+    `remote` (`keepfold mcp --remote-*`) adds the client's folder label or its exclusion."""
     try:
         cwd = os.getcwd()
     except OSError:  # the folder was removed under the AI app
@@ -98,6 +109,11 @@ def preamble(role: str) -> dict:
         "client_pid": os.getpid(),
         "version": version("keepfold"),
         "code": _code(),
+        **(
+            {}
+            if remote is None
+            else {"remote": {"label": remote.label, "excluded": remote.excluded}}
+        ),
     }
 
 
@@ -138,7 +154,13 @@ def _replace(root: Path) -> bool:
 
 
 def _connect(
-    vault: Path | None, role: str, private: bool, *, spawn: bool = True, again: bool = True
+    vault: Path | None,
+    role: str,
+    private: bool,
+    remote: RemoteArgs | None = None,
+    *,
+    spawn: bool = True,
+    again: bool = True,
 ):
     """(Conn, the brain's ok frame) once the brain of the vault has accepted this client, else why
     not: "off" (this case never uses a brain), "refused" (it said no, or its version is not ours
@@ -148,7 +170,7 @@ def _connect(
     conn = _dial(root, spawn)
     if isinstance(conn, str):
         return conn
-    got = _greet(conn, role)
+    got = _greet(conn, role, remote)
     if isinstance(got, str):
         return got
     ours = version("keepfold")
@@ -156,8 +178,11 @@ def _connect(
         conn.close()
         if again and _is_older(theirs, ours) and _replace(root):
             # a newer proxy replaces an older brain, once
-            return _connect(vault, role, private, spawn=spawn, again=False)
+            return _connect(vault, role, private, remote, spawn=spawn, again=False)
         return "refused"  # a newer brain stays: this older proxy serves in-process
+    if remote is not None and remote.excluded and not got.get("excluded"):
+        conn.close()  # a brain that did not apply the exclusion: never serve the folder from it
+        return "refused"
     conn.s.settimeout(None)
     return conn, got
 
@@ -191,10 +216,10 @@ def _dial(root: Path, spawn: bool):
     return conn
 
 
-def _greet(conn, role: str):
+def _greet(conn, role: str, remote: RemoteArgs | None = None):
     """The brain's ok frame after the preamble, or "down" / "refused" (the connection is then
     closed and the caller decides)."""
-    got = conn.request(preamble(role), OK_S)
+    got = conn.request(preamble(role, remote), OK_S)
     if got and got.get("ok") is True:
         return got
     conn.close()  # refused, silent, or draining
@@ -206,10 +231,12 @@ def _is_older(theirs, ours: str) -> bool:
     return isinstance(theirs, str) and bool(_vkey(theirs)) and _vkey(theirs) < _vkey(ours)
 
 
-def connect(vault: Path | None, role: str = "owner", private: bool = False):
+def connect(
+    vault: Path | None, role: str = "owner", private: bool = False, remote: RemoteArgs | None = None
+):
     """(Conn, the brain's ok frame) once the brain of the vault has accepted this client, or
     None for every case that runs in-process (see the module doc)."""
-    got = _connect(vault, role, private)
+    got = _connect(vault, role, private, remote)
     return got if isinstance(got, tuple) else None
 
 
@@ -275,12 +302,14 @@ class _Child:
             self.p.wait(3)
 
 
-def _child(vault: Path | None, role: str) -> _Child:
+def _child(vault: Path | None, role: str, remote: RemoteArgs | None = None) -> _Child:
     import subprocess
 
     cmd = [sys.executable, "-m", "keepfold", "mcp", "--role", role]
     if vault is not None:
         cmd += ["--vault", str(vault)]
+    if remote is not None:  # a failover must keep the label and the exclusion: never fail open
+        cmd += remote.to_args()
     return _Child(
         subprocess.Popen(
             cmd,
@@ -293,7 +322,7 @@ def _child(vault: Path | None, role: str) -> _Child:
     )
 
 
-def _next_brain(vault: Path | None, role: str, private: bool):
+def _next_brain(vault: Path | None, role: str, private: bool, remote: RemoteArgs | None = None):
     """The conn of a brain after the last one ended: ask a live one, wait while the old one lets
     go (its files are still there but nothing answers), spawn only when no brain's files show.
     None when FAIL_WAIT_S passes or the case is `off` or `refused`."""
@@ -303,7 +332,7 @@ def _next_brain(vault: Path | None, role: str, private: bool):
         if files is None and (root := _vault(vault)) is not None:
             files = proto.paths(proto.vault_key(root))
         live = files is not None and brain_client._brain(files) is not None
-        got = _connect(vault, role, private, spawn=not live)
+        got = _connect(vault, role, private, remote, spawn=not live)
         if isinstance(got, tuple):
             return got[0]
         if got != "down" or time.monotonic() >= end:
@@ -312,14 +341,18 @@ def _next_brain(vault: Path | None, role: str, private: bool):
 
 
 def reopen_for(
-    vault: Path | None, role: str = "owner", private: bool = False, no_brain: bool = False
+    vault: Path | None,
+    role: str = "owner",
+    private: bool = False,
+    no_brain: bool = False,
+    remote: RemoteArgs | None = None,
 ):
     """(conn, in_process) to serve a session after its server ended: a brain, else the child
-    server; None when neither starts."""
-    if not no_brain and (conn := _next_brain(vault, role, private)) is not None:
+    server; None when neither starts. `remote` goes to either."""
+    if not no_brain and (conn := _next_brain(vault, role, private, remote)) is not None:
         return conn, False
     try:
-        return _child(vault, role), True
+        return _child(vault, role, *_tail(remote)), True
     except OSError as e:
         log.warning("no in-process server could start (%s)", type(e).__name__)
         return None
@@ -582,16 +615,23 @@ def relay(conn, stdin, stdout, reopen=None) -> int:
 
 
 def main(
-    vault: Path | None, role: str = "owner", private: bool = False, *, hard: bool = True
+    vault: Path | None,
+    role: str = "owner",
+    private: bool = False,
+    remote: RemoteArgs | None = None,
+    *,
+    hard: bool = True,
 ) -> int:
-    """`keepfold mcp` through the brain, else in-process. `hard`: after a relay, leave with
-    os._exit (stdout flushed): the pump thread may still sit in a blocking stdin read, which
-    can hang an ordinary exit on Windows. Tests pass False."""
-    got = connect(vault, role, private)
+    """`keepfold mcp` through the brain, else in-process. `remote`: `--remote-*`, the label (or
+    exclusion) of a client on another computer, sent in the preamble and kept on every failover.
+    `hard`: after a relay, leave with os._exit (stdout flushed): the pump thread may still sit
+    in a blocking stdin read, which can hang an ordinary exit on Windows. Tests pass False."""
+    tail = _tail(remote)
+    got = connect(vault, role, private, *tail)
     if got is None:
         from keepfold import mcp_server
 
-        mcp_server.main_inproc(vault, role, private)
+        mcp_server.main_inproc(vault, role, private, *tail)
         return 0
     conn, ok = got
     if folder := ok.get("excluded"):
@@ -600,7 +640,7 @@ def main(
         conn,
         sys.stdin.buffer,
         sys.stdout.buffer,
-        lambda no_brain: reopen_for(vault, role, private, no_brain),
+        lambda no_brain: reopen_for(vault, role, private, no_brain, *tail),
     )
     conn.close()
     if hard:
