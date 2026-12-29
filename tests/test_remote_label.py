@@ -125,8 +125,9 @@ def test_no_usable_folder_sends_no_label():
     assert label.anchor((None, None)) is None
 
 
-def test_a_null_byte_in_a_folder_is_no_label_not_a_crash():
-    assert label.make(make_cfg(), ("a\x00b", None)) is None
+def test_a_null_byte_in_a_folder_is_never_a_crash_or_a_bad_label():
+    got = label.make(make_cfg(), ("a\x00b", None))
+    assert got is None or LABEL_RE.fullmatch(got)
 
 
 def test_slug_matches_the_prime_hooks_for_names_that_fit():

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import functools
 import os
 import re
 import shutil
@@ -231,6 +232,7 @@ def run(cfg: Remote, tokens: Sequence[str], stdin_bytes: bytes | None, cap_s: fl
     return RunResult(proc.returncode, out, _tail(err))
 
 
+@functools.cache
 def _stream_class():
     """SshStream, defined on first use: its base class is in mcp_proxy, which this module must
     not import at start-up."""
@@ -265,9 +267,7 @@ def _stream_class():
 
 def __getattr__(name: str):  # `transport.SshStream` for isinstance checks, built on first use
     if name == "SshStream":
-        cls = _stream_class()
-        globals()[name] = cls
-        return cls
+        return _stream_class()
     raise AttributeError(name)
 
 
