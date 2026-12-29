@@ -8,7 +8,8 @@ Then reads one command per line on stdin and answers each with `OK` or `ERR <cod
     window                  open the pairing window
     idle                    wait until no round of this vault is running
     code <kid>              print the session code shown for a guest
-    approve <kid> <code>    approve a waiting device (`pairing.approve`)
+    approve <kid> <code>    approve a waiting device (`pairing.approve`); `OK <joined code>` for a
+                            guest of a LAN session (the code the person types on the new computer)
     approve-any             wait for a guest's session, approve it with its own code
     revoke <kid>            revoke a device (`pairing.revoke`)
     quit                    stop"""
@@ -32,6 +33,7 @@ def main(home: Path, vault_path: Path, relay_path: Path) -> None:
     vault = Vault(vault_path)
     server = srv.Server(vault, port=0, host="127.0.0.1", folder=relay_path).start()
     print(f"PORT {server.port}", flush=True)
+    done: dict = {}
     for line in sys.stdin:
         cmd, *args = line.split()
         try:
@@ -49,15 +51,16 @@ def main(home: Path, vault_path: Path, relay_path: Path) -> None:
                         break
                     time.sleep(0.1)
                 kid, shown = next(iter(server.guest_codes.items()))
-                pairing.approve(vault, relay_path, kid, shown)
+                done = pairing.approve(vault, relay_path, kid, shown)
             elif cmd == "approve":
-                pairing.approve(vault, relay_path, args[0], args[1])
+                done = pairing.approve(vault, relay_path, args[0], args[1])
             elif cmd == "revoke":
                 pairing.revoke(vault, relay_path, args[0])
             elif cmd == "quit":
                 print("OK", flush=True)
                 break
-            print("OK", flush=True)
+            print(f"OK {done['joined_code']}" if "joined_code" in done else "OK", flush=True)
+            done = {}
         except VaultError as e:
             print(f"ERR {e.code}", flush=True)
     server.stop()

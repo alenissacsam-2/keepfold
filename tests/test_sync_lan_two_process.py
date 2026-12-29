@@ -126,7 +126,8 @@ def test_a_third_device_pairs_over_the_connection_and_is_refused_once_revoked(wo
     kid_c, shown_c = asked["entry"]["kid"], asked["code"]
     assert len(shown_c) == 6 and shown_c.isdigit()
     assert peer.cmd(f"code {kid_c}") == f"CODE {shown_c}"  # both screens show the same session code
-    assert peer.cmd(f"approve {kid_c} {shown_c}") == "OK"  # the code of that session, typed there
+    approved = peer.cmd(f"approve {kid_c} {shown_c}")  # the code of that session, typed there
+    assert approved == f"OK {asked['joined']}"  # the first computer then shows the joined code
     with dev_c.on():
         client.guest_fetch("127.0.0.1", peer.port, key, folder_c)
         assert (folder_c / kid_c / "snapshot.age").is_file()
@@ -168,6 +169,12 @@ def test_the_pair_command_joins_a_new_computer_over_the_window(world, tmp_path, 
     approved = {}
     helper = threading.Thread(target=lambda: approved.update(ok=peer.cmd("approve-any")))
     helper.start()  # the person on the first computer, typing the code both screens show
+
+    def joined_code(*_a, **_k):  # ... and then reading the joined code off that screen
+        helper.join(90)
+        return approved["ok"].split()[1]
+
+    monkeypatch.setattr(cli_devices.typer, "prompt", joined_code)
     dev_c, vault_c = Device(tmp_path / "homeC"), tmp_path / "vaultC"
     with dev_c.on():
         shown = CliRunner().invoke(
@@ -178,5 +185,5 @@ def test_the_pair_command_joins_a_new_computer_over_the_window(world, tmp_path, 
         helper.join(90)
         assert shown.exit_code == 0, shown.output
         assert "Code: " in shown.output and "vault restored to" in shown.output, shown.output
-        assert approved == {"ok": "OK"}
+        assert approved["ok"].startswith("OK ") and len(approved["ok"].split()[1]) == 6
         assert len(dk.devices(Vault(vault_c))) == 3

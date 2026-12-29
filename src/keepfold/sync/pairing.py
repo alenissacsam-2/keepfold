@@ -35,7 +35,10 @@ Over the same network (`keepfold.sync.lan`) the steps 3 and 4 do not exist: the 
 its request to the first one inside a LAN session, and the code is that session's own 6 digits
 (`Channel.sas`), which the listener records with the keys the guest proved in the handshake
 (`lan_bind`). `approve` then compares the typed code with that record alone, never with a folder
-code, and refuses an entry whose keys are not the proved ones (`approve_lan`).
+code, and refuses an entry whose keys are not the proved ones (`approve_lan`). A good approval
+then shows the first computer's "joined code" (`joined_code`: that session's code, the guest's keys
+and the first computer's own id), which the new computer asks for before it joins: a computer that
+only pretended to be the first one cannot make the real one show it.
 
 Local state, never trusted from the folder (and tests patch `Path.home`): the host's
 `~/.keepfold/pairing-attempts.json` (per kid the tries, the lock, and the stored challenge; the
@@ -50,6 +53,7 @@ import re
 import secrets
 import time
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 
 from keepfold import atomic, backup, seal, vault_format
@@ -318,6 +322,17 @@ def lan_bind(kid: str, code_: str, sign_pub: bytes, seal_pub: bytes, *, now: flo
     atomic.replace(path, json.dumps(keep, sort_keys=True))
 
 
+def joined_code(code_: str, sign_pub: bytes, seal_pub: bytes, host_kid: str) -> str:
+    """The 6 digits the first computer shows after it approved a LAN guest, and the guest derives
+    for itself from the same session (its code, its own keys, the id of the computer it talked to).
+    Another label than the session code's, so one never stands for the other. shortcut: built from
+    the session's 6-digit code, not the whole transcript (which the listener does not hand to
+    `lan_bind`); the check is that the REAL first computer displays it, not its entropy."""
+    parts = [b"keepfold pair joined", code_.encode(), sign_pub, seal_pub, host_kid.encode()]
+    digest = sha256(b"".join(len(p).to_bytes(2, "big") + p for p in parts)).digest()
+    return f"{int.from_bytes(digest[:4], 'big') % 10**6:06d}"
+
+
 def lan_bound(kid: str, now: float) -> dict | None:
     """The fresh LAN session record of guest `kid` (`code`, `sign_pub`, `seal_pub`), or None."""
     rec = _lan_records().get(kid)
@@ -509,7 +524,8 @@ def approve_lan(
     be the ones the guest proved in that session's handshake (a different seal key would take the
     copy of the vault), and the typed code must be that session's. A wrong code spends the session
     (the guest asks again, and sees a new code) and counts as a try: five lock the guest like a
-    folder request. The folder's challenge and reveal play no part."""
+    folder request. The folder's challenge and reveal play no part. The record returned carries
+    `joined_code`: this computer shows it, the new one asks for it before it joins."""
     entry = pending["entry"]
     if (entry["sign_pub"], entry["seal_pub"]) != (bound["sign_pub"], bound["seal_pub"]):
         _lan_drop(kid)
@@ -524,7 +540,10 @@ def approve_lan(
         )
     record = dk.add_entry(vault, entry)
     _lan_drop(kid)
-    return _finish(vault, folder, kid, record, entry=entry, me=me)
+    joined = joined_code(
+        bound["code"], bytes.fromhex(bound["sign_pub"]), bytes.fromhex(bound["seal_pub"]), me
+    )
+    return {**_finish(vault, folder, kid, record, entry=entry, me=me), "joined_code": joined}
 
 
 def _finish(vault: Vault, folder: Path, kid: str, record: dict, *, entry: dict, me: str) -> dict:

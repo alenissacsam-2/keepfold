@@ -6,6 +6,7 @@ the flow. Pairing needs a person on both computers: the code shown on the new on
 first one, only there, after the first one has answered the new one. No command prints a key.
 """
 
+import hmac
 import re
 import time
 from pathlib import Path
@@ -399,9 +400,15 @@ def _lan_target(host: str | None) -> tuple[str, int]:
     return addr, port
 
 
+def _joined_ok(expected: str, typed: str | None) -> bool:
+    """Is `typed` the code the first computer shows after it approved? Compared in constant time."""
+    return hmac.compare_digest((typed or "").strip().encode(), expected.encode())
+
+
 def _pair_lan(host: str | None, into: Path | None, name: str | None, wait: int) -> None:
     """`devices pair --lan`: ask, show the session code, wait for the approval over the same
-    window, then join into `into` (what `devices join` does for a folder)."""
+    window, then ask for the code the first computer shows once it approved (only that computer
+    can show it) and join into `into` (what `devices join` does for a folder)."""
     import shutil
 
     from keepfold import devicekeys, taint
@@ -412,6 +419,8 @@ def _pair_lan(host: str | None, into: Path | None, name: str | None, wait: int) 
 
     if into is None:
         raise invalid("Give --into, a new or empty folder for the vault.")
+    if taint.config_error() or taint.local_model_only():  # the switch `sync_peers` also honours
+        raise invalid("Network features are off (Local model only), so this cannot pair.")
     address, port = _lan_target(host)
     key = devicekeys.own_sign_key()
     stage = Path.home() / ".keepfold" / "sync" / "lan-join"
@@ -437,6 +446,19 @@ def _pair_lan(host: str | None, into: Path | None, name: str | None, wait: int) 
                 "ready: `keepfold devices pair --lan`."
             )
         time.sleep(LAN_POLL)
+    typer.echo(f"{who['name']} has approved. It now shows a second code; type it here.")
+    for _ in range(pairing.MAX_TRIES):  # never a join on a timeout or on a wrong code
+        ask = f"Joined code shown on {who['name']}"
+        typed = typer.prompt(ask, default="", show_default=False)  # no terminal: aborts, no join
+        if _joined_ok(asked["joined"], typed):
+            break
+        typer.echo("That is not the code on the first computer.", err=True)
+    else:
+        shutil.rmtree(stage, ignore_errors=True)
+        raise invalid(
+            "The joined code did not match, so this computer did not join. If the first computer "
+            "shows no code, something other than your computer answered: do not join."
+        )
     dest = pairing.join(stage, into)
     shutil.rmtree(stage, ignore_errors=True)
     where = transports.default_relay(devicekeys.devices(Vault(dest))[0]["kid"])
@@ -487,8 +509,8 @@ def devices_pair_cmd(
     the code appears here, type it there (only there), wait for the folder to sync, then run
     `keepfold devices join`. Run this again before the code shows to keep waiting; after it
     shows, running it again starts over. With --lan there is no folder: the first computer runs
-    `keepfold devices pair-window`, this one lists it, shows the code, and joins into --into once
-    the first computer has approved."""
+    `keepfold devices pair-window`, this one lists it, shows the code, and once the first computer
+    has approved asks for the joined code that computer then shows, and joins into --into."""
     from keepfold import devicekeys
     from keepfold.sync import pairing, relay
 
@@ -530,7 +552,8 @@ def devices_approve_cmd(
 
     The new computer shows its code once this computer has answered it. A match adds the device
     and puts a full encrypted copy of the vault in the folder for it. After a wrong code, start
-    again on both computers."""
+    again on both computers. A computer that came over the network then also gets a joined code
+    here, which you type on that computer."""
     from keepfold import devicekeys
     from keepfold.sync import pairing, relay
 
@@ -559,9 +582,10 @@ def devices_approve_cmd(
             )
         time.sleep(POLL_SECONDS)
     record = pairing.approve(v, where, kid, code or typer.prompt(f"Code shown on {label}"))
-    return typer.echo(
-        f"added {record['name']} ({record['kid']}); its copy of the vault is in the folder"
-    )
+    done = f"added {record['name']} ({record['kid']}); its copy of the vault is in the folder"
+    if "joined_code" in record:  # a LAN guest: its person types this on the new computer
+        done += f"\nJoined code: {record['joined_code']}  Type it on {label}; it asks for it now."
+    return typer.echo(done)
 
 
 @devices_app.command("join")

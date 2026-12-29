@@ -6,6 +6,7 @@ fixed port. The same flow across two processes and the commands is in
 tests/test_sync_lan_two_process.py."""
 
 import contextlib
+import io
 import json
 import threading
 import time
@@ -15,6 +16,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pytest
+import typer
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from test_devicekeys import Device
 
@@ -202,3 +204,131 @@ def test_a_second_guest_is_refused_while_one_is_pairing(lan):
     finally:
         first.ch.close()
     assert not list(lan.folder.glob("pending/*"))
+
+
+# ---- the joined code (M1, 29 Dec): the guest joins only on what the real first computer shows ----
+
+
+def test_the_first_computer_shows_the_joined_code_the_guest_derives_for_itself(lan):
+    asked = ask(lan)
+    kid = asked["entry"]["kid"]
+    record = pairing.approve(lan.vault, lan.folder, kid, asked["code"])
+    assert len(asked["joined"]) == 6 and asked["joined"].isdigit()
+    assert record["joined_code"] == asked["joined"]
+    with lan.acting(lan.dev_c):
+        mine = pairing.joined_code(
+            asked["code"],
+            dk.own_sign_key().public_key().public_bytes_raw(),
+            dk.own_seal_pub(),
+            lan.me,
+        )
+    assert mine == asked["joined"]
+
+
+class Person:
+    """The person at the two screens of `_pair_lan`: a thread plays the first computer, approving
+    the guest of the session at once (`approve=True`), and `answers(n, joined)` is what they type
+    for the n-th joined-code prompt (`joined`: what the first computer showed, or None)."""
+
+    def __init__(self, lan, monkeypatch, answers, *, approve=True):
+        from keepfold.cli import devices as cli_devices
+
+        self.lan, self.answers, self.prompts, self.joined = lan, answers, 0, None
+        monkeypatch.setattr(cli_devices, "LAN_POLL", 0.2)
+        monkeypatch.setattr(cli_devices.typer, "prompt", self.prompt)
+        lan.server.open_pair_window()
+        self.helper = threading.Thread(target=self.host, args=(approve,), daemon=True)
+        self.helper.start()
+
+    def host(self, approve):
+        for _ in range(200):
+            if self.lan.server.guest_codes:
+                break
+            time.sleep(0.05)
+        kid, code = next(iter(self.lan.server.guest_codes.items()))
+        for _ in range(100 if approve else 0):  # the entry reaches the relay when the guest is done
+            try:
+                self.joined = pairing.approve(self.lan.vault, self.lan.folder, kid, code)[
+                    "joined_code"
+                ]
+                break
+            except VaultError:
+                time.sleep(0.05)
+
+    def prompt(self, *a, **kw):
+        self.prompts += 1
+        typed = self.answers(self.prompts, self.joined)
+        if typed is None:
+            raise typer.Abort
+        return typed
+
+    def pair(self, into):
+        from keepfold.cli import devices as cli_devices
+
+        with self.lan.acting(self.lan.dev_c):
+            try:
+                cli_devices._pair_lan(f"127.0.0.1:{self.lan.server.port}", into, "Phone", 60)  # noqa: SLF001
+            finally:
+                self.helper.join(30)
+
+
+def test_a_host_that_approves_at_once_cannot_make_the_guest_join_without_the_real_code(
+    lan, monkeypatch
+):
+    """The spoofer approves whatever asks, but the person has no joined code to type: it is shown
+    on their real first computer only, so every guess is wrong and nothing is restored."""
+    into = lan.tmp / "vaultC"
+    who = Person(lan, monkeypatch, lambda n, joined: other(joined))
+    with pytest.raises(VaultError, match="did not join"):
+        who.pair(into)
+    assert who.prompts == pairing.MAX_TRIES  # every wrong code counted; then it stops
+    assert not into.exists() and not (lan.tmp / "relayC").exists()
+
+
+def test_a_wrong_joined_code_counts_and_the_right_one_joins(lan, monkeypatch):
+    into = lan.tmp / "vaultC"
+    who = Person(lan, monkeypatch, lambda n, joined: other(joined) if n < 3 else joined)
+    who.pair(into)
+    assert who.prompts == 3
+    assert kids(Vault(into)) == kids(lan.vault)
+
+
+def test_the_tries_for_the_joined_code_run_out_even_if_a_later_one_would_be_right(lan, monkeypatch):
+    into = lan.tmp / "vaultC"
+    n_ok = pairing.MAX_TRIES + 1
+    who = Person(lan, monkeypatch, lambda n, joined: joined if n == n_ok else other(joined))
+    with pytest.raises(VaultError):
+        who.pair(into)
+    assert who.prompts == pairing.MAX_TRIES and not into.exists()
+
+
+def test_without_a_terminal_the_guest_refuses_to_join(lan, monkeypatch):
+    into = lan.tmp / "vaultC"
+    who = Person(lan, monkeypatch, lambda n, joined: None)  # nobody to type: the prompt aborts
+    with pytest.raises(typer.Abort):
+        who.pair(into)
+    assert not into.exists()
+
+
+def test_the_real_prompt_with_no_input_is_an_abort_too(lan, monkeypatch):
+    from keepfold.cli import devices as cli_devices
+
+    into = lan.tmp / "vaultC"
+    real_prompt = typer.prompt
+    who = Person(lan, monkeypatch, lambda n, joined: None)
+    monkeypatch.setattr(cli_devices.typer, "prompt", real_prompt)  # click's own, on an empty stdin
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    with pytest.raises(typer.Abort):
+        who.pair(into)
+    assert not into.exists()
+
+
+def test_pair_lan_refuses_under_local_model_only(lan, monkeypatch):
+    from keepfold.cli import devices as cli_devices
+
+    monkeypatch.setattr("keepfold.taint.local_model_only", lambda cfg=None: True)
+    with lan.acting(lan.dev_c), pytest.raises(VaultError, match="Local model only"):
+        cli_devices._pair_lan(  # noqa: SLF001
+            f"127.0.0.1:{lan.server.port}", lan.tmp / "vaultC", "Phone", 1
+        )
+    assert not lan.server.guest_codes

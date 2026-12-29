@@ -265,19 +265,15 @@ def _guest_identity(key: Ed25519PrivateKey, seal_pub: bytes) -> _Identity:
 
 def _peer_key(ident: _Identity, mode: int, kid: bytes, pub: bytes | None) -> bytes:
     """The raw sign key to verify a peer's signature with, after the list checks. Mode 0: the
-    key the list holds for a live kid. Mode 1: the key the peer sent, which must hash to its kid
-    (and match the list's key if the list knows the kid); a revoked kid is never accepted. A
-    guest's own `ident` has an empty list, so only the hash is checked there."""
+    key the list holds for a live kid, our own too (`_reflected` calls a peer a reflection only
+    once its signature verified, so a stranger claiming our kid fails). Mode 1: the key the peer
+    sent, which must hash to its kid (and match the list's key if the list knows the kid); a
+    revoked kid is never accepted. A guest's own `ident` has an empty list, so only the hash is
+    checked there."""
     if not _KID.fullmatch(kid):
         raise ChannelError("handshake")
     name = kid.decode("ascii")
-    if name == ident.kid:
-        if mode == SYNC:  # a reflection only if the signature verifies with our own listed key:
-            own = ident.live.get(name)  # the caller raises "self" after `_verify` (`_reflected`)
-            if own is None:
-                raise ChannelError("handshake")
-            return own
-        # mode 1: a reflection only with our own key; another key claiming us is refused
+    if name == ident.kid and mode != SYNC:  # mode 1: a reflection only with our own key
         raise ChannelError("self" if pub is not None and dk.kid_of(pub) == name else "handshake")
     if name in ident.revoked:
         raise ChannelError("revoked")
