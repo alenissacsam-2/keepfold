@@ -487,7 +487,7 @@ def test_under_reduced_motion_a_save_pulses_nothing_flies_nothing_and_no_animati
             ),
             # the eyes are happy for 1 s, then rest
             until(f"{EYES} === 'idle'", 3000),
-            click("#st-confirm"),
+            click("#st-confirm", "!!document.querySelector('#confirm-ok')"),
             until("!!document.querySelector('#confirm-ok')"),
             wait(800),
             click("#confirm-ok"),
