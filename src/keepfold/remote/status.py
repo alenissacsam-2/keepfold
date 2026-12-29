@@ -61,17 +61,19 @@ def _path() -> Path:
     return remote_json_path()
 
 
-def _server(cfg: Remote) -> tuple[dict, dict | None, int]:
-    """(the `server` block, the error or None, ms) from one `keepfold status --json`."""
+def probe(cfg: Remote, cap_s: float | None = None) -> tuple[dict, dict | None, int]:
+    """(the `server` block, the error or None, ms) from one `keepfold status --json`, over ssh
+    for at most `cap_s` seconds (default join.PROBE_S, read at the call; the shell passes less)."""
+    cap_s = join.PROBE_S if cap_s is None else cap_s
     vault = ["--vault", cfg.vault] if cfg.vault else []
     start = time.monotonic()
-    res = transport.run(cfg, [cfg.keepfold_path, "status", "--json", *vault], None, join.PROBE_S)
+    res = transport.run(cfg, [cfg.keepfold_path, "status", "--json", *vault], None, cap_s)
     ms = _ms(start)
     cls = transport.classify(res.code, res.stderr_tail, res.stdout[:200])
     if res.code == 3 and cls != "protocol":  # no vault there yet
         return {"vault_ok": False}, {"class": "no_vault", "line": join.NO_VAULT}, ms
     if cls != "ok":
-        err = _error(cls, cfg, code=res.code, tail=res.stderr_tail, seconds=join.PROBE_S)
+        err = _error(cls, cfg, code=res.code, tail=res.stderr_tail, seconds=cap_s)
         return {}, err, ms
     try:
         data = json.loads(res.stdout.decode("utf-8"))
@@ -158,7 +160,7 @@ def collect() -> dict:
     if block["error"]:
         out["error"] = {"class": "config", "line": block["error"]}
     if cfg is not None:
-        server, out["error"], out["rtt_ms"] = _server(cfg)
+        server, out["error"], out["rtt_ms"] = probe(cfg)
         out |= {"server": server, "reachable": out["error"] is None or "vault_ok" in server}
         if server.get("version"):
             info = {"version": server["version"], "remote_protocol": server["remote_protocol"]}

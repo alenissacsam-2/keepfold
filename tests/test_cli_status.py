@@ -93,3 +93,19 @@ def test_the_remote_keys_with_injected_probes(vault, monkeypatch):
 def test_version_json_has_remote_protocol():
     r = runner.invoke(app, ["version", "--json"])
     assert json.loads(r.stdout)["remote_protocol"] == 1
+
+
+def test_brain_state_is_what_status_prints(vault):
+    import os
+
+    from keepfold import brain_proto
+
+    assert brain_proto.state(vault) == {"running": False, "pid": None} == _status(vault)["brain"]
+    files = brain_proto.paths(brain_proto.vault_key(vault))
+    files.json.parent.mkdir(parents=True, exist_ok=True)
+    files.json.write_text(json.dumps({"v": 2, "pid": os.getpid()}), encoding="utf-8")
+    live = {"running": True, "pid": os.getpid()}
+    assert brain_proto.state(vault) == live == _status(vault)["brain"]
+    files.json.write_text("not json", encoding="utf-8")  # a damaged file reads as off
+    assert brain_proto.state(vault) == {"running": False, "pid": None}
+    assert brain_proto.state(str(vault.parent / "other")) == {"running": False, "pid": None}

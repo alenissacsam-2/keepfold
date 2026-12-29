@@ -190,11 +190,13 @@ forbidden_modules = [
     "keepfold.brain_mcp",
     "keepfold.mcp_proxy",
     "keepfold.mcp_adapter",
+    "keepfold.tui",
 ]
 ignore_imports = [
     # the interfaces may import anything, each other included
     "keepfold.cli -> keepfold.**",
     "keepfold.cli.** -> keepfold.**",
+    "keepfold.tui.** -> keepfold.**",
     "keepfold.entry -> keepfold.**",
     "keepfold.app.** -> keepfold.**",
     "keepfold.mcp_server -> keepfold.**",
