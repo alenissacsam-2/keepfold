@@ -110,6 +110,9 @@ def test_the_network_tab_looks_lists_joins_compares_the_code_and_types_the_joine
                 ev("document.querySelector('#dv-join-net .dv-code').textContent"),
                 ev("document.querySelector('#dv-join-net .dv-code').getAttribute('aria-label')"),
                 ev("document.querySelector('#dv-join-net').textContent"),
+                wt(
+                    "document.activeElement && document.activeElement.id === 'dv-join-net'", 3000
+                ),  # the panel takes focus a frame after it appears
                 ev("document.activeElement && document.activeElement.id"),
                 ev("!document.querySelector('#dv-joined')"),
                 # the first computer approved: the joined-code field appears and takes focus

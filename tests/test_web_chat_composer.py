@@ -339,8 +339,17 @@ def test_delete_all_chats_holds_to_confirm_then_toasts_the_count_and_clears_the_
         "label",
         "[...document.querySelectorAll('.pop .k-hold')].map((b) => b.textContent.trim())",
     )
+    # a person presses once the button is scrolled to, under the pointer, and the popover has settled its focus: wait for all (a toast or a late move of the popup can cover the button on a slow runner)
+    pressable = (
+        "(() => { const h = document.querySelector('.pop .k-hold'); if (!h) return false; h.scrollIntoView({ block: 'center' }); const b = h.getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); "
+        "return !!e && h.contains(e) && document.querySelector('.pop').contains(document.activeElement); })()"
+    )
     r.do(
+        until(pressable, 8000),
         {"op": "down", "sel": ".pop .k-hold"},
+        until(
+            "document.querySelector('.pop .k-hold').dataset.phase !== 'idle'", 3000
+        ),  # the press started the fill
         until(LOGCALLS % "/api/chat/delete" + ".length > 0", 8000),
         {"op": "up"},
         wait(600),

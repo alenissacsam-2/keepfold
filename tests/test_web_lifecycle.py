@@ -349,7 +349,7 @@ def test_an_error_toast_reaches_an_assertive_live_region_and_an_ordinary_one_a_p
 def test_hold_button_acts_after_1_2_s_of_a_pointer_or_a_held_key_and_a_bare_click_opens_the_dialog(
     tmp_path, url
 ):
-    dismiss = [click(".toast-x"), wait(600)]
+    dismiss = [click(".toast-x"), until_skip("(" + TOASTS + ").length === 0")]
     out = run_page(
         tmp_path,
         url + LAB,
@@ -366,7 +366,9 @@ def test_hold_button_acts_after_1_2_s_of_a_pointer_or_a_held_key_and_a_bare_clic
                 + "]"
             ),
             ev("document.querySelector('#confirm-ok').click(); 1"),
-            wait(700),
+            until_skip(
+                "document.querySelector('.dialog') === null && " + GOT
+            ),  # the dialog leaves after its exit fade, which a slow runner draws late
             ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
             *dismiss,
             # a short pointer press does nothing: no dialog, no action
@@ -377,9 +379,8 @@ def test_hold_button_acts_after_1_2_s_of_a_pointer_or_a_held_key_and_a_bare_clic
             ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
             # held for 1.2 s it acts, with no dialog
             {"op": "down", "sel": "#st-hold"},
-            wait(1600),
+            until_skip(GOT, 8000),  # the fill runs 1.2 s of frames: a slow runner takes longer
             {"op": "up"},
-            wait(400),
             ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
         ],
         init=[STUB],

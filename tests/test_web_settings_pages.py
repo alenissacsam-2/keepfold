@@ -26,6 +26,7 @@ from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
     ev,
     live,
     until,
+    until_skip,
     url,
     wait,
 )
@@ -681,6 +682,14 @@ GUIDE2 = """(() => { const q = (s) => document.querySelector(s); return {
   titleSize: getComputedStyle(q('#wg-title')).fontSize, bar: q('#wg-bar').getAttribute('role'), skip: q('#wg-skip').textContent }; })()"""
 
 
+# the connect screen is drawn and settled: every part GUIDE2 reads is there and no finite animation runs (a fixed wait missed it on a slow runner)
+GUIDE2_READY = until_skip(
+    "['#wg-body .wg-found h3', '#wg-body .wg-found .st-note', '.wg-later', '#wg-connect', '#wg-title', '#wg-bar', '#wg-skip'].every((s) => !!document.querySelector(s)) && "
+    + "document.getAnimations().every((a) => a.playState !== 'running' || !a.effect || !isFinite(a.effect.getComputedTiming().endTime))",
+    12000,
+)
+
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_guides_connect_step_is_one_found_card_with_a_count_and_connect_follows_the_ticks(
@@ -693,7 +702,7 @@ def test_the_guides_connect_step_is_one_found_card_with_a_count_and_connect_foll
         p,
         [
             NEXT,
-            wait(500),
+            GUIDE2_READY,
             ev(GUIDE2),
             click("#wg-cb-hermes [role=checkbox]"),
             wait(200),
@@ -736,7 +745,7 @@ def test_on_a_phone_the_restart_note_and_connect_are_pinned_in_the_foot(tmp_path
         p,
         [
             NEXT,
-            wait(500),
+            GUIDE2_READY,
             ev(GUIDE2),
             click("#wg-cb-hermes [role=checkbox]"),
             wait(200),

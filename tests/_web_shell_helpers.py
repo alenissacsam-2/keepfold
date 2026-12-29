@@ -103,8 +103,9 @@ ANIMS_DONE = "document.getAnimations().every((a) => a.playState !== 'running' ||
 MOVING = "document.getAnimations().filter((a) => !a.effect || !a.effect.getKeyframes().every((k) => Object.keys(k).every((p) => /^(offset|easing|composite|computedOffset|opacity|fill|stroke|color|[a-zA-Z]*Color)$/.test(p))))"
 
 
-def click(sel: str) -> dict:
-    return {"op": "click", "sel": sel}
+def click(sel: str, until: str | None = None) -> dict:
+    """A click. `until` (js): what the click should make true (a dialog open); a press that did not land is made again, up to 3 times."""
+    return {"op": "click", "sel": sel} | ({"until": until} if until else {})
 
 
 def key(k: str, code: str | None = None, vk: int = 0) -> dict:
