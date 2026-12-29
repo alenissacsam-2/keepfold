@@ -18,6 +18,7 @@ STRINGS = {
     "scope.local": "on this computer only",
     "scope.hub": "on the hub",
     "hint.commands": "commands",
+    "hint.palette": "palette",
     "hint.keys": "keys",
     "hint.quit": "quit",
     "input.placeholder": "Ask your memory, or type / for commands",
@@ -118,6 +119,7 @@ STRINGS = {
     "keys.fkeys": "jump to a page",
     "keys.pagenav": "prev / next page",
     "keys.slash": "slash commands",
+    "keys.palette": "command palette",
     "keys.this": "this list",
     "keys.enter": "run or search",
     "keys.tab": "complete a command",
@@ -289,6 +291,12 @@ STRINGS = {
     "hub.none.step2": "Install Keepfold there the same way you did here; it needs ssh access.",
     "hub.none.step3": "Here, run  keepfold remote join <host>",
     "hub.none.foot": "Until then your vault stays on this computer. Nothing is uploaded.",
+    # --- command palette (Ctrl+K) ---
+    "palette.placeholder": "Jump to a page or run a command",
+    "palette.hint": "\u2191\u2193 move   enter go   esc close",
+    "palette.none": "Nothing matches",
+    "palette.kind.page": "page",
+    "palette.kind.command": "command",
 }
 
 

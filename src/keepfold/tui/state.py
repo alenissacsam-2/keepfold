@@ -55,6 +55,7 @@ class Shell:
         self.history_pos: int | None = None
         self.log: list[Entry] = []
         self.overlay: str | None = None
+        self.pal: dict[str, Any] = {"q": "", "sel": 0}  # the Ctrl+K palette: query, row
         self.toast: tuple[str, float] | None = None
         self.actions: list[commands.Suspend] = []
         self.size = (80, 24)
@@ -255,12 +256,14 @@ class Shell:
         if key == "C-C":
             return commands.QUIT
         if self.overlay:
-            overlays.handle(self, key, now)
-        elif key in F_KEYS:
+            return overlays.handle(self, key, now)
+        if key in F_KEYS:
             self.goto(F_KEYS[key], now)
         elif key in ("C-LEFT", "C-RIGHT"):
             step = 1 if key == "C-RIGHT" else -1
             self.goto(ORDER[(ORDER.index(self.page) + step) % len(ORDER)], now)
+        elif key == "C-K":
+            overlays.open_palette(self)
         elif self.text.startswith("/") or not PAGES[self.page].keys(self, key, now):
             return self.input_key(key, now)
         return None

@@ -207,7 +207,7 @@ def test_help_opens_the_keys_overlay_and_escape_closes_it(shown, built):
     _code, _fake, driver = run_shell(shown, built, [typed("/help"), ["ESC"], []])
     assert "Keys" in driver.frames[1] and "esc to close" in driver.frames[1]
     assert "F1 - F6" in driver.frames[1]
-    assert "ctrl+k" not in driver.frames[1]  # the palette is not built yet
+    assert "command palette" in driver.frames[1]  # the keys list names Ctrl+K
     assert "esc to close" not in driver.frames[2]
 
 

@@ -1,0 +1,34 @@
+ ◆ KEEPFOLD                                                                                        ○ brain off   09:41
+  Home   Today   Search   Brain   Hub ○   Settings
+──━━━━──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+                ▄▄▀▀▀▀     Good morning.                        Due today                                          –
+           ▄▀▀▀▀▀▀▀▀▄      Yo╭────────────────────────────────────────────────────────────╮
+      ▄▄▄▄▄▄▀▀▀▀▀▀▀▀▀▀       │ ›  Jump to a page or run a command                         │
+      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     No│────────────────────────────────────────────────────────────│
+      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     /s│ ▸ Home                                               page  │
+      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀       │   Today                                              page  │
+      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀     ○ │   Search                                             page  │
+      ▄▀     ▀      ▀▄     ○ │   Brain                                              page  │
+      ▀      ▀       ▀     ○ │   Hub                                                page  │
+       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀        │   Settings                                           page  │
+                             │   /home                                           command  │
+                             │   /today                                          command  │
+    ─────────────────────────│   /study                                          command  │─────────────────────────
+    memory                   │   /search                                         command  │
+    /search    search memory │   /brain                                          command  │e joined hub
+    /recall    ask in place  │ ↑↓ move   enter go   esc close                             │ok and feel
+    /add       save a thought╰────────────────────────────────────────────────────────────╯ery key
+
+
+
+
+
+
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ ›  Ask your memory, or type / for commands                                                                         │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+   / commands   ctrl+k palette   ? keys   ctrl+c quit                                           on this computer only

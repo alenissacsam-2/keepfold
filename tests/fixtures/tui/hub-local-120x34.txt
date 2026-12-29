@@ -31,4 +31,4 @@
  │ ›  Ask your memory, or type / for commands                                                                         │
  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-   / commands   ? keys   ctrl+c quit                                                            on this computer only
+   / commands   ctrl+k palette   ? keys   ctrl+c quit                                           on this computer only

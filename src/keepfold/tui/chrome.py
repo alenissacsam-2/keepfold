@@ -29,7 +29,12 @@ from keepfold.tui.widgets import highlight, hint_row
 
 MIN_W, MIN_H = 60, 20
 MAX_CONTENT_W = 140
-GLOBAL_HINTS = [("/", "hint.commands"), ("?", "hint.keys"), ("ctrl+c", "hint.quit")]
+GLOBAL_HINTS = [
+    ("/", "hint.commands"),
+    ("ctrl+k", "hint.palette"),
+    ("?", "hint.keys"),
+    ("ctrl+c", "hint.quit"),
+]
 POPUP_ROWS, POPUP_W = 7, 58
 CARET_HZ = 1.9
 
