@@ -37,7 +37,8 @@ Inputs beyond the question:
 answer): their matching chunks lead (at most askfile.LEAD) and the vault's passages fill the
 rest (none without the search model). A file is read only by a local runner: with none (or a
 refused setting) the answer is the askfile.SHOWN best passages under askfile.NO_MODEL (with
-askfile.LOCAL_ONLY first, once, when Chat's model is a cloud one), saved as their labels only,
+askfile.LOCAL_ONLY first, once, when `askfile.cloud_set` finds a cloud-named localllm model,
+which localllm refuses so there is no runner), saved as their labels only,
 never the file's text.
 
 `pages`: ids picked with "#", read as `picked_pages` reads them (an id Chat may not read now is
