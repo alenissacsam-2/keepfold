@@ -46,6 +46,10 @@ def OFF(sel):
 OVERLAY_SAVED = "(() => { const c = window.__calls; const i = c.lastIndexOf('POST /api/devices/lan/overlay'); return i >= 0 && c.slice(i).includes('GET /api/devices'); })()"
 
 
+# The box flips at once (before its POST lands), so "saved" means a GET /api/devices after the last POST to discover.
+DISCOVER_SAVED = "(() => { const c = window.__calls; const i = c.lastIndexOf('POST /api/devices/lan/discover'); return i >= 0 && c.slice(i).includes('GET /api/devices'); })()"
+
+
 def STATE(row):
     return f"document.querySelector('#{row} .k-state').textContent"
 
@@ -229,9 +233,13 @@ def test_the_discover_tick_box_turns_looking_off_and_on_while_the_switch_is_off(
                 ev("document.querySelector('#dv-lan-discover').textContent"),
                 click(box),
                 until(f"{CHECKED(box)} === 'true'", 10000),
-                until("window.__calls.includes('POST /api/devices/lan/discover')", 5000),
+                until(DISCOVER_SAVED, 10000),
                 click(box),
                 until(f"{CHECKED(box)} === 'false'", 10000),
+                until(
+                    f"window.__calls.filter((x) => x === 'POST /api/devices/lan/discover').length === 2 && {DISCOVER_SAVED}",
+                    10000,
+                ),
             ],
             init=[STUB],
         )
