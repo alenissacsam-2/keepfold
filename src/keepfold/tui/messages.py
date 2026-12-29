@@ -8,6 +8,13 @@ Values that come from the vault (titles, hub names) are passed in as values and 
 
 from __future__ import annotations
 
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from keepfold import i18n
+
 STRINGS = {
     # chrome
     "too_small": "Make the window a little bigger ({cols} x {rows})",
@@ -300,7 +307,36 @@ STRINGS = {
 }
 
 
+_SLOT = re.compile(r"\{([A-Za-z]+)\}")
+
+
+@lru_cache(maxsize=16)
+def _table(path: Path, stamp: int) -> dict[str, str]:
+    """A language's shell strings from its file under assets/i18n/tui; {} when it is missing."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {k: v for k, v in data.items() if k != "@meta" and isinstance(v, str)}
+
+
 def say(key: str, **values: object) -> str:
-    """The English text for `key`, with `{name}` slots filled from `values`."""
+    """The text for `key` in the current language, with `{name}` slots filled from `values`.
+
+    Falls back to English when the language has no entry, or when its entry does not carry
+    exactly the English `{name}` slots (a translation must not drop or add one).
+    """
     text = STRINGS[key]
+    code = i18n.current()
+    if code != "en":
+        path = i18n.DIR / "tui" / f"{code}.json"
+        try:
+            stamp = path.stat().st_mtime_ns
+        except OSError:
+            stamp = 0
+        got = _table(path, stamp).get(key)
+        if got is not None and set(_SLOT.findall(got)) == set(_SLOT.findall(text)):
+            text = got
     return text.format(**values) if values else text
