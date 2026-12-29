@@ -15,7 +15,7 @@ from typing import Any
 
 from keepfold.tui import chrome, commands, jobs, overlays, transcript
 from keepfold.tui.boot import OK, Boot, Ctx
-from keepfold.tui.canvas import AMBER, FAINT, GREEN, VERM, Canvas
+from keepfold.tui.canvas import AMBER, FAINT, GREEN, VERM, Canvas, Style
 from keepfold.tui.cells import truncate
 from keepfold.tui.messages import say
 from keepfold.tui.pages import F_KEYS, ORDER, PAGES
@@ -40,6 +40,7 @@ class Shell:
         motion: str = "full",
         spawner: jobs.Spawner | None = None,
         version: str = "",
+        style: Style | None = None,
     ) -> None:
         """`ctx` is the boot's shared record (its fields fill in as the start-up steps finish,
         so the shell reads them as they are); `warm` is the model warm-up's own boot."""
@@ -56,6 +57,12 @@ class Shell:
         self.toast: tuple[str, float] | None = None
         self.actions: list[commands.Suspend] = []
         self.size = (80, 24)
+        # the Settings page: values and choices (None until it has read them), the selected row;
+        # `style` is how the loop writes cells (the page changes it, the loop applies it)
+        self.style = style
+        self.prefs: dict[str, str] | None = None
+        self.pref_options: dict[str, tuple[str, ...]] = {}
+        self.pref_sel = 0
 
     @property
     def root(self) -> Path | None:
@@ -148,6 +155,7 @@ class Shell:
     def goto(self, page: str, now: float) -> None:
         self.page = page
         self.text, self.cur, self.sel, self.history_pos = "", 0, 0, None
+        PAGES[page].enter(self, now)
 
     def set_text(self, text: str, now: float) -> None:
         self.text, self.cur, self.sel = text, len(text), 0

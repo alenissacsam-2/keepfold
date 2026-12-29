@@ -3,6 +3,7 @@ putting their own `Page` here (same name, label and F-key), nothing else changes
 
 from keepfold.tui.pages.base import Page, Stub
 from keepfold.tui.pages.home import Home
+from keepfold.tui.pages.settings import Settings
 
 PAGES: dict[str, Page] = {
     page.name: page
@@ -12,7 +13,7 @@ PAGES: dict[str, Page] = {
         Stub("search", "Search", "F3", "page.search"),
         Stub("brain", "Brain", "F4", "page.brain"),
         Stub("hub", "Hub", "F5", "page.hub"),
-        Stub("settings", "Settings", "F6", "page.settings"),
+        Settings(),
     )
 }
 ORDER = list(PAGES)

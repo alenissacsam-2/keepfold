@@ -5,6 +5,7 @@ A page names itself (`name`, `label`, `fkey`) and implements:
   draws its own greeting (Home);
 - `hints(shell)`: [(key, label)] shown on the right of the title row;
 - `placeholder(shell)`: the input box's empty text;
+- `enter(shell, now)`: called when the page is opened (optional);
 - `keys(shell, key, now)`: True when the page used the key (checked before the input box
   edits it, never while a slash command is being typed);
 - `draw(canvas, shell, grid, now)`: its content, top-aligned inside `grid`.
@@ -31,6 +32,9 @@ class Page:
 
     def placeholder(self, shell) -> str:
         return say("input.placeholder")
+
+    def enter(self, shell, now: float) -> None:
+        """The learner has just opened the page: start any read it needs (off the draw loop)."""
 
     def keys(self, shell, key: str, now: float) -> bool:
         return False
