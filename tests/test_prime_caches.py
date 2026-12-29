@@ -189,3 +189,52 @@ def test_a_big_index_leaves_the_garbage_collectors_walk_after_its_calls(root, mo
         assert gc.get_freeze_count() > before
     finally:
         gc.unfreeze()
+
+
+def test_fit_sizes_a_standing_line_once_and_keeps_its_answer(monkeypatch):
+    from keepfold.prime import budget
+
+    wrapped = []
+    real = budget._wrap
+    monkeypatch.setattr(budget, "_wrap", lambda i, t: (wrapped.append(t), real(i, t))[1])
+    budget._wrapped_len.cache_clear()
+    lines = [f"- [Style] line number {n} of the owner's standing text" for n in range(40)]
+    first = budget.fit(lines, "me", 600, 5000, "preference")
+    per_line = [t for t in wrapped if t in lines]
+    wrapped.clear()
+    assert budget.fit(lines, "me", 600, 5000, "preference") == first
+    assert [t for t in wrapped if t in lines] == []  # the second prime wraps no single line
+    assert len(per_line) == len(lines) and 0 < len(first) < len(lines)  # and the first did, once
+    assert first == lines[: len(first)]  # still the longest whole prefix that fits
+
+
+def test_a_kind_is_read_from_a_text_once():
+    from keepfold.toolkit import kinds
+
+    kinds.kinds_of.cache_clear()
+    got = kinds.kinds_of("review my security design")
+    assert kinds.kinds_of("review my security design") == got and got
+    assert kinds.kinds_of.cache_info().hits == 1
+
+
+def test_the_problem_notes_are_read_again_only_when_one_changes(root, monkeypatch):
+    from pathlib import Path
+
+    from keepfold.prime import attempt
+
+    for n, title in ((1, "Two Sum"), (2, "Valid Anagram")):
+        note(root, f"problems/lc-{n}.md", f"title: {title}\nstatus: todo\n", "body")
+    attempt._FRONTS.clear()
+    v, reads, real = Vault(root), [], Path.read_text
+    monkeypatch.setattr(
+        Path, "read_text", lambda p, *a, **k: (reads.append(p.name), real(p, *a, **k))[1]
+    )
+    assert attempt._best_problem(v, "help with valid anagram please") == "lc-2"
+    n = len(reads)
+    assert n >= 2
+    assert attempt._best_problem(v, "help with valid anagram please") == "lc-2"
+    assert len(reads) == n  # no problem note was opened the second time
+    note(root, "problems/lc-2.md", "title: Group Anagrams Now\nstatus: todo\n", "body")
+    assert attempt._best_problem(v, "help with valid anagram please") is None
+    assert attempt._best_problem(v, "help with group anagrams now") == "lc-2"
+    assert len(reads) == n + 1  # only the edited note was read again

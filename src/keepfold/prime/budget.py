@@ -7,6 +7,7 @@ that fit, and `more` names the call that reads what `fit` cut. Part of `keepfold
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 
 from keepfold.index import _wrap
@@ -67,6 +68,13 @@ def putter(parts: list[str], left: list[int]) -> Callable[..., None]:
     return put
 
 
+@functools.lru_cache(maxsize=2048)
+def _wrapped_len(id: str, line: str) -> int:
+    """`len(_wrap(id, line))`, kept: a prime sizes the same standing lines every call, and each
+    size is a pass of every secret rule over the line."""
+    return len(_wrap(id, line))
+
+
 def fit(lines: list[str], id: str, cap: int, left: int, what: str = "") -> list[str]:
     """`lines` minus the last ones until their wrapped block fits `cap` and `left`. With
     `what` (a MORE key) and lines cut, room is kept for the `more` line saying so."""
@@ -76,7 +84,7 @@ def fit(lines: list[str], id: str, cap: int, left: int, what: str = "") -> list[
     # exact `_wrap` confirms the pass that ends the loop, so the block never exceeds the room; a
     # secret or <private> span that crosses lines can only make the sum too big (a line fewer).
     base = len(_wrap(id, ""))
-    sizes = [len(_wrap(id, ln)) - base for ln in keep]
+    sizes = [_wrapped_len(id, ln) - base for ln in keep]
     total = sum(sizes) + max(len(keep) - 1, 0)  # the joining newlines
     while keep:
         room_left = min(cap, left) - 40 - room  # 40: room for the "## <head>\n" line

@@ -13,6 +13,7 @@ first); see `weights`. Pure functions; nothing here reads a file.
 
 from __future__ import annotations
 
+import functools
 import re
 
 NAME_WEIGHT, MIN_TAG, MAX_TAGS = 3, 3, 4
@@ -248,6 +249,7 @@ def weights(asked: tuple[str, ...]) -> dict[str, float]:
     return {k: 1.0 if plain or k not in MODIFIERS else 0.5 for k in asked}
 
 
+@functools.lru_cache(maxsize=1024)  # pure in the text; a prime asks it of every preference line
 def kinds_of(text: str) -> tuple[str, ...]:
     """The kinds `text` (a prompt, a question, a task line) asks for, in table order."""
     low = _decompound(_norm(text))

@@ -345,3 +345,94 @@ Kill rule applied: nothing was merged (the arm was never product code); the scri
 Limits: bm25 only (an embedder changes Related); fact coverage, not a model's answers; the loop
 bench has 20 prompts per split, so its bounds are wide and Core and Always stay inconclusive; the
 dry prime does not exercise chat-to-chat dedupe.
+
+## PRIMEPROF, 29 Dec 2026: where `keepfold_prime` spends 1 to 4 s on a real vault, and three caches
+
+L18 found a warm p50 of 2.5 s (topic prompts 4.3 s) on a copy of the owner's vault (7,067 pages,
+12,669 files: 297 problem notes, 150 preference lines, about 360 event files holding 5,000 events,
+many imported chats and browsing), against about 0.28 s on the synthetic 50k fixture. Method: a
+throwaway copy and a throwaway home (`Path.home` patched in the process; the owner's config and
+vault untouched), `Keepfold(Vault(copy)).keepfold_prime` through `_call` as L18 ran it, bytecode
+compiled first, a stdlib wall-clock sampler of the main thread (4 ms) plus per-stage timers, 5
+generic topic prompts and 5 small-talk prompts, 10 warm calls each. No vault text is quoted; the
+prompts were generic computer-science topics and greetings. Timings are from a shared PC under
+other load: indicative, and the ratios between lines are what to read.
+
+**The 10x is mostly the box and the method, not one defect.** Same script, same hour, same PC:
+
+| vault | warm topic p50 | warm small-talk p50 |
+|---|---|---|
+| synthetic rich, 7,000 pages (`gen_vault.py`) | 251 ms | 238 ms |
+| synthetic rich, 50,000 pages, 100,000 events | 817 ms | 777 ms |
+| the real copy, 7,067 pages, before | 1,045 to 1,680 ms | 735 to 950 ms |
+| the real copy, after the three caches | 570 to 820 ms | 450 to 640 ms |
+
+The 50k fixture is 3x its quiet-box figure here (`_call`, calls back to back, a loaded PC), so
+the real copy is 1.5 to 2x the fixture under equal conditions, and 4 to 6x a synthetic vault of its
+own size. What the real vault has more of than the fixture: problem notes, preference lines,
+browsing items, installed skills. The fixture has more events (45% of its warm time is the event
+scan; the real copy's 5,000 events are 7%).
+
+**Warm time, words rank, by stage (ms per call on the copy, a quieter round; the sum is the
+`_prime_select` time, 998 ms topic, 729 ms small talk):**
+
+| stage | topic | small talk | share of warm |
+|---|---|---|---|
+| `budget.fit` (12 calls a prime; two of them size 150 preference lines, one `_wrap` each) | 237 | 239 | 24 to 33% |
+| `toolkit.kinds.kinds_of` (708 calls per 10 primes; runs ~100 regexes per call) | 174 | n/a | 17% (topic only) |
+| `attempt.named_problem` (opens all 297 problem notes) | 101 | 91 | 10 to 12% |
+| browsing search (`put_visits`) | 97 to 141 | 87 | 9 to 12% |
+| `search` (recall, words) | 97 to 141 | 44 to 54 | 5 to 14% |
+| index refresh, event log views (9 a prime) | 68 + 63 | 50 + 55 | 14% |
+
+No stage dominates; the three first rows are pure recomputation of the same answer on every call.
+With the embedder on (the MCP tool's default: `prime.core` ranks preferences by meaning when the
+model is warm) each warm call also embeds the prompt and scores vectors, about +300 to +500 ms.
+
+**Cold and second call (the 50 s and 16.7 s of L18):**
+
+- The first call in a process is 8 to 12 s on this copy with a built index (43 s in the first run
+  here, when the vector fill and a cold file cache ran at once). Its parts are one-time loads, no
+  single one over 16%: the fold checkpoints rebuilt after a code change (15%), the first parse of
+  the event files (10%), the embedder's model init and ONNX session (16%), the vector store read
+  (6%), the module imports (13% in the 43 s run), the keyword and vector arms' first read of the
+  index.
+- The second call is 0.7 to 1.4 s with no embedder and 11 to 15 s with it: `prime.preferences.similarity`
+  embeds all 150 preference lines once per process (`_VECS` lives in memory only) on the first
+  prime that finds the embedder warm. Alone that is 2.3 s on this PC (150 lines, bge-small int8);
+  beside the background vector fill it takes 11 s because both want every core. The warm calls
+  after it embed only the prompt.
+- Neither is an index refresh or a chat archive scan: the copy's index was current, and no call
+  reads the chat archive.
+
+**Changed (three pure caches, output byte for byte the same):**
+
+- `prime/budget.py`: `fit` took the wrapped size of every line each call; `_wrapped_len` keeps it
+  (`lru_cache` 2048), so a standing line is redacted once. 237 to 5 ms a call.
+- `toolkit/kinds.py`: `kinds_of` is a pure function of the text, called once per preference line
+  by `taste.facts`, `questions` and `declines`; `lru_cache` 1024. 174 to about 0 ms after the first
+  sight of each line (179 distinct texts).
+- `prime/attempt.py`: `_best_problem` read every problem note's front matter each call; `_front`
+  keeps it per file keyed by (mtime_ns, size). 101 to 50 ms (the 297 `stat`s and the globs stay).
+
+Paired old and new, A B A B on the copy (the old tree from `git archive` on `PYTHONPATH`), words
+rank, mean of 10 warm calls, a busy box in round 1: topic 3,328 to 821 ms and 1,050 to 685 ms;
+small talk 1,706 to 633 ms and 764 to 557 ms. Tests in `tests/test_prime_caches.py` pin that a
+second `fit`, `kinds_of` and `_best_problem` call does no per-line wrap, regex pass or file read, and
+that an edited problem note is read again.
+
+**Not done, in order of gain:**
+
+1. Keep the preference line vectors on disk (as `toolkit-vec.json` does for skills), keyed by text
+   and model, or embed them in the warm-up thread: removes the 2 to 11 s second call per process.
+2. `put_visits` (`browse/items.py`: `_visible_items` builds the item list on every call, 90 to 140
+   ms) and the recall weights per chat page (`page_weights._chat_page`):
+   memoise per index generation.
+3. `EventLog.view` is taken 9 times a prime; one shared view would save 50 to 60 ms on a real vault
+   and 45% of the 50k fixture's warm time (`events._scan`, a stat of every event file).
+
+Limits: one vault, one run of each arm on a shared PC; the cProfile pass was dropped because on
+Python 3.14 it also counts the background threads, so percentages here come from the main-thread
+sampler and the stage timers; the stage times do not add up (nested stages are listed whole);
+`test_prime_working_set.py::test_lately_lines_equal_the_golden_expectations[violin schedule for this
+week]` fails the same way on main and is not from this change.
