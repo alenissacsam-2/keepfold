@@ -147,6 +147,9 @@ def _run_git(cmd: list[str], input: str | None = None) -> subprocess.CompletedPr
         return subprocess.run(
             cmd,
             input=input,
+            # An inherited stdin is the caller's pipe (an MCP or peer process blocked reading
+            # it): on Windows git then waits on that handle until the 60 s timeout.
+            **({"stdin": subprocess.DEVNULL} if input is None else {}),
             capture_output=True,
             encoding="utf-8",
             timeout=GIT_TIMEOUT_S,
