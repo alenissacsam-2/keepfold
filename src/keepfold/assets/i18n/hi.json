@@ -3500,7 +3500,20 @@
   "How to add this computer": "इस कंप्यूटर को कैसे जोड़ें",
   "On this network": "इस नेटवर्क पर",
   "Through a folder or drive": "फ़ोल्डर या ड्राइव से",
-  "On the first computer, open Devices and choose Open a pairing window. Then run this here:": "पहले कंप्यूटर पर डिवाइस खोलें और “जोड़ने की विंडो खोलें” चुनें। फिर इसे यहाँ चलाएँ:",
   "ampm::AM": "पूर्वाह्न",
-  "ampm::PM": "अपराह्न"
+  "ampm::PM": "अपराह्न",
+  "Connected to {name}. Check that this is the ID shown on the first computer.": "{name} से जुड़ गए। जाँच लें कि यह वही ID है जो पहले कंप्यूटर पर दिख रही है।",
+  "Connecting to the first computer…": "पहले कंप्यूटर से जुड़ रहे हैं…",
+  "Finish joining": "जुड़ना पूरा करें",
+  "It shows this second code once it has added this computer. Type it here to finish.": "इस कंप्यूटर को जोड़ लेने के बाद वह यह दूसरा कोड दिखाता है। पूरा करने के लिए इसे यहाँ लिखें।",
+  "Join {name}": "{name} से जुड़ें",
+  "Joined code shown on {name}": "{name} पर दिखा जुड़ने का कोड",
+  "Joined {name}": "{name} से जुड़ गए",
+  "Look for computers": "कंप्यूटर खोजें",
+  "Look for my other computers on this network": "इस नेटवर्क पर मेरे दूसरे कंप्यूटर खोजें",
+  "Looking for computers on this network was off, so Look turned it on. To turn it off, run keepfold sync lan discover off.": "इस नेटवर्क पर कंप्यूटर खोजना बंद था, इसलिए “कंप्यूटर खोजें” ने इसे चालू कर दिया। इसे बंद करने के लिए keepfold sync lan discover off चलाएँ।",
+  "No computer here has a pairing window open. Open one on your first computer: Devices > Open a pairing window.": "यहाँ किसी कंप्यूटर पर जोड़ने की विंडो खुली नहीं है। अपने पहले कंप्यूटर पर खोलें: डिवाइस > जोड़ने की विंडो खोलें।",
+  "On the first computer, open Devices and choose Open a pairing window. Then look for it here.": "पहले कंप्यूटर पर डिवाइस खोलें और “जोड़ने की विंडो खोलें” चुनें। फिर इसे यहाँ खोजें।",
+  "Start again": "फिर से शुरू करें",
+  "Waiting for {name} to add this computer.": "{name} के इस कंप्यूटर को जोड़ने का इंतज़ार है।"
 }

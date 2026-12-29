@@ -3499,7 +3499,20 @@
   "How to add this computer": "ഈ കമ്പ്യൂട്ടർ എങ്ങനെ ചേർക്കാം",
   "On this network": "ഈ നെറ്റ്‌വർക്കിൽ",
   "Through a folder or drive": "ഒരു ഫോൾഡറിലൂടെയോ ഡ്രൈവിലൂടെയോ",
-  "On the first computer, open Devices and choose Open a pairing window. Then run this here:": "ആദ്യത്തെ കമ്പ്യൂട്ടറിൽ ഉപകരണങ്ങൾ തുറന്ന് “ജോടിയാക്കൽ വിൻഡോ തുറക്കുക” തിരഞ്ഞെടുക്കുക. എന്നിട്ട് ഇത് ഇവിടെ പ്രവർത്തിപ്പിക്കുക:",
   "ampm::AM": "രാവിലെ",
-  "ampm::PM": "ഉച്ചയ്ക്ക് ശേഷം"
+  "ampm::PM": "ഉച്ചയ്ക്ക് ശേഷം",
+  "Connected to {name}. Check that this is the ID shown on the first computer.": "{name}-ലേക്ക് ബന്ധിപ്പിച്ചു. ആദ്യത്തെ കമ്പ്യൂട്ടറിൽ കാണിക്കുന്ന അതേ ID ആണോ ഇതെന്ന് പരിശോധിക്കുക.",
+  "Connecting to the first computer…": "ആദ്യത്തെ കമ്പ്യൂട്ടറിലേക്ക് ബന്ധിപ്പിക്കുന്നു…",
+  "Finish joining": "ചേരൽ പൂർത്തിയാക്കുക",
+  "It shows this second code once it has added this computer. Type it here to finish.": "ഈ കമ്പ്യൂട്ടറിനെ ചേർത്തതിനുശേഷം അത് ഈ രണ്ടാമത്തെ കോഡ് കാണിക്കും. പൂർത്തിയാക്കാൻ ഇവിടെ ടൈപ്പ് ചെയ്യുക.",
+  "Join {name}": "{name}-ൽ ചേരുക",
+  "Joined code shown on {name}": "{name}-ൽ കാണിച്ച ചേരൽ കോഡ്",
+  "Joined {name}": "{name}-ൽ ചേർന്നു",
+  "Look for computers": "കമ്പ്യൂട്ടറുകൾ തിരയുക",
+  "Look for my other computers on this network": "ഈ നെറ്റ്‌വർക്കിൽ എന്റെ മറ്റ് കമ്പ്യൂട്ടറുകൾ തിരയുക",
+  "Looking for computers on this network was off, so Look turned it on. To turn it off, run keepfold sync lan discover off.": "ഈ നെറ്റ്‌വർക്കിൽ കമ്പ്യൂട്ടറുകൾ തിരയുന്നത് ഓഫ് ആയിരുന്നു, അതിനാൽ “കമ്പ്യൂട്ടറുകൾ തിരയുക” അത് ഓണാക്കി. ഓഫാക്കാൻ keepfold sync lan discover off പ്രവർത്തിപ്പിക്കുക.",
+  "No computer here has a pairing window open. Open one on your first computer: Devices > Open a pairing window.": "ഇവിടെ ഒരു കമ്പ്യൂട്ടറിലും ജോടിയാക്കൽ വിൻഡോ തുറന്നിട്ടില്ല. നിങ്ങളുടെ ആദ്യത്തെ കമ്പ്യൂട്ടറിൽ തുറക്കുക: ഉപകരണങ്ങൾ > ജോടിയാക്കൽ വിൻഡോ തുറക്കുക.",
+  "On the first computer, open Devices and choose Open a pairing window. Then look for it here.": "ആദ്യത്തെ കമ്പ്യൂട്ടറിൽ ഉപകരണങ്ങൾ തുറന്ന് “ജോടിയാക്കൽ വിൻഡോ തുറക്കുക” തിരഞ്ഞെടുക്കുക. എന്നിട്ട് ഇവിടെ അത് തിരയുക.",
+  "Start again": "വീണ്ടും തുടങ്ങുക",
+  "Waiting for {name} to add this computer.": "ഈ കമ്പ്യൂട്ടറിനെ ചേർക്കാൻ {name}-നായി കാത്തിരിക്കുന്നു."
 }
