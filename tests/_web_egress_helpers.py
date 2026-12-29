@@ -71,16 +71,6 @@ def egress_rows(**kw) -> list[dict]:
             "last_run": RECENT,
         },
         {
-            "module": "cloudllm.py",
-            "dest": "your cloud model's address",
-            "what": "sends the text you ask it about",
-            "when": "only if you set a cloud model",
-            "loopback": False,
-            "switch": "cloudllm",
-            "on": False,
-            "last_run": None,
-        },
-        {
             "module": "semantic/model_load.py",
             "dest": "huggingface.co",
             "what": "downloads the search model once",
@@ -144,7 +134,7 @@ OPEN = [click("#local-badge"), until("!!document.querySelector('#egress')"), wai
 ESC = [key("Escape", "Escape", 27), wait(500)]
 
 
-def registry(on_update=True, on_cloud=False) -> list[dict]:
+def registry(on_update=True, on_phone=False) -> list[dict]:
     """The real REGISTRY's rows (what /api/egress sends), with the automatic ones set on or off."""
     rows = egress_mod.rows()
     for r in rows:
@@ -154,8 +144,8 @@ def registry(on_update=True, on_cloud=False) -> list[dict]:
             r["on"] = (
                 on_update
                 if r["module"] == "update.py"
-                else on_cloud
-                if r["module"] == "cloudllm.py"
+                else on_phone
+                if r["module"] == "bot/client.py"
                 else False
             )
         r["last_run"] = RECENT if r["module"] == "update.py" and on_update else None

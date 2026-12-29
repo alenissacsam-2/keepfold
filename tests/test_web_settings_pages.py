@@ -1004,7 +1004,7 @@ PRIMARY = (
 def test_each_settings_page_leads_with_at_most_one_primary(tmp_path, url, base):
     """T1: Setup's one primary is the current step's (the connect step here; the later steps' buttons are not primary). Connect has none
     at rest (Apply leads only while a box differs; the ledger's Connect and Copy for your agent are not primary). Browsing has none at
-    rest (the cloud form's Save leads only once a field changed)."""
+    rest."""
     out = spage(
         tmp_path, url, setup_init(two_apps(base, False), stub("/api/xray", xray())), [ev(PRIMARY)]
     )

@@ -11,7 +11,6 @@ import pytest
 from _web_browse_helpers import (
     CHAT2,
     CHROME,
-    CLOUD,
     COMET,
     FULL,
     HISTORY,
@@ -21,7 +20,6 @@ from _web_browse_helpers import (
     OPEN1,
     POSTS,
     READY_B,
-    RUN,
     SCANNED,
     SETTINGS,
     URLS,
@@ -394,7 +392,6 @@ HOT_VIEW = {
             {**COMET, **HOT},
         ],
     },
-    "cloud": {**CLOUD, **HOT, "runs": [{**RUN, **HOT}]},
     "login": {**LOGIN, **HOT},
 }
 

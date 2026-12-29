@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Input, Seg, State, Row as SettingsRow, Textarea } from '../kit';
 import { Button, Pre, Alert, Panel, Pick, Details } from '../settings/ui';
 import HistoryRows, { importTicked, type History } from '../HistoryRows';
-import { api, reopen } from '../api';
+import { api } from '../api';
 import { job, post } from '../actions';
 import { SavedMark, announceLater, confirmDialog, toast, useSaved } from '../feedback';
 import { LastAction } from '../lastaction';
@@ -22,16 +22,11 @@ type Settings = {
   available?: boolean; visible_to_claude?: boolean; private_mcp?: boolean; categories?: string[]; audience?: Record<string, string>;
   deny?: string[]; allow?: string[]; private?: string[]; auto_import_hours?: number;
 };
-type Cloud = {
-  cloud_processing?: boolean; provider?: string | null; model?: string | null; base_url?: string | null; api_key_env?: string | null;
-  key_set?: boolean; presets: string[]; runs: { ts?: string; provider?: string; model?: string; items?: number; chars?: number; skipped?: number }[];
-};
 type Login = { supported?: boolean; exists?: boolean; command?: string };
-type Data = { available?: boolean; settings?: Settings; last_processed?: string | null; login: Login; history?: History; cloud?: Cloud };
+type Data = { available?: boolean; settings?: Settings; last_processed?: string | null; login: Login; history?: History };
 
 const CATEGORY_NAMES: Record<string, string> = { adult: t('Adult'), health: t('Health'), money: t('Money and banking'), betting: t('Betting'), dating: t('Dating'), sexuality: t('Sexuality'), drugs: t('Drugs'), selfharm: t('Self-harm') };
 const AUDIENCE = [{ value: 'skip', label: t("Don't save") }, { value: 'local', label: t('Local AI only') }, { value: 'cloud', label: t('Cloud AI apps can read') }];
-const PROVIDERS: Record<string, string> = { openai: 'OpenAI', openrouter: 'OpenRouter', gemini: 'Google Gemini', anthropic: 'Anthropic', custom: t('Custom (OpenAI-compatible)') };
 const LOGIN_HINT = t('New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.');
 const reload = () => loadSection('browse');
 
@@ -302,116 +297,6 @@ function Kept({ refresh }: { refresh: unknown }) {
   );
 }
 
-// the steps for the computer this runs on; an unknown one gets all three
-function osSteps(name: string): { os: string; how: string; text: string }[] {
-  const ua = navigator.userAgent;
-  const all = [
-    { os: 'win', how: t('Windows: in PowerShell run this, then open a new terminal.'), text: `setx ${name} "your-key"` },
-    { os: 'mac', how: t('macOS: add this line to ~/.zshrc, then open a new terminal.'), text: `export ${name}="your-key"` },
-    { os: 'linux', how: t('Linux: add this line to ~/.profile, then log out and in.'), text: `export ${name}="your-key"` },
-  ];
-  const mine = /Windows/i.test(ua) ? 'win' : /Mac/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) ? 'linux' : '';
-  return mine ? all.filter((x) => x.os === mine) : all;
-}
-
-type CloudForm = { on: boolean; prov: string; model: string; base: string; env: string };
-const formOf = (c: Cloud): CloudForm => ({ on: c.cloud_processing === true, prov: c.provider || '', model: c.model || '', base: c.base_url || '', env: c.api_key_env || '' });
-
-// a text field of the cloud form: it saves when it loses focus with a change in it, and the Saved mark shows beside it
-function CloudText({ id, value, set, commit, ph }: { id: string; value: string; set: (v: string) => void; commit: () => Promise<boolean>; ph: string }) {
-  const [on, mark] = useSaved();
-  const box = useRef<HTMLSpanElement>(null);
-  return (
-    <>
-      <Input id={id} className="st-in bro-32" type="text" value={value} placeholder={ph} spellCheck={false} autoComplete="off"
-        onChange={(e) => set(e.target.value)} onBlur={async () => { if (await commit()) mark(box.current); }} />
-      <span ref={box}><SavedMark on={on} /></span>
-    </>
-  );
-}
-
-/* The cloud model applies like the rest of the page: the switch and the provider pick at once (the switch with Undo, and a yes first when it turns
-   on), a text field when it loses focus. Every post carries the whole form, built from what the server holds, so one field never writes another back old. */
-function CloudModel({ c }: { c: Cloud }) {
-  const [f, setF] = useState(() => formOf(c));
-  const kept = useRef(f); // what the server holds now
-  const line = useRef<Promise<unknown>>(Promise.resolve());
-  const [provMark, markProv] = useSaved();
-  const provBox = useRef<HTMLSpanElement>(null);
-  const send = (edit: (k: CloudForm) => CloudForm): Promise<boolean> => {
-    const run = line.current.then(async () => {
-      const n = edit(kept.current);
-      const r = await post('/api/browse/cloud', { cloud_processing: n.on, provider: n.prov, model: n.model.trim(), base_url: n.prov === 'custom' ? n.base.trim() : '', api_key_env: n.env.trim() });
-      if (!r) return false;
-      kept.current = n;
-      void reload();
-      return true;
-    });
-    line.current = run;
-    return run;
-  };
-  const flip = async (v: boolean) => {
-    const was = f.on;
-    const go = async () => {
-      if (!(await send((k) => ({ ...k, on: v })))) return false;
-      setF((x) => ({ ...x, on: v }));
-      toast(t('Saved.'), { kind: 'ok', action: [t('Undo'), () => { setF((x) => ({ ...x, on: was })); void send((k) => ({ ...k, on: was })); }] });
-      return true;
-    };
-    if (!v || was) return go();
-    confirmDialog({
-      title: t('Send browsing pages to a cloud model?'), ok: t('Send to the cloud model'), cancelFirst: true,
-      body: <p>{t('Pages of the categories set to Cloud AI apps can read go to the model you choose below, for short descriptions. Local AI only pages never leave this computer.')}</p>,
-      run: () => { void go(); },
-    });
-    return false;
-  };
-  const pick = async (v: string) => {
-    const was = f.prov;
-    setF((x) => ({ ...x, prov: v }));
-    if (await send((k) => ({ ...k, prov: v }))) markProv(provBox.current);
-    else setF((x) => ({ ...x, prov: was }));
-  };
-  const field = (k: 'model' | 'base' | 'env', id: string, ph: string) => (
-    <CloudText id={id} value={f[k]} ph={ph} set={(v) => setF((x) => ({ ...x, [k]: v }))}
-      commit={async () => (f[k].trim() === kept.current[k].trim() ? false : send((cur) => ({ ...cur, [k]: f[k] })))} />
-  );
-  const name = c.api_key_env || 'NAME';
-  return (
-    <>
-      <Panel title={t('Cloud model')} id="b-cloud" note={c.cloud_processing ? t('on') : t('off')}>
-        <SettingsRow id="c-on" label={t('Let a cloud model sort and summarise')}
-          detail={t('Sends short requests about your browsing pages to a cloud model that writes their descriptions.')}
-          check={{ switch: true, checked: f.on, onChange: flip }} />
-        <Details id="c-how">
-          <p>{t('Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests.')}</p>
-        </Details>
-        <SettingsRow label={t('Provider')}
-          actions={<><Pick id="c-provider" name={t('Provider')} value={f.prov} onChange={pick} groups={[{ items: [{ value: '', label: t('Choose a provider') }, ...[...c.presets, 'custom'].map((p) => ({ value: p, label: PROVIDERS[p] || p }))] }] } /><span ref={provBox}><SavedMark on={provMark} /></span></>} />
-        {f.prov === 'custom' && <SettingsRow label={<label htmlFor="c-base">{t('Base URL (https only)')}</label>} actions={field('base', 'c-base', t('e.g. {example}', { example: 'api.example.com/v1' }))} />}
-        <SettingsRow label={<label htmlFor="c-model">{t('Model')}</label>} actions={field('model', 'c-model', t('e.g. {example}', { example: 'gpt-4o-mini' }))} />
-        <SettingsRow label={<label htmlFor="c-env">{t('Name of the environment variable that holds your API key')}</label>}
-          detail={t('Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). {reopen}', { reopen: reopen() })}
-          actions={field('env', 'c-env', t('e.g. {example}', { example: 'OPENAI_API_KEY' }))} />
-        <SettingsRow id="c-key" state={<State s={c.key_set ? 'ok' : 'off'} word={c.key_set ? t('Set') : t('Not set')} />}
-          label={c.api_key_env ? (c.key_set ? t('{name} is set for this app.', { name: c.api_key_env }) : t('{name} is not set for this app.', { name: c.api_key_env })) : t('No variable named yet.')} />
-        {osSteps(name).map((x) => (
-          <div key={x.os} className="bro-step">
-            <p className="bro-help">{x.how}</p>
-            <Pre text={x.text} />
-          </div>
-        ))}
-      </Panel>
-      <Panel title={t('Recent cloud runs')} id="b-runs" note={t('counts only')}>
-        {c.runs.length ? (
-          <Table labelled cols={[{ key: 'ts', label: t('When') }, { key: 'provider', label: t('Provider') }, { key: 'model', label: t('Model') }, { key: 'items', label: t('Requests'), num: true }, { key: 'chars', label: t('Characters'), num: true }, { key: 'skipped', label: t('Skipped for a secret'), num: true }]}
-            rows={c.runs.map((r) => ({ ts: (r.ts || '').replace('T', ' ').replace('Z', ' UTC'), provider: r.provider ?? '', model: r.model ?? '', items: r.items ?? 0, chars: r.chars ?? 0, skipped: r.skipped ?? 0 }))} />
-        ) : <p className="pad soft">{t('No cloud runs yet.')}</p>}
-      </Panel>
-    </>
-  );
-}
-
 // browse.auto_import_hours: it saves on change; empty is not 0 (it never turns import off by accident)
 function AutoHours({ hours }: { hours: number }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -511,7 +396,6 @@ function Browse({ d }: { d: Data }) {
       <ImportStatus d={d} />
       {s.available !== false && <Privacy s={s} />}
       <Kept refresh={d} />
-      {d.cloud && <CloudModel c={d.cloud} />}
       <PastHistory d={d} />
       <Panel title={t('Receiver')} id="b-receiver">
         {login.supported && (

@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""Browsing in the real browser: the boards, the privacy form, cloud, receiver and import settings.
+"""Browsing in the real browser: the boards, the privacy form, receiver and import settings.
 Part 1 of 2; the shared setup is in _web_browse_helpers.py."""
 
 import json
@@ -94,8 +94,6 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
         "Privacy",
         "Domain lists",
         "Chats kept private",
-        "Cloud model",
-        "Recent cloud runs",
         "Past history",
         "Receiver",
         "Actions",
@@ -194,18 +192,16 @@ def test_a_line_that_is_not_a_domain_is_named_under_the_box_and_nothing_is_poste
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_each_row_keeps_to_one_sentence_and_how_this_works_opens_the_rest_and_no_config_key_shows(
-    tmp_path, url
-):
-    """U2-9 (a, d): Privacy and Cloud model say one sentence per row and keep the long explanation under a closed How this works line, which opens in
-    place; the config key cloudllm.max_items is nowhere on the page."""
+def test_each_row_keeps_to_one_sentence_and_how_this_works_opens_the_rest(tmp_path, url):
+    """U2-9 (a, d): Privacy says one sentence per row and keeps the long explanation under a closed How this works line, which opens in
+    place."""
     out = page(
         tmp_path,
         url,
         setup(FULL, LOCKED),
         [
             ev(
-                "[...document.querySelectorAll('#b-vis .kr-detail, #b-local .kr-detail, #c-on .kr-detail')].map((d) => d.textContent)"
+                "[...document.querySelectorAll('#b-vis .kr-detail, #b-local .kr-detail')].map((d) => d.textContent)"
             ),
             ev(
                 "[...document.querySelectorAll('.st-how .st-more')].map((b) => [b.textContent, b.getAttribute('aria-expanded'), b.closest('.st-panel').id])"
@@ -216,27 +212,17 @@ def test_each_row_keeps_to_one_sentence_and_how_this_works_opens_the_rest_and_no
             ev(
                 "[document.querySelector('#b-privacy .st-more').getAttribute('aria-expanded'), document.querySelectorAll('#b-how p').length, document.querySelector('#b-how p').textContent.slice(0, 32)]"
             ),
-            click("#b-cloud .st-how .st-more"),
-            wait(300),
-            ev("document.querySelector('#c-how').textContent"),
-            ev("document.querySelector('#s-browse').textContent.includes('cloudllm')"),
         ],
     )
     clean(out)
-    details, triggers, closed, opened, cloud, key = out["v"]
+    details, triggers, closed, opened = out["v"]
     assert details == [
         "Lets cloud AI apps such as Claude and ChatGPT read your browsing through Keepfold.",
         "Lets LM Studio search all your browsing, private pages included.",
-        "Sends short requests about your browsing pages to a cloud model that writes their descriptions.",
     ]
-    assert triggers == [
-        ["How this works", "false", "b-privacy"],
-        ["How this works", "false", "b-cloud"],
-    ]
+    assert triggers == [["How this works", "false", "b-privacy"]]
     assert closed is True
     assert opened == ["true", 3, "Off (the default): browsing goes"]
-    assert cloud.endswith("each run sends at most 500 requests.")
-    assert key is False
 
 
 @pytest.mark.slow
@@ -359,152 +345,6 @@ def test_privacy_undo_puts_the_old_value_back_and_a_refusal_says_why_and_reverts
         v[2] == "edited.example.net" and v[3] is True
     )  # the edit stays, with the reason in an error toast
     assert v[4] == "false"  # a refused switch goes back
-
-
-# ---- Cloud model: the switch refreshes the badge; provider and base URL; the key variable; one OS ----
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_cloud_switch_refreshes_the_header_badge_and_shows_the_base_url_only_for_custom(
-    tmp_path, url
-):
-    """test_egress_switches.py's page half: a saved post to /api/browse/cloud asks /api/egress again (the Local badge). The Base URL field shows only
-    for Custom; the server's https-only message is the toast. Nothing here has a Save button: the provider pick applies at once, a text field when it
-    loses focus, the switch after a yes (it sends pages to a cloud model). The body is today's, blank fields as ''."""
-    refuse = (
-        "(o) => JSON.parse(o.body).base_url.startsWith('http://')"
-        " ? {status: 400, json: {error: 'base_url must be https with a host'}} : {ok: true}"
-    )
-    init = setup(view(), LOCKED, fnstub("/api/browse/cloud", refuse))
-    out = page(
-        tmp_path,
-        url,
-        init,
-        [
-            ev("document.querySelector('#c-base') === null"),
-            ev(URLS + ".filter((u) => u === 'GET /api/egress').length"),
-            click("#c-provider"),
-            wt("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
-            ev("[...document.querySelectorAll('.k-pop-item')].map((i) => i.textContent)"),
-            click(".k-pop-item[data-opt=custom]"),
-            wt("!!document.querySelector('#c-base')"),
-            ev("document.querySelector('label[for=c-base]').textContent"),
-            typ("#c-base", "http://example.com"),
-            run(BLUR),
-            wt("(" + TOASTS + ").includes('base_url must be https with a host')"),
-            wait(300),
-            ev(URLS + ".filter((u) => u === 'GET /api/egress').length"),
-            typ("#c-base", "https://example.com/v1"),
-            run(BLUR),
-            wait(400),
-            ev(URLS + ".filter((u) => u === 'GET /api/egress').length"),
-            ev("document.querySelectorAll('#b-cloud button.k-btn[data-variant=primary]').length"),
-            click("#c-on [role=switch]"),
-            wt("!!document.querySelector('#confirm-ok')"),
-            ev("document.querySelector('.dialog-title').textContent"),
-            click("#confirm-ok"),
-            wt("(" + TOASTS + ").includes('Saved.')"),
-            wait(300),
-            ev(POSTS),
-        ],
-    )
-    clean(out)
-    v = out["v"]
-    assert v[0] is True
-    assert v[2] == [
-        "Choose a provider",
-        "OpenAI",
-        "OpenRouter",
-        "Google Gemini",
-        "Anthropic",
-        "Custom (OpenAI-compatible)",
-    ]
-    assert v[3] == "Base URL (https only)"
-    assert v[4] == v[1] + 1  # the provider pick saved; the refused base URL changed nothing
-    assert v[5] == v[1] + 2  # the saved base URL asks /api/egress again (the Local badge)
-    assert v[6] == 0  # no Save button, no primary
-    assert v[7] == "Send browsing pages to a cloud model?"
-    body = {
-        "cloud_processing": False,
-        "provider": "custom",
-        "model": "",
-        "base_url": "",
-        "api_key_env": "",
-    }
-    https = {**body, "base_url": "https://example.com/v1"}
-    assert [p[1] for p in v[8]] == [
-        body,
-        {**body, "base_url": "http://example.com"},
-        https,
-        {**https, "cloud_processing": True},
-    ]
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_key_variable_row_and_the_steps_for_this_computer_only(tmp_path, url):
-    """'Set' with the filled glyph or 'Not set' with the empty one, plus the sentence; one Pre with Copy for the computer this runs on."""
-    out = page(
-        tmp_path,
-        url,
-        setup(FULL, LOCKED),
-        [
-            ev(
-                "(() => { const r = document.querySelector('#c-key'); return [r.querySelector('.k-state').textContent, r.querySelector('.k-state svg circle:nth-of-type(2)') !== null, r.textContent]; })()"
-            ),
-            ev(
-                "[...document.querySelectorAll('#b-cloud .bro-step')].map((s) => [s.querySelector('.bro-help').textContent, s.querySelector('pre').textContent, !!s.querySelector('.st-code-copy button')])"
-            ),
-            ev("navigator.userAgent"),
-        ],
-    )
-    clean(out)
-    state, steps, ua = out["v"]
-    assert state[0] == "Set" and state[1] is True and "TEST_KEY is set for this app." in state[2]
-    assert len(steps) == 1
-    mine = "Windows" if "Windows" in ua else "macOS" if "Mac" in ua else "Linux"
-    assert steps[0][0].startswith(mine + ":") and "your-key" in steps[0][1] and steps[0][2] is True
-    if mine == "Windows":
-        assert steps[0][1] == 'setx TEST_KEY "your-key"'
-    out = page(
-        tmp_path,
-        url,
-        setup(view(), LOCKED),
-        [
-            ev("document.querySelector('#c-key').textContent"),
-            ev("document.querySelector('#c-key .k-state').textContent"),
-            ev("document.querySelector('#b-cloud .bro-step pre').textContent.includes('NAME')"),
-        ],
-    )
-    clean(out)
-    assert out["v"] == ["Not setNo variable named yet.", "Not set", True]
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_recent_cloud_runs_are_counts_in_a_table_and_empty_says_so(tmp_path, url):
-    out = page(
-        tmp_path,
-        url,
-        setup(FULL, LOCKED),
-        [
-            ev(
-                "[...document.querySelectorAll('#b-runs th')].map((h) => [h.textContent, h.getAttribute('scope')])"
-            ),
-            ev("[...document.querySelectorAll('#b-runs td')].map((c) => c.textContent)"),
-        ],
-    )
-    clean(out)
-    assert out["v"][0] == [
-        [t, "col"]
-        for t in ["When", "Provider", "Model", "Requests", "Characters", "Skipped for a secret"]
-    ]
-    assert out["v"][1] == ["2026-12-10 08:00:00 UTC", "openai", "gpt-x", "12", "3400", "1"]
-    out = page(
-        tmp_path, url, setup(view(), LOCKED), [ev("document.querySelector('#b-runs').textContent")]
-    )
-    assert "No cloud runs yet." in out["v"][0]
 
 
 # ---- Past history: the hours field, the profiles, the import ----
@@ -840,76 +680,13 @@ def test_every_button_sends_once_shows_busy_and_a_failure_is_an_error_toast(tmp_
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_cloud_key_help_is_for_this_computers_platform_and_no_text_says_windows_only(
-    tmp_path, url
-):
-    """(test_app_js.py::test_copy_hint_uses_cmd_on_mac): with navigator.userAgent stubbed, the help for setting the key variable names the
-    Linux file (~/.profile), the Mac one, or the Windows command, and a computer it cannot name gets all three; with no receiver for this
-    computer ({supported: false}) nothing says "Windows only"."""
-    helps = "[...document.querySelectorAll('#b-cloud .bro-step')].map((s) => [s.querySelector('.bro-help').textContent, s.querySelector('pre').textContent])"
-
-    def as_(
-        agent, platform
-    ):  # another computer from here on (CDP), then a redraw of the cloud board (typing in a field)
-        return [
-            {"op": "useragent", "ua": agent, "platform": platform, "skip": True},
-            typ("#c-model", platform[:3]),
-            ev(helps),
-        ]
-
+def test_with_no_receiver_for_this_computer_nothing_says_windows_only(tmp_path, url):
     out = page(
         tmp_path,
         url,
         setup(view(login={"supported": False}), LOCKED),
-        [
-            *as_(
-                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36",
-                "Linux x86_64",
-            ),
-            *as_(
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130.0 Safari/537.36",
-                "MacIntel",
-            ),
-            *as_(
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36",
-                "Win32",
-            ),
-            *as_("SomethingElse/1.0", "Other"),
-            ev("document.getElementById('s-browse').innerText"),
-        ],
+        [ev("document.getElementById('s-browse').innerText")],
     )
     clean(out)
-    linux, mac, win, other, text = out["v"]
-    assert linux == [
-        ["Linux: add this line to ~/.profile, then log out and in.", 'export NAME="your-key"']
-    ]
-    assert mac == [
-        ["macOS: add this line to ~/.zshrc, then open a new terminal.", 'export NAME="your-key"']
-    ]
-    assert win == [
-        ["Windows: in PowerShell run this, then open a new terminal.", 'setx NAME "your-key"']
-    ]
-    assert [h[0].split(":")[0] for h in other] == [
-        "Windows",
-        "macOS",
-        "Linux",
-    ]  # unknown: all three
+    text = out["v"][0]
     assert "Windows only" not in text and "Windows-only" not in text
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_cloud_model_fields_show_their_example_placeholders(tmp_path, url):
-    """(test_app.py::test_cloud_on_needs_provider_model_and_variable): the empty cloud fields hint at a model and a variable name."""
-    out = page(
-        tmp_path,
-        url,
-        setup(view(), LOCKED),
-        [
-            ev(
-                "['#c-model', '#c-env'].map((s) => [document.querySelector(s).value, document.querySelector(s).placeholder])"
-            )
-        ],
-    )
-    clean(out)
-    assert out["v"][0] == [["", "e.g. gpt-4o-mini"], ["", "e.g. OPENAI_API_KEY"]]

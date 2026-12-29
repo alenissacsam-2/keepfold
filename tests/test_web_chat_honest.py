@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """What Chat says about where things go, in a real headless browser (see _web_chat_helpers.py for the page stub):
-the two pills state the real setting (local model, cloud processing on, no model; the sources that are on), and
+the two pills state the real setting (local model, no model; the sources that are on), and
 "Nothing left this computer" shows only when the egress record, the one the "What can leave this computer" dialog
 reads, shows no automatic call after the question was sent."""
 
@@ -17,8 +17,7 @@ EGRESS_STUB = r"""
 (() => {
   const o = %s;
   window.__r['/api/egress'] = {apps: 0, rows: [
-    {module: 'update.py', dest: 'github.com', on: false, loopback: false, switch: 'app.update_check', last_run: null, what: 'w', when: 'w'},
-    {module: 'cloudllm.py', dest: 'your cloud model', on: !!o.cloud, loopback: false, switch: 'browse.cloud_processing', last_run: o.ran || null, what: 'w', when: 'w'},
+    {module: 'update.py', dest: 'github.com', on: false, loopback: false, switch: 'app.update_check', last_run: o.ran || null, what: 'w', when: 'w'},
     {module: 'localllm.py', dest: 'localhost', on: null, loopback: true, switch: null, last_run: null, what: 'w', when: 'w'},
   ]};
 })();
@@ -41,11 +40,6 @@ def test_the_pills_say_a_local_model_and_the_sources_that_are_on(tmp_path, url):
         "Local model, on this computer",
         "Notes and saved chats",
     ]
-
-
-def test_the_model_pill_says_so_when_cloud_processing_is_on(tmp_path, url):
-    p = pills(tmp_path, url, egress(cloud=True))
-    assert p[0] == "Local model, plus cloud processing for browsing"
 
 
 def test_the_model_pill_never_claims_a_local_model_that_is_missing(tmp_path, url):
@@ -71,7 +65,7 @@ def test_nothing_left_this_computer_shows_when_no_call_ran_after_the_question(tm
 @SLOW
 @GROUP
 def test_nothing_left_this_computer_is_absent_after_an_egress(tmp_path, url):
-    assert answered(tmp_path, url, egress(cloud=True, ran="2999-01-01T00:00:00Z")) is False
+    assert answered(tmp_path, url, egress(ran="2999-01-01T00:00:00Z")) is False
 
 
 @SLOW
