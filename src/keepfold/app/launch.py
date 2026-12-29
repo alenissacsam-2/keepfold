@@ -103,7 +103,9 @@ def _quote_applescript(s: str) -> str:
 def _run_alert(argv: list[str]) -> None:  # tests replace this
     from keepfold._proc import NO_WINDOW
 
-    subprocess.run(argv, check=False, creationflags=NO_WINDOW)  # an argv list: no shell
+    subprocess.run(
+        argv, check=False, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL
+    )  # an argv list: no shell
 
 
 def _alert(text: str) -> None:  # tests replace this
@@ -152,7 +154,9 @@ def main() -> None:
             from keepfold._proc import NO_WINDOW
 
             subprocess.Popen(
-                [str(exe), "-m", "keepfold.app.launch", *sys.argv[1:]], creationflags=NO_WINDOW
+                [str(exe), "-m", "keepfold.app.launch", *sys.argv[1:]],
+                creationflags=NO_WINDOW,
+                stdin=subprocess.DEVNULL,
             )
             return
         from keepfold.app import server

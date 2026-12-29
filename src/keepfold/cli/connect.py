@@ -395,7 +395,11 @@ def _setup_code(ask) -> None:
     if claude and "<" not in ai_apps.REPO and ask("Install the Claude Code plugin with `claude`?"):
         for c in cmds:
             r = subprocess.run(
-                [claude, *c], capture_output=True, text=True, creationflags=NO_WINDOW
+                [claude, *c],
+                capture_output=True,
+                text=True,
+                creationflags=NO_WINDOW,
+                stdin=subprocess.DEVNULL,
             )
             ok = r.returncode == 0
             typer.echo(

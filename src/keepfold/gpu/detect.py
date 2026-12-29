@@ -38,6 +38,7 @@ def _read(run) -> tuple[str, str, int, int] | None:
             text=True,
             timeout=3,
             creationflags=NO_WINDOW,
+            stdin=subprocess.DEVNULL,
         )
         if got.returncode:
             return None

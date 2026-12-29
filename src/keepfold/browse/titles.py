@@ -57,7 +57,13 @@ def _query(args: list[str]) -> str | None:  # tests replace this: never a real i
         from keepfold._proc import NO_WINDOW
 
         return subprocess.run(
-            args, capture_output=True, text=True, timeout=5, creationflags=NO_WINDOW, check=True
+            args,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            creationflags=NO_WINDOW,
+            check=True,
+            stdin=subprocess.DEVNULL,
         ).stdout
     except OSError, subprocess.SubprocessError:
         return None

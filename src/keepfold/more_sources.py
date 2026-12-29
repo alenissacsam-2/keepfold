@@ -799,6 +799,7 @@ def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
         errors="replace",
         timeout=60,
         creationflags=NO_WINDOW,
+        stdin=subprocess.DEVNULL,
     )
 
 

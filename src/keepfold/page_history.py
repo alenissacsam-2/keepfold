@@ -220,7 +220,11 @@ def _blob(v: Vault, sha: str, path: str) -> bytes:
     ]
     try:
         r = subprocess.run(
-            cmd, capture_output=True, timeout=session.GIT_TIMEOUT_S, creationflags=NO_WINDOW
+            cmd,
+            capture_output=True,
+            timeout=session.GIT_TIMEOUT_S,
+            creationflags=NO_WINDOW,
+            stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired:
         raise VaultError("invalid_argument", "git timed out reading that version.") from None

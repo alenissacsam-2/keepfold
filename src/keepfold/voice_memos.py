@@ -121,7 +121,9 @@ def install(say=print) -> None:
                 cwd = str(d)
             env.update(UV_CACHE_DIR=str(d / "cache"), UV_NATIVE_TLS="1")
         say(f"installing {PIN} ...")
-        subprocess.run(cmd, check=True, env=env, cwd=cwd, creationflags=NO_WINDOW)
+        subprocess.run(
+            cmd, check=True, env=env, cwd=cwd, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL
+        )
         importlib.invalidate_caches()
     from faster_whisper import download_model
 

@@ -564,6 +564,7 @@ def _git_env(top: str, *args: str, env: dict | None = None) -> subprocess.Comple
             env=env,
             timeout=GIT_TIMEOUT_S,
             creationflags=NO_WINDOW,
+            stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(args, 1, "", "timeout")

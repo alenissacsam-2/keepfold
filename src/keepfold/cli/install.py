@@ -49,6 +49,7 @@ def _systemctl_user(*args: str):
         capture_output=True,
         timeout=30,
         creationflags=NO_WINDOW,
+        stdin=subprocess.DEVNULL,
     )
 
 

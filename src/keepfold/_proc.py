@@ -59,6 +59,7 @@ class Tree:
                         capture_output=True,
                         timeout=10,
                         creationflags=NO_WINDOW,
+                        stdin=subprocess.DEVNULL,
                     )
                 elif isinstance(pid, int):
                     _killpg(pid, signal.SIGTERM)

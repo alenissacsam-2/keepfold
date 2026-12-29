@@ -42,6 +42,7 @@ def run(args: list[str], timeout: float = 20) -> tuple[int, str]:
             timeout=timeout,
             creationflags=NO_WINDOW,
             check=False,
+            stdin=subprocess.DEVNULL,
         )
     except OSError, subprocess.SubprocessError:
         return 127, ""

@@ -88,7 +88,12 @@ def network_reason(root: Path) -> str | None:
             from keepfold._proc import NO_WINDOW
 
             out = subprocess.run(
-                ["mount"], capture_output=True, text=True, timeout=3, creationflags=NO_WINDOW
+                ["mount"],
+                capture_output=True,
+                text=True,
+                timeout=3,
+                creationflags=NO_WINDOW,
+                stdin=subprocess.DEVNULL,
             ).stdout
             if fs := remote_fs(out, p, "mount"):
                 return f"a {fs} volume"

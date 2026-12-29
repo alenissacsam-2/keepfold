@@ -142,6 +142,7 @@ def _base(vault: Vault, rel: str) -> tuple[str | None, str]:
             capture_output=True,
             timeout=session.GIT_TIMEOUT_S,
             creationflags=session.NO_WINDOW,
+            stdin=subprocess.DEVNULL,
         )
     except OSError, subprocess.TimeoutExpired:
         return None, "git did not answer, so there is nothing to merge against"
@@ -169,6 +170,7 @@ def _merge(vault: Vault, ours: str, base: str, theirs: str) -> str | None:
             capture_output=True,
             timeout=MERGE_TIMEOUT_S,
             creationflags=session.NO_WINDOW,
+            stdin=subprocess.DEVNULL,
         )
         return _decode(r.stdout) if r.returncode == 0 else None
     except OSError, subprocess.TimeoutExpired:

@@ -495,6 +495,7 @@ def launch(exe: Path, app_pid: int, install: Path | None = None) -> None:
         creationflags=flags,
         close_fds=True,
         env={**proxy_env(), "PYINSTALLER_RESET_ENVIRONMENT": "1"},
+        stdin=subprocess.DEVNULL,
     )
 
 

@@ -74,6 +74,7 @@ def _pid_started(pid: int) -> float | None:
                     text=True,
                     timeout=2,
                     creationflags=NO_WINDOW,
+                    stdin=subprocess.DEVNULL,
                 ).stdout
             )
             return None if secs is None else time.time() - secs

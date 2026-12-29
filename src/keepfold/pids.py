@@ -48,6 +48,7 @@ def snapshot() -> list[tuple[int, int, str]]:
             text=True,
             timeout=5,
             creationflags=NO_WINDOW,
+            stdin=subprocess.DEVNULL,
         )
         if r.returncode:
             raise OSError("ps failed")

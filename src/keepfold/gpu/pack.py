@@ -150,6 +150,7 @@ def install(say=print, run=subprocess.run) -> None:
             env=_env(d, target),
             cwd=cwd,
             creationflags=NO_WINDOW,
+            stdin=subprocess.DEVNULL,
         )
         say("checking the pack ...")
         got = run(
@@ -159,6 +160,7 @@ def install(say=print, run=subprocess.run) -> None:
             timeout=SEAL_TIMEOUT,
             env=_env(d, target),
             creationflags=NO_WINDOW,
+            stdin=subprocess.DEVNULL,
         )
         if got.returncode:
             tail = (got.stderr or "").strip().splitlines()[-1:] or ["no reason given"]

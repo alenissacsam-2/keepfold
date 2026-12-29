@@ -504,6 +504,7 @@ def _holders_lsof(files: list[str]) -> list[tuple[int, str]]:
         text=True,
         timeout=10,
         creationflags=NO_WINDOW,
+        stdin=subprocess.DEVNULL,
     )
     if r.returncode not in (0, 1):
         raise OSError("lsof failed")
