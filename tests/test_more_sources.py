@@ -965,7 +965,8 @@ def test_pocket_list_is_month_pages(root_plain, tmp_path):
 def test_cli_imports_each_new_source(root_plain, tmp_path):
     d = _docs_folder(tmp_path / "docs")
     out = runner.invoke(
-        app, ["import", str(d), "--source", "docs", "--vault", str(root_plain)]
+        app,
+        ["import", str(d), "--source", "docs", "--all", "--keep-thin", "--vault", str(root_plain)],
     ).output
     assert "Documents: tier normal" in out and "Documents: read 7, imported 3" in out
     _repo(tmp_path / "projects", "planner")

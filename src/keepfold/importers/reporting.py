@@ -13,7 +13,15 @@ __all__ = [
 ]
 
 
-REPORT = ("read", "imported", "private", "duplicate", "reasons", "unreadable")  # report_line's
+REPORT = (
+    "read",
+    "imported",
+    "private",
+    "duplicate",
+    "reasons",
+    "unreadable",
+    "capped",
+)  # report_line's
 
 
 def report_line(label: str, r: dict) -> str:
@@ -39,6 +47,13 @@ def report_line(label: str, r: dict) -> str:
         if bad
         else ""
     )
+    old, thin = (r.get("capped") or {}).get("old", 0), (r.get("capped") or {}).get("thin", 0)
+    left = (
+        f". Left out: {old:,} older than {sources.CAP_DAYS // 30} months, {thin:,} too short "
+        "(--all, --since DATE and --keep-thin keep them)"
+        if old or thin
+        else ""
+    )
     made, over = r.get("loops", 0), r.get("loops_over", 0)
     todo = (f"; {made:,} open loop{'s' * (made != 1)} from TODO lines" if made else "") + (
         f"; {over:,} more TODO line{'s were' if over != 1 else ' was'} not made "
@@ -49,7 +64,7 @@ def report_line(label: str, r: dict) -> str:
     return (
         f"{label}: read {r['read']:,}, imported {r['imported']:,}{updated}, private "
         f"{r['private']:,}, duplicate {r['duplicate']:,}{gone}, skipped "
-        f"{sum(why.values()):,}{reasons}{gate}{todo}"
+        f"{sum(why.values()):,}{reasons}{gate}{left}{todo}"
     )
 
 

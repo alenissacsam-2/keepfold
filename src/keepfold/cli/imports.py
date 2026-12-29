@@ -7,7 +7,7 @@ synced in is applied to this vault. Web pages are fetched only through `keepfold
 """
 
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
@@ -24,6 +24,9 @@ from keepfold.cli.common import (
     open_vault_if_set,
 )
 from keepfold.cli.root import app, examples
+
+if TYPE_CHECKING:
+    from keepfold.sources import Caps
 
 
 def _check_since(since: str | None) -> None:
@@ -340,6 +343,21 @@ def _say_chat_caps(vault) -> None:
     )
 
 
+def _say_estimate(r: dict) -> None:
+    """Before a big import writes anything: what the dry pass found and what the caps leave out."""
+    from keepfold import sources
+
+    old, thin = r["capped"]["old"], r["capped"]["thin"]
+    read = r["read"]
+    if read < sources.BIG_IMPORT:
+        return
+    typer.echo(
+        f"About to import {read:,} items: {old:,} skipped as older than "
+        f"{sources.CAP_DAYS // 30} months, {thin:,} skipped as too short. "
+        "(--all, --since DATE and --keep-thin keep them.)"
+    )
+
+
 def _dry_note(dry_run: bool) -> str:
     return " (dry run: nothing written)" if dry_run else ""
 
@@ -399,8 +417,10 @@ def _import_tiered(
     dry_run: bool,
     vault,
     me: str | None = None,
+    caps: Caps | None = None,
 ) -> None:
-    """One kind of import that takes a tier: notes, a calendar, or a source of more_sources."""
+    """One kind of import that takes a tier: notes, a calendar, or a source of more_sources.
+    `caps`: the time and thin limits of notes, documents and mail (sources.caps)."""
     from keepfold import importers, more_sources, sources
 
     v = open_vault(vault)
@@ -411,7 +431,9 @@ def _import_tiered(
     if t is sources.Audience.SKIP:
         typer.echo(f"{src.label}: skip, so nothing was imported.")
     elif kind == "notes":
-        r = importers.import_notes(v, path, flavor, dry_run, tier=t)
+        if not dry_run:
+            _say_estimate(importers.import_notes(v, path, flavor, True, tier=t, caps=caps))
+        r = importers.import_notes(v, path, flavor, dry_run, tier=t, caps=caps)
         typer.echo(
             f"{importers.LABELS[r['source']]}: {r['new']} new notes, {r['same']} "
             f"already imported, {r['skipped']} skipped (hidden, not text or over "
@@ -419,7 +441,9 @@ def _import_tiered(
         )
         typer.echo(importers.report_line(importers.LABELS[r["source"]], r))
     elif kind in more_sources.SOURCE_OF:
-        typer.echo(importers.report_line(src.label, sources.run(v, src, t, dry_run)) + dry)
+        if src.capped and not dry_run:
+            _say_estimate(sources.run(v, src, t, True, caps))
+        typer.echo(importers.report_line(src.label, sources.run(v, src, t, dry_run, caps)) + dry)
         if kind == "whatsapp":
             _stage_whatsapp(src, v, dry_run)
         if kind in ("docs", "zotero") and not dry_run:
@@ -495,8 +519,26 @@ ImportAll = Annotated[
     bool,
     typer.Option(
         "--all",
-        help="Keep everything: Google activity older than 12 months, and (with import-chats "
-        "--auto) old and one-question chats. The default leaves them out.",
+        help="Keep everything: notes, documents and sent mail older than 12 months, Google "
+        "activity older than 12 months, and (with import-chats --auto) old and one-question "
+        "chats. The default leaves them out.",
+    ),
+]
+
+ImportSince = Annotated[
+    str | None,
+    typer.Option(
+        help="Notes, documents and sent mail: only items dated on or after this day "
+        "(YYYY-MM-DD), instead of the last 12 months."
+    ),
+]
+
+ImportKeepThin = Annotated[
+    bool,
+    typer.Option(
+        "--keep-thin",
+        help="Notes, documents and sent mail: also import the very short ones (under "
+        "40 characters), which the default leaves out.",
     ),
 ]
 
@@ -547,13 +589,15 @@ def import_cmd(
     tier: ImportTier = None,
     me: ImportMe = None,
     everything: ImportAll = False,
+    since: ImportSince = None,
+    keep_thin: ImportKeepThin = False,
     vault: VaultOpt = None,
 ) -> None:
     """Import anything about you; the kind is detected from the file.
 
     Re-importing skips notes and events already in and updates chats. `import-chats` still imports
     chat exports only."""
-    from keepfold import memrec
+    from keepfold import memrec, sources
 
     given = _check_import_options(source, tier, private)
     # `import undo <batch>` and `import --source <memory tool> <file>`
@@ -571,6 +615,7 @@ def import_cmd(
     if source is None and path == Path("submissions") and not path.exists():
         _import_submissions(batch, dry_run=dry_run, vault=vault)
         return
+    caps = sources.caps(since, everything, keep_thin)
     kinds = _detect_kinds(path, source)
     _refuse_tier_for_untiered(kinds, given, private)
     tomb_vault = open_vault_if_set(vault)
@@ -590,7 +635,9 @@ def import_cmd(
                 vault=vault,
             )
         else:
-            _import_tiered(kind, path, source, given=given, dry_run=dry_run, vault=vault, me=me)
+            _import_tiered(
+                kind, path, source, given=given, dry_run=dry_run, vault=vault, me=me, caps=caps
+            )
 
 
 CLIP_FILE_MAX = 1 << 20

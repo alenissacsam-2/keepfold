@@ -155,7 +155,9 @@ def test_the_tier_is_given_asked_or_remembered(root_plain):
 
 
 def _cli(root, *args, **kw):
-    return runner.invoke(app, ["import", *map(str, args), "--vault", str(root)], **kw)
+    return runner.invoke(
+        app, ["import", *map(str, args), "--keep-thin", "--vault", str(root)], **kw
+    )
 
 
 def test_cli_tier_flag_default_and_memory(root_plain):

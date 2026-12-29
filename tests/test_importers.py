@@ -544,7 +544,7 @@ def test_notes_import_ends_with_the_import_report(root_plain, tmp_path):
         "Obsidian: read 10, imported 6, private 3, duplicate 0, skipped 4 "
         "(3 not a note, 1 over 5 MB)"
     )
-    out = runner.invoke(app, ["import", str(src), "--vault", str(root_plain)]).output
+    out = runner.invoke(app, ["import", str(src), "--keep-thin", "--vault", str(root_plain)]).output
     assert "Obsidian: read 10, imported 0, private 0, duplicate 6, skipped 4" in out
     out = runner.invoke(
         app, ["import", str(EXPORTS / "calendar.ics"), "--private", "--vault", str(root_plain)]
