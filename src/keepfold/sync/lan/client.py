@@ -435,6 +435,20 @@ def guest_request(host: str, port: int, key, pending: bytes) -> str:
         link.ch.close()
 
 
+def _host_entry(doc: dict | None) -> list[dict] | None:
+    """The one-entry list a computer sends a guest that is not on its device list (`server`'s
+    `_blind_list`); None when `doc` is the signed list itself. Its fields are checked against the
+    handshake by the caller; here only their shape."""
+    if doc is None or "host" not in doc:
+        return None
+    h = doc["host"]
+    ok = isinstance(h, dict) and set(h) == {"kid", "sign_pub", "seal_pub", "name"}
+    ok = ok and all(isinstance(v, str) for v in h.values()) and 1 <= len(h["name"]) <= dk.NAME_MAX
+    if not ok:
+        raise VaultError("lan_refused", "The other computer sent a device list that is not valid.")
+    return [{**h, "revoked_at": None}]
+
+
 def guest_pair(host: str, port: int, key, name: str, stage: Path) -> dict:
     """Ask the computer at `host` to add this one, in one session (a second one within 3 s would be
     refused): take its device list into `stage`, make this computer's request for the device that
@@ -450,7 +464,9 @@ def guest_pair(host: str, port: int, key, name: str, stage: Path) -> dict:
         listed = link.manifest().get(relay.LIST_FILE)
         if listed is None or not link.fetch(relay.LIST_FILE, *listed, stage):
             raise VaultError("lan_refused", "The other computer did not send its device list.")
-        devs = dk.verify_list(relay.read_list(stage))
+        devs = _host_entry(relay.read_json(stage / relay.LIST_FILE, relay.LIST_MAX))
+        if devs is None:  # the whole signed list: this computer is on it already
+            devs = dk.verify_list(relay.read_list(stage))
         there = next((d for d in devs if d["kid"] == ch.peer_kid and d["revoked_at"] is None), None)
         if (
             there is None
@@ -458,7 +474,7 @@ def guest_pair(host: str, port: int, key, name: str, stage: Path) -> dict:
             or there["seal_pub"] != (ch.peer_seal_pub or b"").hex()
         ):
             raise VaultError("lan_refused", "That computer is not on the device list it sent.")
-        asked = pairing.request(stage, name, ch.peer_kid)
+        asked = pairing.request(stage, name, ch.peer_kid, devs=devs)
         kid = asked["entry"]["kid"]
         pending = relay.pending_path(stage, kid).read_bytes()
         if not link.put(

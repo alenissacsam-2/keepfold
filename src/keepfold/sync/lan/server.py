@@ -9,7 +9,8 @@ Verbs, after the handshake (JSON request frames, bodies in frames of at most 1 M
     GET path offset       {"ok", "n"} then n bytes (resume from `offset`)
     PUT path n sha256     {"ok"}, n bytes from the peer, {"ok"} once size and sha256 match
     DONE                  merge the inbox into the relay, answer counts, schedule a round later
-A pair guest (mode 1, only while the pairing window is open) may LIST/GET `devices.json` and its
+A pair guest (mode 1, only while the pairing window is open) may LIST/GET `devices.json` (until
+the list carries it, only this computer's own entry, `_blind_list`) and its
 own `<kid>/snapshot.*`, and PUT `pending/<its kid>.json` (16 KiB) and nothing else.
 
 The first reply frame is the initiator's only confirmation: a refusal (a device not on the list, a
@@ -388,8 +389,28 @@ class Session:
             return True
         return path == f"{relay.PENDING_DIR}/{self.guest}.json" and size <= PENDING_PUT_MAX
 
+    def _blind_list(self) -> bytes | None:
+        """What `devices.json` is to a guest that is not on the device list yet: this computer's own
+        entry and nothing else (the window's opener may be named; the other computers' names, keys
+        and times are not for a stranger on the network). None, so the signed list itself, for a
+        listed device and for a guest the list now carries (it fetches the list to join)."""
+        if self.guest is None:
+            return None
+        try:
+            devs = dk.verify_list(dk.list_records(self.srv.vault))  # the signed names, as before
+        except VaultError:
+            devs = []
+        if any(d["kid"] == self.guest and d["revoked_at"] is None for d in devs):
+            return None
+        mine = next((d for d in devs if d["kid"] == self.srv.me), None)
+        host = {k: mine[k] for k in ("kid", "sign_pub", "seal_pub", "name")} if mine else None
+        return json.dumps({"v": 1, "host": host}, sort_keys=True).encode()
+
     def _list(self) -> None:
         found = mirror.FolderSource(self.srv.folder).files()
+        blind = self._blind_list()
+        if blind is not None:
+            found[relay.LIST_FILE] = (len(blind), sha256(blind).hexdigest())
         rows = [[p, n, h] for p, (n, h) in sorted(found.items()) if self._may_read(p)]
         send_json(self.ch, ok=True, files=rows)
 
@@ -399,6 +420,21 @@ class Session:
             return self._no("request")
         if not self._may_read(path):
             return self._no("path")
+        blind = self._blind_list() if path == relay.LIST_FILE else None
+        if blind is not None:
+            return self._send_blind(blind, offset)
+        return self._send_file(path, offset)
+
+    def _send_blind(self, blind: bytes, offset: int) -> None:
+        if offset > len(blind):
+            return self._no("range")
+        send_json(self.ch, ok=True, n=len(blind) - offset)
+        if offset < len(blind):
+            self.budget.spend(len(blind) - offset)
+            self.ch.send(blind[offset:])
+        return None
+
+    def _send_file(self, path: str, offset: int) -> None:
         try:
             f = mirror._open_regular(self.srv.folder.joinpath(*path.split("/")))  # noqa: SLF001
         except VaultError:

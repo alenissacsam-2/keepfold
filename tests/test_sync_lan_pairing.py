@@ -18,7 +18,7 @@ from unittest import mock
 import pytest
 import typer
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from test_devicekeys import Device
+from test_devicekeys import Device, N, R
 
 from keepfold import credstore
 from keepfold import devicekeys as dk
@@ -111,6 +111,31 @@ def test_a_new_computer_asks_is_approved_with_the_session_code_and_joins(lan):
         joined = Vault(dest)
         assert kids(joined) == kids(lan.vault) and kid in kids(joined)
         assert next(d for d in dk.devices(joined) if d["kid"] == kid)["added_by"] == lan.me
+
+
+def test_a_guest_not_yet_listed_gets_no_other_device_but_a_listed_device_gets_the_list(lan):
+    entry_a = dk.my_entry("Laptop")  # the test thread is device A here
+    b = Device(lan.tmp / "homeB")
+    with b.on():
+        entry_b = dk.enrol(lan.vault, "Secret Tablet")
+    dk.approve(lan.vault, entry_b, dk.pairing_code2(entry_b, entry_a, N, R), N, R)
+    asked = ask(lan)
+    kid = asked["entry"]["kid"]
+    assert asked["approver"] == {"kid": lan.me, "name": dk.label(lan.me)}  # the host's own entry
+    seen = (lan.tmp / "stage0" / relay.LIST_FILE).read_text("utf-8")
+    for secret in (entry_b["name"], entry_b["kid"], entry_b["sign_pub"], entry_b["seal_pub"]):
+        assert secret not in seen
+    assert lan.me in seen
+    listed = srv.Session(  # a listed device (not a guest) is served the signed list as is
+        SimpleNamespace(mode=channel.SYNC, peer_kid=entry_b["kid"]), lan.server, lan.tmp
+    )
+    assert listed._blind_list() is None  # noqa: SLF001
+    pairing.approve(lan.vault, lan.folder, kid, asked["code"])
+    with lan.acting(lan.dev_c):  # now on the list: the full list comes, names and all
+        client.guest_fetch("127.0.0.1", lan.server.port, dk.own_sign_key(), lan.tmp / "stage0")
+    got = dk.verify_list(relay.read_list(lan.tmp / "stage0"))
+    assert {d["kid"] for d in got} == {lan.me, entry_b["kid"], kid}
+    assert all(d["name"] and d["sign_pub"] for d in got)
 
 
 def test_a_wrong_code_is_refused_counted_and_spends_the_session(lan):

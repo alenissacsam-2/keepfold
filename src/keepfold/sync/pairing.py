@@ -128,13 +128,22 @@ def _save_request(doc: dict | None) -> None:
     atomic.replace(path, json.dumps(doc, sort_keys=True))
 
 
-def request(folder: Path, name: str, approver: str | None = None, *, now: float | None = None):
+def request(
+    folder: Path,
+    name: str,
+    approver: str | None = None,
+    *,
+    now: float | None = None,
+    devs: list[dict] | None = None,
+):
     """Write this device's pending entry into `folder` and return `{waiting, approver, entry}`:
     the device (`{kid, name}`) that must approve it and this device's entry. No code yet: it comes
     from `code` once the approver's challenge has arrived. `approver` is a kid; the oldest unrevoked
     device by default. Asking again for the same approver before the reveal keeps the same secret;
-    after it, a new request starts over. Nothing is written to any vault."""
-    devs = dk.verify_list(relay.read_list(folder))
+    after it, a new request starts over. Nothing is written to any vault. `devs`: the devices to
+    choose from when the caller has them already (a LAN guest only sees the host's own entry)."""
+    if devs is None:
+        devs = dk.verify_list(relay.read_list(folder))
     live = [d for d in devs if d["revoked_at"] is None]
     if not live:
         raise invalid(
