@@ -193,7 +193,7 @@ Anyone who works with AI apps every day.
 
 - Your notes and chats stay on your computer, in a folder you choose.
 - No account and no telemetry.
-- No cloud AI model is used unless you turn one on. An AI app sees only what Keepfold hands it.
+- No cloud AI model is used. An AI app sees only what Keepfold hands it.
 - Notes you mark private stay out of what AI apps get. (One exception: an AI app that asks for a person's page by name gets it.)
 
 [Read the full Privacy section.](#privacy)
