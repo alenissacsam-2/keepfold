@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 RECENT = 4  # pages listed under "recent"
+DUE_TITLES = 3  # card titles listed under "due"
 TITLE_CHARS = 80
 KIND_CHARS = 40
 DAY_NS = 24 * 3600 * 10**9
@@ -37,15 +38,19 @@ def _recent(root: Path, now_ns: int) -> tuple[list[dict], int]:
     return rows, index_ro.changed_since(root, now_ns - DAY_NS)
 
 
-def _due(root: Path, now: datetime) -> int | None:
-    """Cards the study review has now (None: the vault or its events cannot be read)."""
+def _due(root: Path, now: datetime) -> tuple[int | None, list[str]]:
+    """(cards the study review has now, the titles of the first DUE_TITLES of them). None for the
+    count: the vault or its events cannot be read. Card titles are note text: one plain line."""
     from keepfold import study_review
+    from keepfold.render import plain
     from keepfold.vault import Vault, VaultError
 
     try:
-        return int(study_review.queue(Vault(root), now)["due"])
+        queue = study_review.queue(Vault(root), now)
     except VaultError, OSError, ValueError:
-        return None
+        return None, []
+    titles = [plain(card["title"], TITLE_CHARS) for card in queue["cards"][:DUE_TITLES]]
+    return int(queue["due"]), titles
 
 
 def _status(root: Path) -> dict:
@@ -62,7 +67,7 @@ def _status(root: Path) -> dict:
 
 def home(root: Path, now: datetime) -> dict:
     """{"counts": {kind: n}, "pages": n, "changed_since_yesterday": n,
-    "recent": [{"id", "kind", "title", "mtime_ns"}], "due": n | None,
+    "recent": [{"id", "kind", "title", "mtime_ns"}], "due": n | None, "due_titles": [title],
     "status": {"brain": {"running", "pid"}, "index": {"state", "pages"}, "ai_apps": bool}}.
     `now` is an aware time; an absent store gives empty counts and no recent pages."""
     from keepfold import index_ro
@@ -70,12 +75,14 @@ def home(root: Path, now: datetime) -> dict:
 
     counts = {plain(k, KIND_CHARS): n for k, n in sorted(index_ro.counts(root).items())}
     recent, changed = _recent(root, int(now.timestamp() * 10**9))
+    due, due_titles = _due(root, now)
     return {
         "counts": counts,
         "pages": sum(counts.values()),
         "changed_since_yesterday": changed,
         "recent": recent,
-        "due": _due(root, now),
+        "due": due,
+        "due_titles": due_titles,
         "status": _status(root),
     }
 

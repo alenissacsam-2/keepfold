@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
-from keepfold.tui import jobs, transcript
+from keepfold.tui import jobs, study, transcript
 from keepfold.tui.canvas import DIM
 from keepfold.tui.messages import say
 from keepfold.tui.transcript import Entry
@@ -44,7 +44,8 @@ def _page(name: str) -> Handler:
 
 
 def _study(shell, arg: str, now: float, line: str) -> str | None:
-    shell.goto("today", now)  # the Today page starts the review when it is built
+    shell.goto("today", now)
+    study.begin(shell)
     return None
 
 

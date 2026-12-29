@@ -6,12 +6,13 @@ from keepfold.tui.pages.brain import Brain
 from keepfold.tui.pages.home import Home
 from keepfold.tui.pages.search import Search
 from keepfold.tui.pages.settings import Settings
+from keepfold.tui.pages.today import Today
 
 PAGES: dict[str, Page] = {
     page.name: page
     for page in (
         Home(),
-        Stub("today", "Today", "F2", "page.today"),
+        Today(),
         Search(),
         Brain(),
         Stub("hub", "Hub", "F5", "page.hub"),
