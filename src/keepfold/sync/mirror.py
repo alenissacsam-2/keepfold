@@ -34,7 +34,7 @@ from keepfold import atomic
 from keepfold import devicekeys as dk
 from keepfold.vault import Vault, VaultError, invalid
 
-from . import bundle, engine, relay
+from . import bundle, engine, pairing, relay
 
 SNAPSHOT_MAX = 8 << 30  # a snapshot streams to disk, so it has a cap of its own
 PENDING_MAX = 64  # pending entries kept at one destination (people pair a device at a time)
@@ -320,6 +320,7 @@ class _Merge:
         """Pending entries and their challenges and reveals. A file that is here already is
         replaced only by a copy with a later `at`, so a request that starts over (a new commitment)
         travels, and an older copy coming back from another carrier never undoes it."""
+        self._prune_expired_pairing()
         for kind in _PAIRING:
             for path, name in self._items(kind):
                 if name.kid in self.known or (path in self.have and self._same(path)):
@@ -327,6 +328,26 @@ class _Merge:
                 if path not in self.have and self._pending_full():
                     return
                 self._take_pairing(kind, path, name.kid)
+
+    def _prune_expired_pairing(self) -> None:
+        """Delete pairing files of kids that are not on the list once nobody can approve them
+        (older than the pairing window plus clock slack; `at`, else the file's mtime), so strangers'
+        junk frees its slot. Nothing inside the window is evicted, so a flood cannot push out the
+        entry the owner is about to approve; known kids are handled by rule 6."""
+        now = time.time()
+        for path in sorted(self.have):
+            name = classify(path)
+            if name is None or name.kind not in _PAIRING or name.kid in self.known:
+                continue
+            try:
+                at = _at(relay.read_capped(self._target(path), relay.SMALL_MAX))
+                age = pairing._age(at, now)
+                if age is None:
+                    age = now - self._target(path).stat().st_mtime
+            except OSError, VaultError:
+                continue
+            if age > pairing.PENDING_TTL + pairing.CLOCK_SLACK:
+                self._remove(path)
 
     def _pending_full(self) -> bool:
         return sum(p.startswith(relay.PENDING_DIR + "/") for p in self.have) >= PENDING_MAX
