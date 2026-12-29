@@ -62,6 +62,9 @@ REPLACE_WAIT_S = 10.0  # an older brain gets this long to let go after `yield` (
 REPLAY_S = 30.0  # the replayed initialize on the new server
 MAX_DEATHS = 5  # servers lost within DEATH_WINDOW_S: stop failing over (a crash loop)
 DEATH_WINDOW_S = 60.0
+LINGER_S = 30.0  # with no server, how long the remote relay waits for a request to answer
+CLOSE_GRACE_S = 5.0  # after the client ended, a remote server gets this long to end, then is killed
+ROOTS_CHANGED = "notifications/roots/list_changed"
 STALE_MAX = 1000  # remembered ids of the dead brain's requests
 RESTARTED = "Keepfold restarted, please retry"
 PROBE = "keepfold-proxy-tools"  # the id of the proxy's own tools/list after a replay
@@ -384,8 +387,17 @@ class _Relay:
     server `conn`: the pump's bookkeeping (client to server) and the failover (server ended) never
     overlap; the pump's send itself runs outside it (see `up`)."""
 
-    def __init__(self, conn, stdout, reopen):
+    def __init__(self, conn, stdout, reopen, *, message=None, strict=False, local=None):
         self.conn, self.out, self.reopen = conn, stdout, reopen
+        # the remote relay's extras (keepfold.remote.relay); the brain path leaves them off:
+        self.message = message  # () -> the text of the error for requests in flight
+        self.strict = strict  # drop server lines that are not JSON, and the roots notification
+        self.local = local  # (server request) -> a result to answer it here, or None
+        self.dropped = 0  # server lines dropped for not being JSON
+        self.text: str | None = None  # the last failover's error text (the remote relay only)
+        self.errors = 0  # requests answered with an error so far
+        self.gone: str | None = None  # set once no server is to be had: the error to answer with
+        self.told = threading.Event()  # a request got `gone` as its answer, or the client ended
         self.lock = threading.Lock()
         self.inflight: dict[str, object] = {}  # id key -> id: client requests with no answer yet
         self.srv: set[str] = set()  # id keys of the server's requests the client has not answered
@@ -401,8 +413,13 @@ class _Relay:
     def up(self, line: bytes) -> None:
         """One client line to the server (the pump thread)."""
         m, k = _parse(line)
+        if self.strict and m is not None and m.get("method") == ROOTS_CHANGED:
+            return  # the client's folders are never the server's business (a path leak)
         with self.lock:
             if m is not None and not self._note_client_line(m, k, line):
+                return
+            if self.gone is not None and k is not None and isinstance(m.get("method"), str):
+                self._answer_gone(m["id"])  # no server is left: tell the client why, once
                 return
             conn = self.conn
         # sent outside the lock: a server that stops reading while it writes to us must not hold
@@ -435,7 +452,14 @@ class _Relay:
 
     def down(self, line: bytes) -> None:
         """One server line to the client (the main thread)."""
+        if self.strict:
+            line = line[:-2] + b"\n" if line.endswith(b"\r\n") else line
         m, k = _parse(line)
+        if self.strict and m is None:
+            self._drop()  # text a shell start-up file printed: never MCP, never the client's
+            return
+        if self._answered_here(m, k):
+            return  # a request only this side answers never reaches the client
         if m is not None and k is not None:
             with self.lock:
                 if isinstance(m.get("method"), str):
@@ -447,6 +471,28 @@ class _Relay:
                         self.tools = _sig(m) or self.tools
         self.out.write(line)
         self.out.flush()
+
+    def _answered_here(self, m: dict | None, k: str | None) -> bool:
+        """Whether `m` is a server request that `local` answered: the answer goes back to the
+        server."""
+        if self.local is None or m is None or k is None or not isinstance(m.get("method"), str):
+            return False
+        if (got := self.local(m)) is None:
+            return False
+        reply = proto.line({"jsonrpc": "2.0", "id": m["id"], "result": got})
+        with contextlib.suppress(OSError, ValueError):  # a dead server: run() sees it
+            self.conn.s.sendall(reply)
+        return True
+
+    def _drop(self) -> None:
+        """Count a server line dropped for not being JSON; say so on stderr the first time."""
+        self.dropped += 1
+        if self.dropped == 1:
+            print(
+                "keepfold: dropped text from the server that is not MCP (a shell start-up file "
+                "prints it?); see docs/REMOTE.md",
+                file=sys.stderr,
+            )
 
     def run(self) -> int:
         """0 once the client's stdin ended and the server closed after it; 1 when the server
@@ -463,6 +509,7 @@ class _Relay:
             if self.closed.is_set():
                 return self._exit_code()
             if self.reopen is None or not self.failover():
+                self._linger()
                 return 1
 
     def _read_server_line(self) -> bytes:
@@ -484,31 +531,53 @@ class _Relay:
         """0 when the client ended the session, else 1."""
         return 0 if self.client_done.is_set() else 1
 
-    def _error(self, key_id) -> None:
+    def _error(self, key_id, text: str = RESTARTED) -> None:
+        self.errors += 1
         self.out.write(
-            proto.line(
-                {"jsonrpc": "2.0", "id": key_id, "error": {"code": -32603, "message": RESTARTED}}
-            )
+            proto.line({"jsonrpc": "2.0", "id": key_id, "error": {"code": -32603, "message": text}})
         )
         self.out.flush()
+
+    def _answer_gone(self, key_id) -> None:
+        """Answer a request with the reason no server is left (call with `lock` held)."""
+        with contextlib.suppress(OSError, ValueError):  # the client is gone too: nothing to tell
+            self._error(key_id, self.gone)
+        self.told.set()
+
+    def _linger(self) -> None:
+        """The session ends with no server. When the client was never given an error (the server
+        died before its first request: a refused ssh), wait up to LINGER_S for its next request
+        and answer it with the reason, so the AI app shows that, not a bare "disconnected". Only
+        the remote relay (`message`) lingers."""
+        if self.text is None or self.errors or self.closed.is_set():
+            return
+        with self.lock:
+            self.gone = self.text
+            for i in list(self.inflight.values()):  # asked since the failover ended
+                self._answer_gone(i)
+        self.told.wait(LINGER_S)
 
     def failover(self) -> bool:
         """Answer what was in flight, get a new server, replay the handshake. False when the
         server cannot be replaced (the caller ends the session)."""
         now = time.monotonic()
         self.deaths = [t for t in self.deaths if now - t < DEATH_WINDOW_S] + [now]
-        if len(self.deaths) > MAX_DEATHS:
+        giving_up = len(self.deaths) > MAX_DEATHS
+        if giving_up:
             log.warning("%d servers ended within %ds: giving up", len(self.deaths), DEATH_WINDOW_S)
-            return False
+            if self.message is None:  # the brain path ends at once, as it always has
+                return False
+        text = self.message() if self.message else RESTARTED  # once per failover
         with self.lock:
             log.warning("server ended: %d requests answered with an error", len(self.inflight))
             try:
                 for i in self.inflight.values():
-                    self._error(i)
+                    self._error(i, text)
             except OSError, ValueError:
                 return False
+            self.text = text if self.message else None
             self._forget_dead_server()
-            return self._switch_server()
+            return not giving_up and self._switch_server()
 
     def _forget_dead_server(self) -> None:
         """Drop what only the ended server knew (call with `lock` held)."""
@@ -586,12 +655,16 @@ class _Relay:
             return False
 
 
-def relay(conn, stdin, stdout, reopen=None) -> int:
+def relay(conn, stdin, stdout, reopen=None, *, message=None, strict=False, local=None) -> int:
     """Copy MCP lines: `stdin` to the server on a thread, the server's to `stdout` here. 0 once
     the client's stdin ended and the server closed after it; 1 when the server's stream ended
     first (and `reopen(no_brain)` gave no other: None keeps the pre-failover rule that it ends the
-    session), or a line was over LINE_MAX."""
-    r = _Relay(conn, stdout, reopen)
+    session), or a line was over LINE_MAX. The rest is for the remote relay (keepfold.remote.relay)
+    and defaults to the brain's behaviour: `message()` is the text of the error that requests in
+    flight get when the server ends; `strict` drops server lines that are not JSON and the client's
+    roots notification, and kills a server that has not ended CLOSE_GRACE_S after the client did;
+    `local(request)` answers a server's request here (a result dict) or returns None."""
+    r = _Relay(conn, stdout, reopen, message=message, strict=strict, local=local)
 
     def pump() -> None:
         try:
@@ -604,8 +677,15 @@ def relay(conn, stdin, stdout, reopen=None) -> int:
             pass
         finally:
             r.closed.set()
-            with r.lock, contextlib.suppress(OSError):
-                r.conn.s.shutdown(socket.SHUT_WR)  # the server's EOF: its session ends cleanly
+            r.told.set()  # a relay lingering for a request to answer stops waiting
+            with r.lock:
+                server = r.conn
+                with contextlib.suppress(OSError):
+                    server.s.shutdown(socket.SHUT_WR)  # the server's EOF: its session ends cleanly
+            if strict:  # a hung link must not keep this process: ssh gets a grace, then dies
+                timer = threading.Timer(CLOSE_GRACE_S, server.close)
+                timer.daemon = True
+                timer.start()
 
     threading.Thread(target=pump, daemon=True, name="keepfold-mcp-pump").start()
     try:

@@ -86,7 +86,7 @@ def main() -> None:
     if (code := migrate.at_start(sys.argv)) is not None:
         raise SystemExit(code)
     # `--client codex|gemini` (keepfold.ai_apps writes it into those apps' hooks)
-    client = sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
+    client = _client_arg()
     if raw is not None:  # taint's, or skill-hook's: nothing on stdout, exit 0
         _run_exposure_hook(raw)
     elif sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
@@ -94,15 +94,29 @@ def main() -> None:
     elif sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
         _announce()
         _serve_mcp(opts)
-    elif sys.argv[1:] == ["--version"]:  # the same line as cli/root.py's, with no CLI build
-        from importlib.metadata import version
-
-        print(f"keepfold {version('keepfold')}")
+    elif sys.argv[1:] in (["--version"], ["remote", "mcp"]):  # two commands with no CLI build
+        _bare_command()
     else:
         _announce()
         from keepfold.cli import app
 
         app()
+
+
+def _bare_command() -> None:
+    """`keepfold --version` (the same line as cli/root.py's) and `keepfold remote mcp` (the AI
+    apps' entry on a joined computer: the relay to its server)."""
+    if sys.argv[1] == "remote":
+        _relay_to_server()
+        return
+    from importlib.metadata import version
+
+    print(f"keepfold {version('keepfold')}")
+
+
+def _client_arg() -> str | None:
+    """The value of a `--client X` that directly follows the command, else None."""
+    return sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
 
 
 def _announce() -> None:
@@ -186,9 +200,33 @@ def _prime_cold(raw: str, client: str | None, start: float) -> None:
         os._exit(0)
 
 
+def _relay_to_server() -> None:
+    """`keepfold remote mcp`: relay this process's stdio to the joined server's `keepfold mcp`
+    (keepfold.remote.relay; the exit code is its own)."""
+    taint.utf8_stdio()
+    from keepfold.remote import relay
+
+    raise SystemExit(relay.main(sys.stdin.buffer, sys.stdout.buffer))
+
+
+def _joined_to_server(opts: dict) -> bool:
+    """Whether this `keepfold mcp` serves the joined server instead of a local vault: the plugin's
+    fixed `keepfold mcp` (no --vault on argv) on a computer with remote.json. KEEPFOLD_VAULT does
+    not count (a project's env must not split the memory), an explicit --vault serves that vault,
+    the browse-search flag stays local by rule, and a call with --remote-* is a server being used
+    by another computer's relay, which must serve here, never hand over again."""
+    if "--vault" in sys.argv[2:] or opts.get("private") or "remote" in opts:
+        return False
+    from keepfold import remote
+
+    return remote.joined()
+
+
 def _serve_mcp(opts: dict) -> None:
     """`keepfold mcp` with options `_mcp_options` understood: through the brain's proxy when it
-    is wanted, else the server in this process."""
+    is wanted, else the server in this process. On a computer that joined a server, the server."""
+    if _joined_to_server(opts):
+        _relay_to_server()
     taint.utf8_stdio()  # as the CLI's callback does
     remote_guard.enforce(opts.get("vault"))  # over SSH: only from an encrypted disk; once, here
     from keepfold import mcp_proxy  # the proxy imports neither the SDK
