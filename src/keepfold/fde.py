@@ -13,11 +13,14 @@ import platform
 import plistlib
 import re
 import subprocess
+import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
 from keepfold._proc import NO_WINDOW
+from keepfold.i18n import t
 
 Runner = Callable[[list[str]], tuple[int, str]]
 
@@ -156,11 +159,49 @@ def _linux(path: Path, runner: Runner) -> Status:
     return Status("off", "", f"{source} has no encrypted layer")
 
 
+_HOW_TO = {
+    "Windows": "Turn on BitLocker for that drive (Settings > Privacy & security > Device "
+    "encryption, or Control Panel > BitLocker Drive Encryption).",
+    "Darwin": "Turn on FileVault (System Settings > Privacy & Security > FileVault).",
+    "Linux": "Put the volume on LUKS (cryptsetup), or enable native ZFS encryption.",
+    "other": "Encrypt the volume with your operating system's tool.",
+}
+
+
 def how_to(system: str | None = None) -> str:
     """One sentence on turning encryption on, for the OS."""
-    return {
-        "Windows": "Turn on BitLocker for that drive (Settings > Privacy & security > Device "
-        "encryption, or Control Panel > BitLocker Drive Encryption).",
-        "Darwin": "Turn on FileVault (System Settings > Privacy & Security > FileVault).",
-        "Linux": "Put the volume on LUKS (cryptsetup), or enable native ZFS encryption.",
-    }.get(system or platform.system(), "Encrypt the volume with your operating system's tool.")
+    key = system or platform.system()
+    return t(_HOW_TO[key if key in _HOW_TO else "other"])
+
+
+def warning(system: str | None = None) -> str:
+    """Why an unencrypted disk matters, and how to fix it (Status, Setup and `keepfold setup`)."""
+    why = t("If this computer is lost or stolen, anyone can read your notes from its disk.")
+    return f"{why} {how_to(system)}"
+
+
+# ---- one answer per process: the probe is an OS command (BitLocker's PowerShell: ~5.5 s cold) ----
+
+KEEP_S = 600.0  # the disk's state changes rarely; a person who turns it on waits at most this long
+_seen: dict[str, tuple[float, Status]] = {}
+_seen_lock = threading.Lock()
+
+
+def cached(path: Path, *, runner: Runner = run, system: str | None = None) -> Status:
+    """`status(path)`, asked once per KEEP_S seconds per volume folder, for callers that run more
+    than once (the app's Status and Setup pages). `doctor` and the server's start ask fresh."""
+    key = f"{system or platform.system()}|{_existing(path)}"
+    with _seen_lock:
+        hit = _seen.get(key)
+    if hit is not None and time.monotonic() - hit[0] < KEEP_S:
+        return hit[1]
+    answer = status(path, runner=runner, system=system)
+    with _seen_lock:
+        _seen[key] = (time.monotonic(), answer)
+    return answer
+
+
+def forget() -> None:
+    """Drop every kept answer (tests; a Check again button would too)."""
+    with _seen_lock:
+        _seen.clear()

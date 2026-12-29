@@ -49,6 +49,7 @@ function VaultStep({ d, lead }: { d: D; lead: boolean }) {
   return (
     <>
       {moved && <SettingsRow state={<State s="warn" />} label={t('Did you move your notes folder?')} detail={t('Keepfold used {path}, which is not there any more. Paste the folder’s new location below, or a new folder to start an empty notes folder.', { path: d.vault.path })} />}
+      {d.disk && <SettingsRow state={<State s="warn" />} label={d.disk.label} value={d.disk.value} detail={d.disk.detail} />}
       <div className="pad">
         <Field id="vault-path" label={t('The folder for your notes')} help={t('Keepfold adds its own folders and a history there, and never changes notes you already have. Obsidian can open it too.')}>
           <TextInput id="vault-path" value={path} placeholder={moved ? t('The folder’s new location') : undefined} onChange={(e) => setPath(e.target.value)} />

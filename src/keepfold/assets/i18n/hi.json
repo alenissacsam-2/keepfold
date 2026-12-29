@@ -3483,5 +3483,13 @@
   "No computer here has a pairing window open. Open one on your first computer: Devices > Open a pairing window.": "यहाँ किसी कंप्यूटर पर जोड़ने की विंडो खुली नहीं है। अपने पहले कंप्यूटर पर खोलें: डिवाइस > जोड़ने की विंडो खोलें।",
   "On the first computer, open Devices and choose Open a pairing window. Then look for it here.": "पहले कंप्यूटर पर डिवाइस खोलें और “जोड़ने की विंडो खोलें” चुनें। फिर इसे यहाँ खोजें।",
   "Start again": "फिर से शुरू करें",
-  "Waiting for {name} to add this computer.": "{name} के इस कंप्यूटर को जोड़ने का इंतज़ार है।"
+  "Waiting for {name} to add this computer.": "{name} के इस कंप्यूटर को जोड़ने का इंतज़ार है।",
+  "Disk encryption": "डिस्क एन्क्रिप्शन",
+  "on": "चालू",
+  "not known": "पता नहीं",
+  "If this computer is lost or stolen, anyone can read your notes from its disk.": "अगर यह कंप्यूटर खो जाए या चोरी हो जाए, तो कोई भी इसकी डिस्क से आपके नोट्स पढ़ सकता है।",
+  "Turn on BitLocker for that drive (Settings > Privacy & security > Device encryption, or Control Panel > BitLocker Drive Encryption).": "उस ड्राइव के लिए BitLocker चालू करें (Settings > Privacy & security > Device encryption, या Control Panel > BitLocker Drive Encryption)।",
+  "Turn on FileVault (System Settings > Privacy & Security > FileVault).": "FileVault चालू करें (System Settings > Privacy & Security > FileVault)।",
+  "Put the volume on LUKS (cryptsetup), or enable native ZFS encryption.": "वॉल्यूम को LUKS (cryptsetup) पर रखें, या ZFS का अपना एन्क्रिप्शन चालू करें।",
+  "Encrypt the volume with your operating system's tool.": "वॉल्यूम को अपने ऑपरेटिंग सिस्टम के टूल से एन्क्रिप्ट करें।"
 }

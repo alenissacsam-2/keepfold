@@ -33,7 +33,7 @@ def test_taint_reads_the_list_and_parses_no_source(monkeypatch):
     finally:
         taint._known_keys.cache_clear()
     assert keys == frozenset(known.current())
-    assert {"vault", "exclude", "localllm", "search_model", "version"} <= keys
+    assert {"vault", "exclude", "localllm", "search_model", "version", "remote"} <= keys
 
 
 def test_the_scan_finds_the_same_keys_when_it_parses_every_file(monkeypatch):

@@ -9,6 +9,7 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
+from keepfold import fde
 from keepfold.i18n import t, tn
 
 from . import (
@@ -25,6 +26,8 @@ log = logging.getLogger(__name__)
 __all__ = [
     "TEMP_VAULT",
     "backup_row",
+    "disk_row",
+    "disk_warning",
     "safe_row",
     "rows",
     "ON_TIME",
@@ -73,6 +76,26 @@ def backup_row(root: Path, now: float | None = None) -> dict | None:
     )
 
 
+def disk_row(root: Path | None, state: fde.Status | None = None) -> dict:
+    """Disk encryption of the notes folder's disk: the doctor's probe (`fde.status`, asked once
+    per ten minutes and kept: it runs an OS command). `state` is for tests. Unknown counts as off.
+    Raises `cache.Checking` while a first read may not wait for the probe."""
+    s = state or cache.kept(("fde", str(root)), lambda: fde.cached(root or Path.home()), slow=True)
+    label = t("Disk encryption")
+    if s.on:
+        return make_row("disk", label, "ok", t("on"), s.method)
+    value = t("off") if s.state == "off" else t("not known")
+    return make_row("disk", label, "warn", value, fde.warning())
+
+
+def disk_warning(root: Path | None) -> dict | None:
+    """The disk row when the disk is not known to be encrypted, else None: Setup's warning."""
+    with contextlib.suppress(cache.Checking):
+        if (row := disk_row(root))["state"] != "ok":
+            return row
+    return None
+
+
 def safe_row() -> dict | None:
     """The one row `keepfold app --safe` adds."""
     from keepfold import vault_format
@@ -91,6 +114,8 @@ def rows(root: Path | None) -> list[dict]:
     scope = root if v["ok"] else None  # the checks that read the vault run only on a real one
     if v["ok"]:
         out += [r for r in (archive_row(root), backup_row(root)) if r]
+    with contextlib.suppress(cache.Checking):  # no row until its probe has an answer
+        out.append(disk_row(scope))
     out.append(git_row())
     out.append(_search_model_row(facts.embedding(scope)))
     out.append(_apps_row(root, v["ok"]))

@@ -31,7 +31,9 @@ def mcp(
     remote_excluded: Annotated[bool, typer.Option("--remote-excluded", hidden=True)] = False,
 ) -> None:
     """Serve the Keepfold MCP tools over stdio."""
-    from keepfold import entry, mcp_server  # the mcp SDK is only needed here
+    from keepfold import entry, mcp_server, remote_guard  # the mcp SDK is only needed here
+
+    remote_guard.enforce(vault)  # over SSH: only from an encrypted disk
 
     # `keepfold remote` starts this over ssh; the three hidden options are its folder label
     remote = entry.remote_args(remote_protocol, remote_label, remote_excluded, private)
