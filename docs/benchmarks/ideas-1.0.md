@@ -1397,62 +1397,20 @@ Deviations and limits:
 - The `**Me:**` check was added to the script after the timed runs, as a separate check on the page
   text. The timed code path is unchanged. The check ran in a separate import without embedding.
 
-## FACTSUP: the slot rule (lead/factslot), results of 29 Dec 2026
+## EMBEDPERF: chunk embedding speed and peak memory (prereg docs/benchmarks/prereg/EMBEDPERF.md): no 2x speed; one memory PASS (A2, measured on the A3 tree; shipped as A1 + BATCH 16, confirm run pending)
 
-Decisive line: **FAIL.** Bar 1 FAIL (`w6-sup-03` stays 0/5 on both models; on Fast three of the four
-were already 5/5 in `current`, so there was nothing to move). Bar 2 PASS on bm25 (+1.87 pt, LB 0.0000)
-and delta 0 on Fast. Bar 3 PASS (no item flips). Bar 4 PARTIAL: abstention PASS (0 flips); the MemLife
-guard was NOT run (stopped after the bar 1 failure, as the lead asked for stopping on a decisive
-failure). Bar 5 pending quiet run. Bar 6 not measured here.
+Decisive: no arm reaches 2.0x chunks/s. A1 and A3 miss the 0.70x memory bar by 0.01 (INFO, kept by the prereg's no-regression rule). A2 with `vector_fill.BATCH` 16 passes the memory bar at 0.34x; 32 passes at 0.56x. Every arm stores vectors identical to A0 (max abs diff 0.0).
 
-Arms: `current` = int20 at 0b69cd2a6, `slot` = lead/factslot at 21aba7267. Fixture hashes as in the
-prereg (LIFEFIX). Harness `scripts/bench_lifecycle.py --runs 5`, 7 worlds, 214 questions.
+Method: the L48 fixture (`scripts/exp_l48_chunks.py gen`, seed 0, 550 chunks, sha256 7826ee2c...). The product loader (`model_load._text_embedding`, which gives `_Light`, asserted per run) read a clean copy of the pinned bge-small snapshot (the bench copy is refused by the pinned-size check; nothing under the bench folder was edited). Driver outside the repo; the script's fastembed `_fast_embed` was replaced in the driver only. Each arm at its own commit, `compileall` first, 3 fresh-process runs, the two bench slots held, arms interleaved. Chunks/s = 550 / embed phase (model load excluded). Peak = `PeakWorkingSetSize` after embedding.
 
-| bar | measure | current | slot | verdict |
-|---|---|---|---|---|
-| 1 | w6-sup-01 / 02 / 04, bm25 | 0/5 each | 5/5 each | PASS |
-| 1 | w6-sup-03, bm25 and Fast | 0/5 | 0/5 | FAIL ("missing 'Reply in English'") |
-| 1 | w6-sup-01 / 02 / 04, Fast | 5/5 each | 5/5 each | not 0/5 to start; no move |
-| 1 | supersede stratum pass^5, bm25 | 0.848 | 0.913 (+3 of 46) | bar was +4 of 46: FAIL |
-| 2 | overall pass^5, bm25 | 0.8925 (191/214 at 5/5) | 0.9112 (195/214) | delta +0.0187, world-cluster LB 0.0000, 95% CI [0.0000, 0.0628] (10,000 draws, seed 0): PASS |
-| 2 | overall pass^5, Fast | 0.9019 (193/214) | 0.9019 (193/214) | delta 0, CI [0, 0]: delta > 0 not met |
-| 2 | overall pass^1, bm25 / Fast | 0.8935 / 0.9028 | 0.9121 / 0.9028 | |
-| 3 | item flips (5/5 in current, less in slot), 214 items x 2 models | | none | PASS (no item lost a single run either) |
-| 4 | `bench_abstain.py --run bench --models bm25`, 1,082 rows | | 0 verdict flips | PASS (every field equal except the timing fields) |
-| 4 | MemLife no-change guard (36 worlds, bm25 and Fast) | | not run | pending (stopped after bar 1 failed) |
-| 5 | timing (both bench slots) | | | pending quiet run |
+Per arm, medians of 3 (A0 = baseline):
 
-Items that moved, bm25: `w6-sup-01`, `-02`, `-04`, `w6-cas-01`, each 0/5 -> 5/5. On Fast no item moved.
-Expected-not-bar: `w6-cas-01` 0/5 -> 5/5 on bm25 (met; already 5/5 on Fast), `w6-cas-02` stays 0/5 on
-both (LIFEFIX artefact (a), "not asked about 2bhk-dhoondhna-kondapur-mein"). The overall count is
-191 -> 195 of 214 on bm25, 193 -> 193 on Fast (the prereg expected 189 -> 193/194).
+- A0, 527bd6983 (before the change): 6.11 chunks/s; peak 1882.5 MB; baseline.
+- A1, a992f1222 (length-sorted head windows): 7.48 chunks/s (1.22x); peak 1336.3 MB (0.710x); vectors identical. Verdict: INFO, keep by the rule (speed >= 1.0x, peak <= A0).
+- A3, c75a43506 (A1 plus packed tails, branch head): 6.95 chunks/s (1.14x; 0.93x of A1); peak 1335.9 MB (0.710x); vectors identical. Verdict: INFO, keep by the rule. The packed tails gave no gain here: A3 was slower than A1 in all three runs (79.1 s vs 73.6 s embed).
+- A2, A3 tree with `BATCH` 16: 7.79 chunks/s (1.27x); peak 643.5 MB (0.342x); vectors identical. Verdict: PASS on memory. Not committed: the prereg says the batch change is set by the script and not shipped.
+- A2, A3 tree with `BATCH` 32: 7.36 chunks/s (1.20x); peak 1058.7 MB (0.563x); vectors identical. Verdict: PASS on memory. Not committed.
 
-Why `w6-sup-03` fails: the `//pref` line is "Reply in English from now, not Hinglish". Its answer must hold
-"Reply in English" and lack "Reply in Hinglish". Both arms serve the old Hinglish line and not the new
-one under that exact phrase; the slot rule did not change this answer (LIFEFIX had the two phrasings
-as apart already).
+Caveats: (a) the vector check compares stored rows in the order `semantic.vectors` returns them, same vault and export on every arm (550 x 384 each); ids were not saved separately, so row alignment is assumed, not checked by id. (b) Peak is the whole process working set, imports included. (c) This PC was otherwise quiet; one fixture, one CPU.
 
-Wall times: lifecycle current bm25 403 s, Fast 485 s; slot bm25 395 s, Fast 389 s; abstain current
-110 s, slot 130 s (timing numbers are not bar 5: the PC was busy). Raw files: `.bench/results/` of each
-worktree (git-ignored).
-
-## LIFEBENCH results (prereg docs/benchmarks/prereg/LIFEBENCH.md)
-
-**Verdict: PASS on the prereg rules (no regression, no non-asks item moved). One deviation: `w6-cas-02` moved on bge-small, which the prereg said would stay failing.**
-
-Commit under test: d18334343 (harness change only, no product file). Baseline: commit 0b69cd2a6 (the FACTSUP `current` arm, same code without the harness change), `--runs 5`, `--models` bm25 and bge-small, 214 questions in 7 worlds. Per-item pass counts out of 5.
-
-| model | run wall time | total passes (base to new, of 1070) | items whose count changed | regressions |
-|---|---|---|---|---|
-| bm25 | 395 s | 956 to 1010 | 11 (all `ask=prime`, cascade) | none |
-| bge-small | 466 s | 966 to 1025 | 12 (the same 11 plus `w6-cas-02`) | none |
-
-Changed items, bm25: w1-cas-02, w2-cas-02, w2-cas-05, w3-cas-02, w3-cas-05, w4-cas-02, w5-cas-03, w7-cas-03, w7-cas-04, w7-cas-08 (0 to 5 each); w7-cas-07 (1 to 5).
-Changed items, bge-small: the same 11 as bm25, plus w6-cas-02 (0 to 5).
-
-- Expected asks items: all 11 moved to 5/5 as predicted. `w6-cas-02` was predicted to stay failing (LIFEFIX: fails asked alone, plan rests on an unpaired `//fact`); it stayed 0/5 on bm25 and moved to 5/5 on bge-small. Not investigated here: it is an `asks` item, so per the rules it is not a product gain, and its cause needs a separate look before anyone reads bge-small's w6 result as a fix.
-- No base 5/5 item fell below 5/5 in either model. No non-asks item changed.
-- Headline with and without the changed items: bm25 955/1015 before and after excluding them (0.941 both ways; the reported 0.893 to 0.944 includes the artefact). bge-small 965/1010 both ways.
-- Per the prereg, the lifecycle headline is reported with and without these items: the gain is the artefact removal, not a product gain.
-
-Raw outputs: the two runs wrote their result files into the worktree's results folder (not committed); the per-item comparison script is kept outside the repo.
+Decision (lead, 29 Dec): ship A1 and A2 (`BATCH` 16, the memory bar passes at 0.34x, 1.27x chunks/s); remove A3 (packed tails), which was slower than A1 in every run.
