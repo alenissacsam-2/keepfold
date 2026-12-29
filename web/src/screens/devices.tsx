@@ -232,7 +232,7 @@ function UsbRow({ usb, busy, sync }: { usb: Usb; busy: boolean; sync: () => unkn
     void reload();
   });
   const state = usb.state === 'plugged' ? <State s="ok" word={t('Plugged in ({label})', { label: usb.label ?? '' })} />
-    : usb.foreign ? <State s="warn" word={t('A Keepfold drive of another vault')} />
+    : usb.foreign ? <State s="warn" word={t('A Keepfold drive of another notes folder')} />
     : <State s="off" word={usb.state === 'unplugged' ? t('Not plugged in') : t('Not set up')} />;
   const action = usb.state === 'plugged' ? <Button id="dv-usb-sync" aria-busy={busy || undefined} onClick={sync}>{t('Sync with drive')}</Button>
     : usb.state === 'not_set_up' ? <Button id="dv-usb-use" aria-expanded={form} aria-controls="dv-usb-form" onClick={() => setForm((x) => !x)}>{t('Use a drive')}</Button> : undefined;

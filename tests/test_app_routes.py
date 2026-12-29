@@ -4,6 +4,7 @@ patch on the server module. Nothing may get lost or shadowed in the split."""
 
 import ast
 import inspect
+import re
 from pathlib import Path
 
 import pytest
@@ -293,7 +294,9 @@ def test_patched_names_stay_on_the_server_module_and_mixins_never_read_them():
 def test_mixins_do_not_import_the_server_module():
     for p in ROUTES.glob("*.py"):
         text = p.read_text(encoding="utf-8")
-        assert "app.server" not in text and "import server" not in text, p.name
+        # the app's server module, by any spelling (keepfold.sync.lan's `server` is another module)
+        bad = r"app\.server|from \.+ import server\b|from keepfold\.app import [^\n]*\bserver\b"
+        assert not re.search(bad, text), p.name
 
 
 @pytest.mark.parametrize("name", ["Busy", "NotFound", "IMPORTS", "DRY_IDLE_S", "CLOUD_FIELDS"])

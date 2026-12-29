@@ -271,8 +271,9 @@ def _peer_key(ident: _Identity, mode: int, kid: bytes, pub: bytes | None) -> byt
     if not _KID.fullmatch(kid):
         raise ChannelError("handshake")
     name = kid.decode("ascii")
-    if name == ident.kid:  # our own kid played back at us: this computer reached itself
-        raise ChannelError("self")
+    if name == ident.kid:  # our own kid: a reflection only with our own key (the list's in mode 0)
+        own = mode == SYNC or (pub is not None and dk.kid_of(pub) == name)
+        raise ChannelError("self" if own else "handshake")  # another key claiming us: refused
     if name in ident.revoked:
         raise ChannelError("revoked")
     listed = ident.live.get(name)

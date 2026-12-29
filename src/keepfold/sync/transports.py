@@ -272,7 +272,7 @@ def _git(ctx: Ctx) -> Way | None:
     return Way("git", pull, push)
 
 
-_LAN_FAILED = ("could not be reached", "connection was refused", "not an address")
+_LAN_FAILED = ("could not be reached", "connection was refused", "got no answer", "not an address")
 
 
 def _lan(ctx: Ctx) -> Way | None:

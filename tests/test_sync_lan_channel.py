@@ -846,12 +846,12 @@ def test_a_spent_receive_counter_closes_instead_of_wrapping(w):
 
 def test_a_device_never_talks_to_itself(w):
     ci, cr, _, _ = sync(w, "a", "a")  # the same list, the same key: our own kid played back
-    assert code(ci) == "handshake" and isinstance(cr, ChannelError)
+    assert code(ci) == "self" and isinstance(cr, ChannelError)
     _, cr, _, _ = run(  # a valid signature of our own key does not matter either
         (w.home["a"], lambda s: raw_initiator(s, w.kid["a"], w.key["a"])),
         (w.home["a"], lambda s: ch.respond(s, w.vault["a"])),
     )
-    assert code(cr) == "handshake"
+    assert code(cr) == "self"  # a reflection: the client leaves it out of the report (LANSELF)
 
 
 def test_no_key_shows_in_a_repr(w):

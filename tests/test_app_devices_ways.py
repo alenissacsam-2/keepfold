@@ -44,6 +44,8 @@ def test_every_way_is_off_until_it_is_set_up(app, world):
         assert w["lan"] == {
             "listen": False,
             "overlay": False,
+            "blocked_hint": False,
+            "blocked_at": None,
             "listening": False,
             "addresses": [],
             "window": None,
