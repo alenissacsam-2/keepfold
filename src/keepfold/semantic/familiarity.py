@@ -19,7 +19,7 @@ from . import fusion_table, page_weights
 
 np = lazy_np(globals())  # numpy loads on first use
 
-MIN_WORDS = 4  # a shorter prompt ("hi", "help me with this") scores low without being new ground
+MIN_WORDS = 3  # a shorter prompt ("hi", "help me with this") scores low without being new ground
 TOP = 5  # peakedness compares the best page with this one
 POOL = 400  # best pages read: enough that TOP of them are not chats or hubs
 

@@ -98,9 +98,13 @@ def _coverage(index) -> str:
 def _gated_ids(core, p, ids: list[str], semantic) -> list[str]:
     """`ids` (the pages Related lists) after the familiarity gate (semantic.familiarity): none
     but the X-ray's pins when no page stands out or the brain has little on the subject, which
-    `p.xr["new_ground"]` then says. Only a prompt with enough content words is gated."""
+    `p.xr["new_ground"]` then says. Only a prompt with enough content words is gated; a greeting
+    or an ack (delta.trivial) is about nothing, so the pages that echo its words (a chat titled
+    "hi") are dropped as well."""
     from keepfold.semantic import familiarity
 
+    if delta.trivial(p.prompt):
+        return [i for i in ids if i in p.xs["pin"]]
     if len(prime.terms(p.prompt)) < familiarity.MIN_WORDS:
         return ids
     got = familiarity.gate(

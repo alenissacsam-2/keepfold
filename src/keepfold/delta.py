@@ -51,7 +51,7 @@ ACKS = frozenset(
     (
         "hi hello hey hiya yo ok okay k kk yes yeah yep yup no nope nah sure thanks thank you thx "
         "ty cool great nice good fine got it alright right done perfect awesome go on continue "
-        "morning evening night bye please and so"
+        "morning evening night bye please and so there a lot much very how are doing today"
     ).split()
 ) | frozenset(
     normalize_for_search(w)
