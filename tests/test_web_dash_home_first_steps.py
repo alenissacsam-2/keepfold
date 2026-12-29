@@ -52,7 +52,9 @@ def steps(tmp_path, url, home, js="", *more, width=1280):
         url,
         [
             until("!!document.getElementById('home')"),
-            wait(500),
+            until(
+                "!!document.querySelector('.hm-bento')"
+            ),  # Home holds its first draw (up to 300 ms, more on a slow runner) for the Needs answer
             E("rows", ROWS),
             E("btns", BTNS),
             E("calls", CALLS),
