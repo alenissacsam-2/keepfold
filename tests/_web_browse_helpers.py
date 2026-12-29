@@ -54,28 +54,6 @@ HISTORY = {
 }
 
 
-CLOUD = {
-    "cloud_processing": False,
-    "provider": None,
-    "model": None,
-    "base_url": None,
-    "api_key_env": None,
-    "key_set": False,
-    "presets": ["openai", "openrouter", "gemini", "anthropic"],
-    "runs": [],
-}
-
-
-RUN = {
-    "ts": "2026-12-10T08:00:00Z",
-    "provider": "openai",
-    "model": "gpt-x",
-    "items": 12,
-    "chars": 3400,
-    "skipped": 1,
-}
-
-
 LOGIN = {"supported": True, "exists": False, "command": "keepfold-receiver --background"}
 
 
@@ -86,24 +64,12 @@ def view(**kw) -> dict:
         "last_processed": "2026-12-10T08:00:00Z",
         "login": dict(LOGIN),
         "history": dict(HISTORY),
-        "cloud": dict(CLOUD),
     }
     v.update(kw)
     return v
 
 
-FULL = view(
-    cloud={
-        **CLOUD,
-        "cloud_processing": True,
-        "provider": "custom",
-        "model": "gpt-x",
-        "base_url": "https://example.com/v1",
-        "api_key_env": "TEST_KEY",
-        "key_set": True,
-        "runs": [RUN],
-    }
-)
+FULL = view()
 
 
 NONE_FOUND = view(history={"available": True, "imported": None, "scanned": False, "sources": []})

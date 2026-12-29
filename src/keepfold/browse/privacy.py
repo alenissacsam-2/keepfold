@@ -54,7 +54,6 @@ class Settings:
     # never saved at all; None: from the legacy adult/sensitive "skip" (adult by default)
     skip_categories: tuple[str, ...] | None = None
     private_mcp: bool = False  # allow `keepfold mcp --private` (local models only)
-    cloud_processing: bool = False  # a cloud model may process cloud-audience browsing
     skip_profiles: tuple[str, ...] = ()  # source keys unticked in the app: no automatic import
 
     def __post_init__(self):
@@ -130,7 +129,6 @@ def load_settings(config: dict | None = None) -> Settings:
         hidden_from_claude=_hidden_categories(browse),
         skip_categories=_category_list(browse, "skip_categories"),
         private_mcp=browse.get("private_mcp") is True,
-        cloud_processing=browse.get("cloud_processing") is True,
         sensitive=_choice(browse, "sensitive", SENSITIVE, "private"),
         deny=_domain_list(browse, "deny_domains"),
         allow=_domain_list(browse, "allow_domains"),

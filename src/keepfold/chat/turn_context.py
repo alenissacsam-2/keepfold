@@ -74,8 +74,7 @@ def _span(a: date, b: date, today: date | None = None) -> str:
 
 
 def _local(runner) -> bool:
-    """Only a plain loopback localllm.Runner hears private passages: cloudllm's CloudRunner
-    subclasses Runner, so isinstance would let it through."""
+    """Only a plain loopback localllm.Runner hears private passages, never a subclass."""
     if type(runner) is not localllm.Runner:
         return False
     try:

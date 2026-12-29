@@ -304,7 +304,7 @@ def test_audience_control_round_trip(app, home):
 
     (home / ".keepfold").mkdir(exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text(
-        "vault: V\nbrowse:\n  browsers: [chrome]\n  cloud_processing: true\n", encoding="utf-8"
+        "vault: V\nbrowse:\n  browsers: [chrome]\n", encoding="utf-8"
     )
     want = dict.fromkeys(lists.CATEGORIES, "local") | {
         "adult": "skip",
@@ -314,7 +314,7 @@ def test_audience_control_round_trip(app, home):
     assert call(app, "POST", "/api/browse/settings", _browse_body(audience=want))[0] == 200
     c = taint.config()
     b = c["browse"]
-    assert c["vault"] == "V" and b["browsers"] == ["chrome"] and b["cloud_processing"] is True
+    assert c["vault"] == "V" and b["browsers"] == ["chrome"]
     assert b["skip_categories"] == ["adult", "betting"]
     assert b["cloud_categories"] == [
         x
@@ -330,75 +330,21 @@ def test_audience_control_round_trip(app, home):
         assert call(app, "POST", "/api/browse/settings", _browse_body(audience=bad))[0] == 400
 
 
-def test_cloud_settings_off_by_default_https_and_no_key_field(app, home, vault, monkeypatch):
-    from keepfold import cloudllm, taint
+def test_the_cloud_model_option_is_gone(app, home):
+    """The browse page has no cloud block and the route is gone; an old config's keys are only
+    ignored (nothing sends browsing anywhere)."""
+    from keepfold import taint
+    from keepfold.browse import load_settings
 
-    cloud = call(app, "GET", "/api/browse")[1]["cloud"]
-    assert cloud["cloud_processing"] is False and cloud["provider"] is None
-    assert cloud["key_set"] is False and cloud["runs"] == []
-    assert set(cloud["presets"]) == set(cloudllm.PRESETS)
+    assert "cloud" not in call(app, "GET", "/api/browse")[1]
+    assert call(app, "POST", "/api/browse/cloud", {"cloud_processing": True})[0] != 200
     (home / ".keepfold").mkdir(exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text(
-        "vault: V\ncloudllm:\n  max_items: 50\nbrowse:\n  visible_to_claude: true\n",
+        "vault: V\ncloudllm:\n  provider: openai\nbrowse:\n  cloud_processing: true\n",
         encoding="utf-8",
     )
-    body = {
-        "cloud_processing": True,
-        "provider": "custom",
-        "model": "gpt-x",
-        "base_url": "https://llm.example/v1",
-        "api_key_env": "MY_CLOUD_KEY",
-    }
-    for bad in (
-        {"base_url": "http://llm.example/v1"},
-        {"base_url": "https://u@llm.example"},
-        {"api_key_env": "sk-abcdef0123456789"},
-        {"api_key_env": "A B"},
-        {"api_key_env": "AIzaSyA1234567890abcdefghijklmnopqrstu"},
-        {"provider": "acme"},
-        {"model": "x y"},
-        {"cloud_processing": "yes"},
-        {"api_key": "sk-abcdef0123456789"},
-        {"key": "x"},
-        {"token": "x"},
-        {"secret": "x"},
-    ):
-        code, js, _, _ = call(app, "POST", "/api/browse/cloud", {**body, **bad})
-        assert code == 400, bad
-    assert "cloudllm" not in taint.config() or taint.config()["cloudllm"] == {"max_items": 50}
-    assert call(app, "POST", "/api/browse/cloud", body)[0] == 200
-    c = taint.config()
-    assert c["cloudllm"] == {
-        "max_items": 50,
-        "provider": "custom",
-        "model": "gpt-x",
-        "base_url": "https://llm.example/v1",
-        "api_key_env": "MY_CLOUD_KEY",
-    }
-    assert c["browse"] == {"visible_to_claude": True, "cloud_processing": True}
-    assert call(app, "POST", "/api/browse/cloud", {**body, "provider": "openai"})[0] == 200
-    assert "base_url" not in taint.config()["cloudllm"]  # a preset's base is its own
-
-    monkeypatch.setenv("MY_CLOUD_KEY", "sk-VALUEMARKER0123456789")
-    (vault / ".keepfold" / "cloud-log.jsonl").write_text(
-        '{"ts": "2026-11-18T10:00:00Z", "provider": "openai", "model": "gpt-x", "items": 3, '
-        '"chars": 900, "skipped": 1}\nnot json\n',
-        encoding="utf-8",
-    )
-    _, js, raw, _ = call(app, "GET", "/api/browse")
-    assert js["cloud"]["key_set"] is True and b"VALUEMARKER" not in raw
-    assert js["cloud"]["runs"] == [
-        {
-            "ts": "2026-11-18T10:00:00Z",
-            "provider": "openai",
-            "model": "gpt-x",
-            "items": 3,
-            "chars": 900,
-            "skipped": 1,
-        }
-    ]
-    assert call(app, "POST", "/api/browse/cloud", {**body, "cloud_processing": False})[0] == 200
-    assert taint.config()["browse"]["cloud_processing"] is False
+    assert not hasattr(load_settings(), "cloud_processing")
+    assert call(app, "GET", "/api/browse")[0] == 200 and taint.config()["vault"] == "V"
 
 
 def test_setup_order_connects_apps_before_the_local_model(app):

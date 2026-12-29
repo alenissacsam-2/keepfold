@@ -525,61 +525,6 @@ def test_r2_7_a_torn_site_days_file_is_set_aside_and_removes_nothing(vault, hist
     assert any("set aside" in ln for ln in lines) and all("://" not in ln for ln in lines)
 
 
-class Router:
-    """run_deepen with a fake local and a fake cloud runner; `flip(cur)` changes the settings
-    after the first cloud call."""
-
-    def __init__(self, monkeypatch, settings, flip=None):
-        from keepfold import cloudllm
-
-        self.cur, self.local, self.cloud = [settings], FakeLLM(), FakeLLM()
-        self.topics = []
-        real = self.cloud.site
-
-        def cloud_site(name, titles, labels, candidates, topics, *, budget=None):
-            self.topics.append((name, list(topics)))
-            out = real(name, titles, labels, candidates, topics, budget=budget)
-            if flip and len(self.cloud.asked) == 1:
-                self.cur[0] = flip(self.cur[0])
-            return out
-
-        self.cloud.site = cloud_site
-        monkeypatch.setattr(bs, "load_settings", lambda config=None: self.cur[0])
-        monkeypatch.setattr(
-            bs, "local_runner", lambda budget_s=None: (self.local, localllm.Budget(100))
-        )
-        monkeypatch.setattr(cloudllm, "find", lambda *a, **k: self.cloud)
-        monkeypatch.setattr(cloudllm, "audit", lambda *a, **k: None)
-        monkeypatch.setattr(sites, "update_vectors", lambda v, say=None, **kw: None)
-
-    def run(self, vault):
-        return bs.run_deepen(Vault(vault), say=lambda s: None)
-
-
-def test_s3_moving_a_category_to_local_mid_run_stops_the_cloud_for_it(vault, hist, monkeypatch):
-    imp(vault, hist)  # health (webmd.com) is visible
-    rt = Router(
-        monkeypatch,
-        replace(OWNER, cloud_processing=True),
-        flip=lambda s: replace(s, hidden_from_claude=("adult", "health")),
-    )
-    rt.run(vault)
-    cloud = [a[0] for a in rt.cloud.asked]
-    assert cloud and cloud[0] != "webmd.com"
-    assert "webmd.com" not in cloud and "webmd.com" in [a[0] for a in rt.local.asked]
-    assert not any("webmd.com" in c for a in rt.cloud.asked[1:] for c in a[2])
-
-
-def test_s6_the_cloud_hears_only_the_hubs_linked_to_that_site(vault, hist, monkeypatch):
-    imp(vault, hist)
-    rt = Router(monkeypatch, replace(OWNER, cloud_processing=True))
-    rt.run(vault)
-    got = dict(rt.topics)
-    assert got["lichess.org"] == ["chess hub"]
-    assert got["ana.github.io"] == []
-    assert not any("cooking hub" in t for t in got.values())
-
-
 def test_write_holds_the_vault_lock_in_short_chunks(tmp_path, monkeypatch):
     """R2-3: 20k pages under one lock held it for 114 s; other writers then timed out."""
     from collections import Counter

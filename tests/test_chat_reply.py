@@ -23,7 +23,7 @@ from _chat_helpers import (  # noqa: F401  (fixtures, taken as arguments)
 )
 from conftest import note
 
-from keepfold import ask, chat, cloudllm, localllm, semantic
+from keepfold import ask, chat, localllm, semantic
 
 pytestmark = pytest.mark.usefixtures("home")
 
@@ -548,14 +548,12 @@ def test_still_nothing_shows_the_pages_searched_and_stays_out_of_history(vault, 
     assert "gave no answer" not in json.dumps(msgs)
 
 
-def test_a_cloud_runner_never_hears_private_passages(vault, monkeypatch):
-    cloud = cloudllm.CloudRunner("openai", "https://api.example.com/v1", "gpt-x")
-    monkeypatch.setattr(
-        cloudllm.CloudRunner,
-        "stream",
-        lambda *a, **k: pytest.fail("the cloud runner was asked"),
-        raising=False,
-    )
+def test_a_runner_subclass_never_hears_private_passages(vault):
+    class Hosted(localllm.Runner):  # only the plain loopback Runner is a local model
+        def stream(self, *a, **k):
+            pytest.fail("the runner subclass was asked")
+
+    cloud = Hosted("openai", "https://api.example.com/v1", "gpt-x")
     _, ev = _turn(vault, None, "car motor", cloud)  # never asked: the search results instead
     assert ev[0]["model"] == "Keepfold" and ev[-2]["no_model"] is True
     far = localllm.Runner("ollama", "http://10.1.2.3:11434", "m")

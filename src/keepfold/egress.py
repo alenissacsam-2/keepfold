@@ -89,14 +89,6 @@ REGISTRY: tuple[Egress, ...] = (
         switch="click",
     ),
     Egress(
-        "cloudllm.py",
-        "your cloud model's address",
-        "titles of browsed pages and their sites, for pages in categories you set to cloud, "
-        "with your API key",
-        "only when you turn on cloud processing and set a cloud model",
-        switch="browse.cloud_processing",
-    ),
-    Egress(
         "cli/connect.py",
         "github.com (through Claude Code)",
         "Claude Code's download of the Keepfold plugin",

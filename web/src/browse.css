@@ -3,9 +3,6 @@
 .bro-field label { display: block; margin-bottom: 8px; font-weight: 560; }
 .bro-area { display: block; width: 100%; max-width: 62ch; padding: 10px 14px; line-height: 1.5; resize: vertical; }
 .bro-help { margin: 8px 0 0; max-width: 62ch; font-size: 13.5px; color: var(--tx2); }
-.bro-step { padding: 0 24px; }
-.bro-step .bro-help { margin: 12px 0 4px; }
-.st-in.bro-32 { width: 32ch; }
 .st-in.bro-6 { width: 7ch; font-variant-numeric: tabular-nums; }
 .bro-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bro-err { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--tx); font-weight: 560; }
@@ -30,7 +27,7 @@
   .bro-table .n { text-align: start; }
   .bro-lab td:nth-child(n+2)::before { content: attr(data-label) " "; }
   .bro-lab td:nth-child(n+3)::before { content: ", " attr(data-label) " "; }
-  .bro-field, .bro-step { padding-inline: 16px; }
+  .bro-field { padding-inline: 16px; }
 }
 
 /* browser profiles: the count at the end, the sentence under the name */

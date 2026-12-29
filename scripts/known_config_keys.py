@@ -21,8 +21,9 @@ LIST = PACKAGE / "assets" / "known_config_keys.json"
 
 # a file without one of these names holds no key, so it is never parsed
 CONFIG_NAME = re.compile(r"\b(?:cfg|conf|config|write_config|_write_config)\b")
-# rerank: the reranker's switch, removed in 0.9.0; an old config keeps it, ignored, not a typo
-ALWAYS = {"version", "rerank"}
+# rerank: the reranker's switch, removed in 0.9.0; cloudllm: the cloud browsing model's block,
+# removed after 0.22; an old config keeps them, ignored, not a typo
+ALWAYS = {"version", "rerank", "cloudllm"}
 NAMES = {"cfg", "conf", "config"}
 WRITERS = ("write_config", "_write_config")
 

@@ -113,7 +113,7 @@ def test_the_badge_says_local_only_or_names_what_is_on_counts_the_apps_and_hides
         "Kept on this computer",
         "Connected AI apps: 1",
         None,
-        "Local, plus update check and cloud model",
+        "Local, plus update check and phone bot",
     ]
     # a 34 px pill with a hairline ring, the same neutral capsule whatever is on (no ember halo), and the words stay ink
     assert got["off"][1][3] >= 34
@@ -314,8 +314,7 @@ def test_the_switch_posts_read_the_badge_again_and_it_changes_its_words(tmp_path
     assert out["v"][3] == 2  # boot, and once after the POST to the switch
     t = (SRC / "actions.tsx").read_text(encoding="utf-8")
     assert (
-        "EGRESS_POSTS = ['/api/app/update-check', '/api/browse/cloud', '/api/phone/set', '/api/phone/forget']"
-        in t
+        "EGRESS_POSTS = ['/api/app/update-check', '/api/phone/set', '/api/phone/forget']" in t
     )  # the second switch has no screen yet: its list is pinned (the phone bot's two are on it)
 
 

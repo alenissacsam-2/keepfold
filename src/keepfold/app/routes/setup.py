@@ -16,7 +16,6 @@ from pathlib import Path
 from keepfold import ai_apps, app_bundle, update
 from keepfold.app import actions, status, wizard
 from keepfold.app.routes._common import (
-    CLOUD_FIELDS,
     _bool,
     _checkout,
     _connect_skipped,
@@ -197,61 +196,6 @@ def _categories(value, key: str) -> list[str]:
     if not isinstance(value, list) or not all(c in lists.CATEGORIES for c in value):
         raise ValueError(f"{key} must list categories from {', '.join(lists.CATEGORIES)}")
     return [c for c in lists.CATEGORIES if c in value]
-
-
-def _checked_cloud_fields(body: dict) -> dict:
-    """The cloud model's text fields from the page (empty ones as None), checked. The caller has
-    refused any other field."""
-    from keepfold import cloudllm
-
-    got = {k: body.get(k) or None for k in CLOUD_FIELDS[1:]}
-    if not all(v is None or (isinstance(v, str) and len(v) <= 300) for v in got.values()):
-        raise ValueError("provider, model, base_url and api_key_env must be text")
-    if got["provider"] is not None and got["provider"] not in (*cloudllm.PRESETS, "custom"):
-        raise ValueError(f"provider must be one of {', '.join(cloudllm.PRESETS)} or custom")
-    if got["model"] is not None and not _model_chars_ok(got["model"]):
-        raise ValueError("not a model name")
-    if got["provider"] != "custom":
-        got["base_url"] = None  # a preset's base is its own
-    elif got["base_url"] is not None:
-        cloudllm._check(got["base_url"])  # https with a host, or ValueError
-    _check_key_variable(got["api_key_env"])
-    return got
-
-
-def _check_key_variable(env: str | None) -> None:
-    """The key's variable name must be a name, never the key itself."""
-    from keepfold import cloudllm
-    from keepfold.vault import secret_pattern
-
-    if env is None:
-        return
-    cloudllm.check_env_name(env)
-    if secret_pattern(env):
-        raise ValueError(
-            "api_key_env is the NAME of an environment variable, such as "
-            "OPENAI_API_KEY; never paste the key here"
-        )
-
-
-def _check_cloud_complete(got: dict) -> None:
-    """Turning the cloud model on needs every field its provider uses."""
-    need = {"provider": "a provider", "model": "a model", "api_key_env": "the variable name"}
-    if got["provider"] == "custom":
-        need["base_url"] = "the Base URL"
-    if gap := [w for k, w in need.items() if got[k] is None]:
-        raise ValueError(f"To turn the cloud model on, fill in {' and '.join(gap)} first.")
-
-
-def _merge_cloud(old: dict, got: dict, on: bool) -> dict:
-    """The `cloudllm:` and `browse:` blocks with the cloud fields applied (under the lock)."""
-    c = old.get("cloudllm") if isinstance(old.get("cloudllm"), dict) else {}
-    c = {k: v for k, v in c.items() if k not in CLOUD_FIELDS}
-    b = old.get("browse") if isinstance(old.get("browse"), dict) else {}
-    return {
-        "cloudllm": {**c, **{k: v for k, v in got.items() if v is not None}},
-        "browse": {**b, "cloud_processing": on},
-    }
 
 
 class SetupRoutes(AppHost):
@@ -702,12 +646,11 @@ class SetupRoutes(AppHost):
         )
 
     def browse(self) -> dict:
-        """The browsing page: its settings, past history and cloud model state."""
+        """The browsing page: its settings and past history."""
         b = status.browse(self.root if self.entry() else None)
         return {
             **b,
             "history": status.history(self.root if self.entry() else None, self.scanned),
-            "cloud": status.cloud(self.root if self.entry() else None),
         }
 
     def browse_settings(self, body: dict) -> dict:
@@ -736,23 +679,6 @@ class SetupRoutes(AppHost):
             ai_apps.refresh_rules(self.entry())
         except Exception as e:  # noqa: BLE001  (the periodic pass tries again)
             print(f"keepfold app: rules block refresh failed: {log_where(e)}", file=sys.stderr)
-        return {"ok": True}
-
-    def cloud(self, body: dict) -> dict:
-        """Save the cloud model: `browse.cloud_processing` and `cloudllm` (other keys kept).
-        Never a key: only the name of the variable that holds it. Empty fields are removed."""
-        from keepfold import taint
-
-        if extra := set(body) - set(CLOUD_FIELDS):
-            raise ValueError(
-                f"unknown field {sorted(extra)[0]!r}: the key itself is never "
-                "sent here, only the name of the variable that holds it"
-            )
-        on = _bool(body, "cloud_processing")
-        got = _checked_cloud_fields(body)
-        if on:
-            _check_cloud_complete(got)
-        taint.write_config(lambda old: _merge_cloud(old, got, on))
         return {"ok": True}
 
     def auto_settings(self, body: dict) -> dict:

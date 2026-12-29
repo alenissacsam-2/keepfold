@@ -677,8 +677,3 @@ def test_cache_prompt_goes_to_openai_compatible_runners_only(stream):
         r.chat("sys", "user")
         assert [("cache_prompt" in b) for b in s.bodies] == [kind == "openai"] * 2
     assert s.bodies and "cache_prompt" not in json.dumps(s.bodies)  # ollama: none
-
-    from keepfold import cloudllm
-
-    c = cloudllm.CloudRunner("openai", "https://api.example.com/v1", "m")
-    assert c.cache_prompt is False  # a hosted API may reject the key

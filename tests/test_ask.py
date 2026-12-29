@@ -4,7 +4,7 @@ browse search and recall, a local runner only, passages as untrusted data."""
 import pytest
 from conftest import FakeEmbed, note
 
-from keepfold import ask, cloudllm, localllm, semantic
+from keepfold import ask, localllm, semantic
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -132,20 +132,13 @@ def test_no_search_model_is_an_error(vault, monkeypatch):
     assert out["error"] == "not_set_up" and "keepfold model download" in out["message"]
 
 
-def test_the_cloud_runner_is_never_used(vault, monkeypatch, home):
+def test_a_retired_cloud_config_is_ignored(vault, monkeypatch, home):
     (home / ".keepfold").mkdir(exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text(
         "cloudllm: {provider: openai, model: gpt-x, api_key_env: TEST_CLOUD_KEY}\n"
         "browse: {cloud_processing: true}\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("TEST_CLOUD_KEY", "sk-test")
-
-    def no_cloud(*a, **k):
-        raise AssertionError("ask used the cloud runner")
-
-    monkeypatch.setattr(cloudllm, "find", no_cloud)
-    monkeypatch.setattr(cloudllm.CloudRunner, "_post", no_cloud)
     r = Fake()
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: r)
     assert ask.ask(vault, "car motor")["answer"] == r.reply and r.asked

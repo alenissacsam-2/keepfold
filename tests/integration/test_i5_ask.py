@@ -11,7 +11,7 @@ from conftest import FakeEmbed, note
 from typer.testing import CliRunner
 
 from integration.builders import fake_ollama
-from keepfold import ask, cli, cloudllm, localllm, semantic
+from keepfold import ask, cli, localllm, semantic
 from keepfold.browse import vectors
 from keepfold.cli import search
 from keepfold.vault import Vault
@@ -29,12 +29,6 @@ def ollama(root, home, monkeypatch):
     monkeypatch.setattr(localllm, "_PROBES", [])  # never the real 127.0.0.1:11434
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
 
-    def no_cloud(*a, **k):
-        raise AssertionError("ask built or used a cloud runner")
-
-    monkeypatch.setattr(cloudllm, "find", no_cloud)
-    monkeypatch.setattr(cloudllm.CloudRunner, "__init__", no_cloud)
-    monkeypatch.setenv("TEST_CLOUD_KEY", "sk-test-not-a-real-key-000000")
     pad = " ".join(f"car{i:03d}" for i in range(60))  # about 420 characters before FAR
     note(
         root,
@@ -50,11 +44,7 @@ def ollama(root, home, monkeypatch):
     )
     note(root, "notes/engines.md", "title: Engines\n", "# Engines\n\nAutomobile car motor.\n")
     with fake_ollama() as f:
-        cli._write_config(
-            localllm={"url": f.url},
-            browse={"cloud_processing": True},
-            cloudllm={"provider": "openai", "model": "gpt-x", "api_key_env": "TEST_CLOUD_KEY"},
-        )
+        cli._write_config(localllm={"url": f.url})
         yield f
 
 

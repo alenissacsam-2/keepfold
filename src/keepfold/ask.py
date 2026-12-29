@@ -6,8 +6,8 @@ checks of the model's answer against them (`check_cites`, `unquoted`) and the an
 (`ask`, or `results` when no local model runs).
 
 Passages come from the private browse search, the main recall and, only when the caller asks,
-a search of private notes (`_private_hits`). The answer is a local model's only: never
-cloudllm, because the passages can include local-only browsing and private notes. Passages are
+a search of private notes (`_private_hits`). The answer is a local model's only,
+because the passages can include local-only browsing and private notes. Passages are
 untrusted page text, wrapped as data (`<untrusted_note>`); `ask_orders` puts the lines that
 address the model as removed.
 """
@@ -1165,7 +1165,7 @@ def ask(
     if semantic.embedder_at(vault.root) is None:
         return {"error": "not_set_up", "message": semantic.NOT_SET_UP}
     try:
-        runner = runner or localllm.find()  # local only: never cloudllm
+        runner = runner or localllm.find()  # local only
     except ValueError as e:  # a non-loopback url or a cloud model in the config
         return {"error": "no_local_model", "message": str(e)}
     today = today or date.fromisoformat(local_day(datetime.now(UTC)))

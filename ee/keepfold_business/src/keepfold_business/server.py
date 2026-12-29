@@ -67,7 +67,6 @@ def pinned_config(root: Path, cfg: TeamConfig) -> dict:
         "vault": str(root),
         "git": {"enabled": bool(cfg.git), "private_browsing": False},
         "app": {"night": False, "warm_hook": False, "update_check": False},
-        "browse": {"cloud_processing": False},
     }
 
 

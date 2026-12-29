@@ -37,7 +37,7 @@ NET_VERBS = {"push", "fetch", "clone", "pull", "marketplace"}
 # module: why it is flagged though nothing leaves the PC (so it is not in REGISTRY)
 ALLOWED = {
     "egress.py": "the address check and the pinned opener (R75): it connects only for a caller "
-    "that is itself registered (cloudllm.py), and the zero-egress guard's own "
+    "that is itself registered (update.py, webfetch.py), and the zero-egress guard's own "
     "sockets stay inside the private ranges",
     "ai_apps/old_names.py": "`claude plugin marketplace remove` of the old Cortex plugin's "
     "marketplace, run only after the new plugin installed (that install is "

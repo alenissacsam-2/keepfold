@@ -92,7 +92,7 @@ Windows may say it "protected your PC", because the installer is not code-signed
 - **It remembers for you.** Your AI chats, notes, decisions and what you read are saved by themselves, as plain notes in a folder you pick (your *vault*).
 - **The AI apps you connect get your context.** Connect an app once, in a click. Keepfold plugs in through MCP, the standard way AI apps use outside tools. Claude Code, Codex CLI and Gemini CLI get your context with the first message of each chat, through a hook. Other apps get it when they call Keepfold's tools. Cursor, VS Code and Codex also get your pinned lines in a rules file.
 - **It answers from your own data.** The app's Chat answers questions about your notes, chats and browsing, with sources, using an AI model on your computer. Without a local model, it answers only questions about Keepfold's own records, such as the sites you visited or what is due.
-- **It stays private.** No account and no telemetry. Your notes stay on your computer. Keepfold sends nothing about you anywhere on its own: the AI apps you connect see what Keepfold hands them, a cloud model is used only if you turn one on, and the only automatic connection is a check with GitHub for a new Keepfold version, which you can turn off.
+- **It stays private.** No account and no telemetry. Your notes stay on your computer. Keepfold sends nothing about you anywhere on its own: the AI apps you connect see what Keepfold hands them, and the only automatic connection is a check with GitHub for a new Keepfold version, which you can turn off.
 
 *Every screenshot in this README shows the bundled sample vault of Sam, a made-up student, plus made-up demo data. None of it is a real person's.*
 
@@ -297,7 +297,7 @@ The Windows installer is not signed yet. Keepfold plans to apply to SignPath Fou
 
 **Do I need to code?** No. You install Keepfold, then click through the app. The terminal commands in this README are optional.
 
-**Does it cost anything?** Keepfold is free and open source (MIT). Your AI apps' own plans are separate. The optional local model is free; the optional cloud model is billed by whichever provider you use.
+**Does it cost anything?** Keepfold is free and open source (MIT). Your AI apps' own plans are separate. The optional local model is free.
 
 **Which AI apps work with it?** Claude Desktop, Claude Code, Codex CLI, Gemini CLI, Cursor, VS Code (Copilot), Windsurf (now Devin Desktop), Antigravity and LM Studio connect in one click; Zed, Cline, GitHub Copilot CLI and JetBrains Junie can be connected too. For ChatGPT and Gemini on the web, which can't plug in, the app gives you a short "context pack" to copy and paste. [Step-by-step for each app.](docs/CONNECT.md)
 
@@ -459,7 +459,6 @@ Keepfold is local-first: it works on your computer, not in a cloud. [docs/PRIVAC
 - **ID numbers stay off cloud AI apps** *(0.9.0)*. Aadhaar, PAN, passport and card numbers on your pages are replaced with a note such as "[Aadhaar ending 9012, hidden from cloud apps]" in everything Claude, ChatGPT, Gemini and other cloud apps get from Keepfold. Your vault and your local model keep the full numbers. An Aadhaar or card number must pass its check digit, and a passport number must sit near the word "passport", so most other long numbers are left alone; still, about 1 in 10 plain 12-digit numbers that start with 91 also passes the Aadhaar check and is hidden. It is on by default, with its switch on the **Connect AI apps** page.
 - **Your vault is yours alone** *(0.9.0)*. A new vault is readable by your account only (folder mode 700 on macOS and Linux). `keepfold doctor` warns when an existing vault is open to others, and `keepfold doctor --fix-permissions` fixes it. A vault that is synced, on a network drive, on another drive than your home folder, on a drive without NTFS or owned by another account is left as it is, with a warning. Tested on Windows so far.
 - **Browsing has three settings per category.** *Don't save* (adult, by default), *Local AI only* (health, money, betting, dating, sexuality, drugs and self-harm start here: only a model on this computer may read them), or *Cloud AI apps can read*. Nothing from browsing is visible to cloud AI apps until you turn that switch on. Sign-in, payment and bank pages that Keepfold's built-in lists recognise are dropped and never stored. Add any other site to `deny_domains`.
-- **The cloud model is off by default.** If you opt in, it may sort and summarise only the *Cloud AI apps can read* categories. It needs an HTTPS address, reads its API key from an environment variable you name (a setting of your computer; the app never takes a key), sends at most 500 requests a run unless you change the cap, refuses a request that looks like it holds a secret, and logs counts only. It never sees a skipped or local-only category, and if no local model is running, local-only data is skipped rather than sent.
 - **Local models stay local.** Keepfold talks to Ollama or LM Studio (programs that run models on your computer) on this computer only, ignores proxy settings and refuses models whose name marks them as cloud models (Ollama's `-cloud`).
 - **Do not publish your vault.** It holds your profile and private pages; a pre-push hook (a git check that runs before sharing) in the vault stops an ordinary `git push` (it is a guard against mistakes; `git push --no-verify` skips it). If your vault already had a pre-push hook, Keepfold keeps yours.
 
@@ -690,7 +689,6 @@ flowchart TB
         NIGHT["Night pass, off by default<br/>after each chat import, files chats<br/>under your topics, proposes decisions"]
         LLM["Local model, optional<br/>Ollama or LM Studio"]
     end
-    CLOUD["Cloud model<br/>opt-in, off by default"]
     CC & CD & OT -->|MCP| MCP
     MCP & APP -->|reads| GATE
     GATE --> SRCH & FOLD
@@ -703,7 +701,6 @@ flowchart TB
     BS --> SRCH
     LLM -.->|Chat answers| APP
     LLM -.->|sorts and summarises| BR
-    BR -.->|"only 'cloud may read' categories"| CLOUD
 ```
 
 ### How a question is searched

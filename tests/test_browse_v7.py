@@ -15,7 +15,7 @@ from conftest import FakeEmbed, git
 from test_browse_sites import OWNER, days_text, hidden, visible
 from typer.testing import CliRunner
 
-from keepfold import cli, cloudllm, doctor, localllm, semantic, session
+from keepfold import cli, doctor, localllm, semantic, session
 from keepfold.browse import build, forget, privacy, sites, sources, store, vectors
 from keepfold.catalog import Catalog
 from keepfold.index import Index
@@ -185,14 +185,15 @@ def test_c1_no_verdict_keeps_a_title_local_and_verdicts_are_cached(vault, hist):
     assert "Living quietly with my condition" in again.asked  # asked again: no verdict yet
 
 
-def test_c1_the_cloud_runner_is_never_the_classifier(vault, hist, monkeypatch):
-    cloud = cloudllm.CloudRunner("openai", "https://api.example.com/v1", "m")
+def test_c1_a_runner_subclass_is_never_the_classifier(vault, hist, monkeypatch):
+    class Hosted(localllm.Runner):  # a Runner subclass is not the plain loopback model
+        def classify(self, *a, **k):
+            raise AssertionError("a runner subclass classified browsing")
 
-    def boom(*a, **k):
-        raise AssertionError("a cloud runner classified browsing")
+        def summarise(self, *a, **k):
+            return None
 
-    monkeypatch.setattr(cloudllm.CloudRunner, "classify", boom)
-    monkeypatch.setattr(cloudllm.CloudRunner, "summarise", lambda *a, **k: None)
+    cloud = Hosted("openai", "https://api.example.com/v1", "m")
     assert build.local_only(cloud) is None
     imp(vault, hist, runner=cloud)
     assert "chess tactics ·" not in visible_text(vault)  # no verdict: still local

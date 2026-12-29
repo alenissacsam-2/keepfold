@@ -11,8 +11,6 @@ from keepfold.app import status, wizard
 
 DRY_IDLE_S = 600  # X-ray's shared dry-run index goes after 10 unused minutes, as a model does
 
-CLOUD_FIELDS = ("cloud_processing", "provider", "model", "base_url", "api_key_env")
-
 IMPORTS = (
     "claude",
     "chatgpt",

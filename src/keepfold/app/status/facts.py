@@ -1,11 +1,10 @@
 """Plain, read-only facts the Status board and Setup show: the config, the notes folder,
-the last index, the search model, the cloud settings and the guided-import counts. Only
+the last index, the search model and the guided-import counts. Only
 numbers, booleans and date strings leave here (`safe`)."""
 
 from __future__ import annotations
 
 import contextlib
-import json
 import os
 import re
 import sys
@@ -24,7 +23,6 @@ __all__ = [
     "vault",
     "indexed",
     "embedding",
-    "cloud",
     "imports",
 ]
 
@@ -150,48 +148,6 @@ def embedding(root: Path | None = None) -> dict:
     if root is not None:
         out["indexed"] = indexed(root)
     return out
-
-
-def cloud(root: Path | None) -> dict:
-    """The cloud-model settings (never the key: only whether its variable is set) and the last
-    runs from <vault>/.keepfold/cloud-log.jsonl, counts only."""
-    from keepfold import cloudllm
-
-    c = config().get("cloudllm")
-    c = c if isinstance(c, dict) else {}
-    b = config().get("browse")
-    env = c.get("api_key_env") if isinstance(c.get("api_key_env"), str) else None
-    runs = []
-    try:
-        lines = (
-            (root / cloudllm.LOG).read_text(encoding="utf-8").splitlines()[-10:]
-            if root is not None
-            else []
-        )
-    except OSError:
-        lines = []
-    for line in reversed(lines):
-        try:
-            r = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(r, dict):
-            runs.append(
-                {
-                    **safe({k: r.get(k) for k in ("ts", "items", "chars", "skipped")}),
-                    **{k: str(r.get(k, ""))[:100] for k in ("provider", "model")},
-                }
-            )
-    return {
-        "cloud_processing": isinstance(b, dict) and b.get("cloud_processing") is True,
-        "provider": c.get("provider"),
-        "model": c.get("model"),
-        "base_url": c.get("base_url"),
-        "api_key_env": env,
-        "key_set": bool(env and os.environ.get(env, "").strip()),
-        "presets": list(cloudllm.PRESETS),
-        "runs": runs,
-    }
 
 
 def imports(root: Path | None = None) -> dict:

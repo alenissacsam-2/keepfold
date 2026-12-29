@@ -1637,15 +1637,6 @@
     ],
     "plural": false
   },
-  "Base URL (https only)": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "Before you connect an app": {
     "where": [
       "app"
@@ -2167,15 +2158,6 @@
     ],
     "plural": false
   },
-  "Characters": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "Chat": {
     "where": [
       "app",
@@ -2399,15 +2381,6 @@
     ],
     "files": [
       "src/screens/llm.tsx"
-    ],
-    "plural": false
-  },
-  "Choose a provider": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -2679,15 +2652,6 @@
     "plural": false
   },
   "Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "Cloud model": {
     "where": [
       "app"
     ],
@@ -3780,15 +3744,6 @@
     ],
     "files": [
       "src/shell/Dock.tsx"
-    ],
-    "plural": false
-  },
-  "Custom (OpenAI-compatible)": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -7999,15 +7954,6 @@
     ],
     "plural": false
   },
-  "Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). {reopen}": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "Keepfold now uses {path}.": {
     "where": [
       "app"
@@ -8809,15 +8755,6 @@
     ],
     "plural": false
   },
-  "Let a cloud model sort and summarise": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "Let cloud AI apps read your browsing?": {
     "where": [
       "app"
@@ -9119,15 +9056,6 @@
     ],
     "plural": false
   },
-  "Linux: add this line to ~/.profile, then log out and in.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "List": {
     "where": [
       "app",
@@ -9288,15 +9216,6 @@
     "plural": false
   },
   "Local model, on this computer": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/honest.ts"
-    ],
-    "plural": false
-  },
-  "Local model, plus cloud processing for browsing": {
     "where": [
       "app"
     ],
@@ -9683,7 +9602,6 @@
       "app"
     ],
     "files": [
-      "src/screens/browse.tsx",
       "src/screens/llm.tsx"
     ],
     "plural": false
@@ -9972,15 +9890,6 @@
     ],
     "files": [
       "src/screens/how.tsx"
-    ],
-    "plural": false
-  },
-  "Name of the environment variable that holds your API key": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -10903,15 +10812,6 @@
     ],
     "plural": false
   },
-  "No variable named yet.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "No visits.": {
     "where": [
       "app"
@@ -11240,15 +11140,6 @@
     ],
     "files": [
       "src/makers.tsx"
-    ],
-    "plural": false
-  },
-  "Not set": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -11830,15 +11721,6 @@
     "plural": false
   },
   "Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests.": {
     "where": [
       "app"
     ],
@@ -12678,15 +12560,6 @@
     ],
     "plural": false
   },
-  "Pages of the categories set to Cloud AI apps can read go to the model you choose below, for short descriptions. Local AI only pages never leave this computer.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "Pages read per answer": {
     "where": [
       "app"
@@ -13458,15 +13331,6 @@
     ],
     "plural": false
   },
-  "Provider": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "Quantitative": {
     "where": [
       "app",
@@ -13767,15 +13631,6 @@
       "src/dash/brain/Drawer.tsx",
       "src/palette.ts",
       "src/screens/vocab.tsx"
-    ],
-    "plural": false
-  },
-  "Recent cloud runs": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -14102,15 +13957,6 @@
     ],
     "files": [
       "src/screens/status.tsx"
-    ],
-    "plural": false
-  },
-  "Requests": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -15435,24 +15281,6 @@
     ],
     "plural": false
   },
-  "Send browsing pages to a cloud model?": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "Send to the cloud model": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "Send your bot a note to save it. /due lists what is due, /review asks three questions, /ask searches your notes. Reminders arrive here too. Keepfold has to be running.": {
     "where": [
       "app"
@@ -15477,15 +15305,6 @@
     ],
     "files": [
       "src/chat/Message.tsx"
-    ],
-    "plural": false
-  },
-  "Sends short requests about your browsing pages to a cloud model that writes their descriptions.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -15552,15 +15371,6 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
-    ],
-    "plural": false
-  },
-  "Set": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -16235,15 +16045,6 @@
     ],
     "files": [
       "src/screens/setup.tsx"
-    ],
-    "plural": false
-  },
-  "Skipped for a secret": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -20343,15 +20144,6 @@
     ],
     "plural": false
   },
-  "When": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "When Claude asks before a Keepfold tool call, choose Always allow, or saving stops at every prompt.": {
     "where": [
       "app"
@@ -20614,15 +20406,6 @@
     ],
     "files": [
       "src/setup/history.tsx"
-    ],
-    "plural": false
-  },
-  "Windows: in PowerShell run this, then open a new terminal.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -21735,15 +21518,6 @@
     ],
     "plural": false
   },
-  "cloud model": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/LocalBadge.tsx"
-    ],
-    "plural": false
-  },
   "coding and communication preferences, for a code review chat": {
     "where": [
       "app"
@@ -21788,15 +21562,6 @@
     ],
     "files": [
       "src/dash/reader/model.ts"
-    ],
-    "plural": false
-  },
-  "counts only": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -21881,15 +21646,6 @@
       "src/dash/reader/model.ts"
     ],
     "plural": true
-  },
-  "e.g. {example}": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
   },
   "every": {
     "where": [
@@ -22152,15 +21908,6 @@
     ],
     "files": [
       "src/chat/Message.tsx"
-    ],
-    "plural": false
-  },
-  "macOS: add this line to ~/.zshrc, then open a new terminal.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -22507,17 +22254,7 @@
       "app"
     ],
     "files": [
-      "src/screens/browse.tsx",
       "src/screens/llm.tsx"
-    ],
-    "plural": false
-  },
-  "on": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -23684,30 +23421,12 @@
     ],
     "plural": false
   },
-  "{name} is not set for this app.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
   "{name} is open. It needs to restart to see Keepfold.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
-  "{name} is set for this app.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },

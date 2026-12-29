@@ -55,7 +55,7 @@ if TYPE_CHECKING:
         _served_this_week,
         capture_row,
     )
-    from .facts import _DATE, cloud, config, embedding, imports, indexed, notes, safe, vault, when  # noqa: F401
+    from .facts import _DATE, config, embedding, imports, indexed, notes, safe, vault, when  # noqa: F401
     from .integration_rows import claude_code_row, history_row, keepfold_version, llm_row  # noqa: F401
     from .local_model import _lms_state, llm, llm_settings, lms_models, lms_path, ollama_models  # noqa: F401
     from .login import (  # noqa: F401

@@ -15,7 +15,6 @@ import { useHtmlFlag } from '../hooks';
 import { registerAction } from '../palette';
 import { show } from '../route';
 import type { Screen } from '../screens';
-import { app } from '../state';
 import { useStore } from '../store';
 import { t } from '../i18n';
 
@@ -171,7 +170,6 @@ function useChatFocus(s: ReturnType<typeof cs.get>, d: ChatData) {
 function Chat({ d }: { d: ChatData }) {
   useHtmlFlag('docked'); // shell.css: the page leaves room for the composer, which is the dock here
   const s = useStore(cs);
-  const egress = useStore(app).egress;
   const [drop, setDrop] = useState(false);
   const was = useRef(false);
   useLayoutEffect(() => syncData(d), [d]); // before the first paint: no frame with an empty list
@@ -195,7 +193,7 @@ function Chat({ d }: { d: ChatData }) {
   const all = s.tail && !s.tail.fail ? [...s.msgs, s.tail.m] : s.msgs;
   const lastBot = [...all].reverse().find((m) => m.role === 'assistant');
   const used = lastBot?.sources?.length ? lastBot.sources : null;
-  const modelText = modelPill(d, egress), srcText = sourcesPill(s.settings);
+  const modelText = modelPill(d), srcText = sourcesPill(s.settings);
   const memAt = s.remembers > 0 ? Math.min(s.remembers, all.length) - 1 : -1;
   const esc = (e: KeyboardEvent) => {
     // Esc stops a streaming answer, like Stop; a popup or the "#" list that took the key leaves it alone
