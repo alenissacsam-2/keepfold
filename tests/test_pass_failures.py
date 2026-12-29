@@ -414,8 +414,8 @@ THREADS = {
     "proxy's start so it never waits for the vault import (S7)",
     ("brain_host.py", "self._run"): "a vault brain's listener on 127.0.0.1 (WB1, R71 D)",
     ("tui/boot.py", "self._run"): "the shell's start-up steps (config, hub, vault, home data), "
-    "one daemon thread so the intro draws while they run; they read, plus the one-time vault format "
-    "upgrade, which quit waits for",
+    "one daemon thread so the intro draws while they run; they read, plus the one-time vault "
+    "format upgrade, which quit waits for",
     ("app/desktop/hotkeys.py", "self.loop"): "the global hotkey's message loop",
     ("app/desktop/caption.py", "run"): "the title bar's colour fade, timed to the theme wash",
     ("app/desktop/window.py", "self.hide"): "hides the window off the window toolkit's thread",
