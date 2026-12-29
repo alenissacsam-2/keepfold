@@ -468,7 +468,8 @@ def test_a_request_that_starts_over_replaces_its_older_copy_but_never_the_revers
     doc = lambda at, nonce: json.dumps(  # noqa: E731
         {"v": 2, "from": KID, "commit": h, "nonce": nonce, "at": at}
     ).encode()
-    old, new = doc("2026-12-28T10:00:00Z", "11" * 32), doc("2026-12-28T10:05:00Z", "22" * 32)
+    now = time.time()  # inside the pairing window, or the mirror would prune it
+    old, new = doc(stamp(now - 120), "11" * 32), doc(stamp(now - 60), "22" * 32)
     path = f"pending/{KID}.challenge.json"
 
     def run(data):
@@ -480,6 +481,48 @@ def test_a_request_that_starts_over_replaces_its_older_copy_but_never_the_revers
     assert run(old).copied == 1
     assert run(new).copied == 1 and (dst / path).read_bytes() == new
     assert run(old).copied == 0 and (dst / path).read_bytes() == new
+
+
+def stamp(t):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+def test_expired_pending_files_of_strangers_are_pruned_and_free_the_slots(net, tmp_path):
+    """64 old pending files of unknown kids no longer block a fresh one; a listed device's folder
+    and a fresh stranger entry stay."""
+    dst, h = tmp_path / "d", "ab" * 32
+    old = stamp(time.time() - pairing.PENDING_TTL - pairing.CLOCK_SLACK - 60)
+    for i in range(mirror.PENDING_MAX):
+        junk = json.dumps({"v": 2, "from": KID, "commit": h, "nonce": h, "at": old}).encode()
+        put(dst, f"pending/{i:016x}.challenge.json", junk)
+    fresh_at = stamp(time.time() - 10)
+    fresh = json.dumps({"v": 2, "from": KID, "commit": h, "nonce": h, "at": fresh_at}).encode()
+    dummy(dst, net.kid["b"], 1)
+    src = DictSource({f"pending/{KID}.challenge.json": fresh})
+    with net.w.on("a"):
+        report = merge(net.w.vault("a"), src, dst, me=net.kid["a"], dst_is_mine=True)
+    assert report.copied == 1 and (dst / "pending" / f"{KID}.challenge.json").exists()
+    assert [n for n in names(dst) if n.startswith("pending/")] == [f"pending/{KID}.challenge.json"]
+    assert (dst / net.kid["b"] / "1.bundle").exists()
+
+
+def test_a_full_list_of_fresh_strangers_is_not_evicted(net, tmp_path):
+    """Inside the window nothing is evicted: a flood cannot push out the entry being approved."""
+    dst, h = tmp_path / "d", "ab" * 32
+    at = stamp(time.time() - 10)
+    for i in range(mirror.PENDING_MAX):
+        junk = json.dumps({"v": 2, "from": KID, "commit": h, "nonce": h, "at": at}).encode()
+        put(dst, f"pending/{i:016x}.challenge.json", junk)
+    src = DictSource(
+        {
+            f"pending/{KID}.challenge.json": json.dumps(
+                {"v": 2, "from": KID, "commit": h, "nonce": h, "at": at}
+            ).encode()
+        }
+    )
+    with net.w.on("a"):
+        report = merge(net.w.vault("a"), src, dst, me=net.kid["a"], dst_is_mine=True)
+    assert report.copied == 0 and len(names(dst)) == mirror.PENDING_MAX
 
 
 def test_a_damaged_pending_entry_is_refused(net, tmp_path):
