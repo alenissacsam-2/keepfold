@@ -28,6 +28,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Changed
 
+- Building search vectors uses about two-thirds less memory and is about a fifth faster.
 - `keepfold backup --no-private` also drops lines in your own pages that name a private subject.
 - `keepfold forget` counts the files it could not read and reports them, instead of passing over them quietly.
 - A new backup is written, synced and checked before an older one is pruned.
