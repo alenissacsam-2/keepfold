@@ -918,3 +918,45 @@ bar, not clearly under it, and it was not measured at 1M. What is left and still
 cause 3 (the table scan, 9 to 14 s at 1M by the 200,000 figures) and the `LazyRow` build in the
 same load; a covering index of the columns `_load_rows` reads, or the body in its own table,
 would remove the scan of the bodies and needs a store schema change (a rebuild of every store).
+
+## Find at scale: the first query of a hot word (30 Dec 2026)
+
+The 1M row's find p50 / p95 (151 / 616 ms against the R71 bar of p95 under 100 ms) was profiled on
+a 200,000-page synthetic vault (`scripts/bench_scale.py`'s `scale_vault`, its 31 two-word
+queries of Zipf ranks 20-400; each word is a prefix, `"word"*`).
+
+Profile. A query word on at least `hot_df` pages (1 %) is answered from its stored postings
+(`keepfold.hot`: exact BM25 with numpy, about 12 ms a find here); a word with no entry yet goes to
+FTS5, which walks every posting of the word for its IDF (140 ms to 280 ms a word at 200,000 pages),
+and the entry was built by the scan thread only after a query had asked for it. So in a fresh
+store each query word's first find was the slow one: with the hot table emptied, 24 of 31 queries
+took the FTS5 path, and the slowest were the most frequent words. The other candidates were not
+the cause: the window cut is already `LIMIT`ed in SQL, no body is loaded for the candidates, and
+the per-hit work is on the 8 winners.
+
+Change: the idle scan thread now also builds the entries of the most frequent words before any
+query asks (`Hot.step(seed=True)`, at most `SEED_WORDS` words and `SEED_BYTES` of entries, most
+pages first, once per store). Entries are exact, so results do not change: the 32 queries'
+whole answers (ids, order, snippets) are byte-identical before and after. Tests:
+`tests/test_hot_postings.py` (the seed tests). `bench_scale.py baseline` waits for the seeds
+(`hot_seed_s`) before it times find, as it does for the name-key fill.
+
+Same vault, same queries, one fresh process each; the box was at 100 % CPU from other jobs, so
+the wall times swing and the CPU time of the call (15.6 ms clock steps) is the steadier column:
+
+| code | state | find p50 / p95 wall | find p50 / p95 CPU |
+|---|---|---|---|
+| before | hot table emptied (3 runs) | 50-95 / 285-323 ms | 47 / 209-228 ms |
+| after | seeded (5 runs) | 11-74 / 21-174 ms | 16 / 22-47 ms |
+
+The quietest runs: before 50 / 285 ms, after 11.5 / 21 ms. The seeding takes 160-190 s of idle
+time at 200,000 pages (512 entries, 75 MB).
+
+At 1M this change is not enough on its own. The seeded words fit `SEED_BYTES` (200 MB); at 1M
+pages the top 400 words alone need about 375 MB (6 bytes a page, five times the 200,000-page
+figure), so the seeds cover about the top 170 words, and the bench's ranks 20-400 stay mostly on
+FTS5 (a two-word query is fast only when both words are seeded: about one in six). Expect the 1M
+p50 to fall (the seeded half of the words, about five times the 200,000-page 12 ms) but the p95
+to stay near the FTS5 walk until `CAP_BYTES`, `CACHE_BYTES` and `SEED_BYTES` rise to about
+700 MB, 512 MB and 500 MB. That is a disk and memory budget to decide, not a code change; not made
+here, and 1M was not rebuilt.
