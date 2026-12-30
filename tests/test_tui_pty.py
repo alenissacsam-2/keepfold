@@ -97,6 +97,19 @@ def test_the_shell_starts_draws_and_quits_on_a_real_tty(tmp_path):
             ANSI.sub("", seen[mark:])[-1000:]
         )
         os.write(master, b"/quit\r")
+        # Keep reading until the child exits. On macOS a pty holds only a few KB, so a child whose
+        # frame (or restore) write finds the buffer full blocks until the parent reads: waiting
+        # with proc.wait() alone deadlocks there. Linux's 64 KB buffer hides it.
+        deadline = time.monotonic() + 20
+        while proc.poll() is None and time.monotonic() < deadline:
+            if select.select([master], [], [], 0.2)[0]:
+                try:
+                    chunk = os.read(master, 65536)
+                except OSError:  # EIO: the child closed its side
+                    break
+                if not chunk:
+                    break
+                seen += chunk.decode("utf-8", "replace")
         code = proc.wait(timeout=10)
         while select.select([master], [], [], 0.2)[0]:  # drain what the restore wrote
             try:
