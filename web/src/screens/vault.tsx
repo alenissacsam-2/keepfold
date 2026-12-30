@@ -26,7 +26,6 @@ type Plan = { folders: number; pages: number; links: number; clashes: number; mb
 
 const RECONNECT = t('Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.');
 const VAULT_HELP = t('Keepfold adds its own folders and a git history there, and never changes notes you already have. Obsidian can open it too. Your current notes folder stays where it is.');
-const TEST = 'Testing the newest backup'; // the server's job name, compared, never shown
 
 // the change-folder field's state lives above the screen (app.js vaultChange): it survives a redraw
 const vc = createStore({ open: false, text: '', reconnect: false });
@@ -48,7 +47,7 @@ onJobEnd.push((j) => {
   else if (j.name === 'Moving back to kind folders') toast.ok(t('Your notes are back in one folder for each kind.'));
   else if (j.section === 'connect') vc.set({ reconnect: false });
   // a backup kept, or one that restores, is memory kept: the save pulse plays once
-  if (route.get().current === 'vault' && (j.name === 'Backing up your notes folder' || j.name === TEST)) {
+  if (route.get().current === 'vault' && (j.name === 'Backing up your notes folder' || j.name === 'Testing the newest backup')) {
     setTimeout(() => savePulse(document.getElementById('backups-row')), 0);
   }
 });

@@ -9,9 +9,8 @@
     "Review cards (G19 e6): class and id strings built from a template (board r3-card{}, board rc{}, u{}, p{}, pick-{}-{}) and the button variant secondary are not shown text; reason: class/id.",
     "Dash shell, Home and Library (E7): class names and ids (view-, tab-, h-, num-roll, hrow, hfoot, rdot, library, step-ttl), the tabpanel role, aria-current true, the shell commands /keepfold about and /keepfold mock (commands are never translated), the settings routes, and the mascot states recall and wake are codes, not shown text.",
     "Element ids built from a template (not shown text): dv-found-{}, dv-found-row-{}, dv-found-e-{} (Devices join rows, their row and error line ids), wg-scope-{} (a setup scope tick id) and pages-{} (a status page row id).",
-    "Job name the server sends that job.ts compares (OWN_ERROR): the Devices page shows that job's error under its own row, so the name is never shown; translating it would break the comparison.",
     "Brand and file names as a prop label (Q1: Ollama, LM Studio, LM Studio server, Keepfold, keepfold-skill.zip) stay as written in every language.",
-    "Sentences outside JSX that are not shown text (Q1, --prose): SVG path data, key name lists, the pasted prompts for AI apps (English is the contract), job names the server sends and the page compares, the server's own brain legend (compared, then worded), the palette verb Go to and Switch space (group keys), and the brand names Google Gemini and LM Studio.",
+    "Sentences outside JSX that are not shown text (Q1, --prose): SVG path data, key name lists, the pasted prompts for AI apps (English is the contract), the server's own brain legend (compared, then worded), the palette verb Go to and Switch space (group keys), and the brand names Google Gemini and LM Studio.",
     "Logo (G19): the brand name Keepfold as the mark's label stays as written in every language, and the SVG transform string translate({} {}) scale({}) is geometry, not shown text.",
     "Mascot (lively pass): the lid tab's SVG path, the clip-path url(#{}) built from an id, data-mood=listen and the story's crop=full are attribute values, not shown text.",
     "Home (rebuild): the AI mark on the AI asked tile is a label like the brand name, the two /manage#... values are the links a failed ask offers, and aria-current=date marks today in This week: none is shown prose.",
@@ -58,9 +57,6 @@
   ],
   "src/HistoryRows.tsx": [
     "h-{}-{}"
-  ],
-  "src/job.ts": [
-    "Joining a computer"
   ],
   "src/JobLine.tsx": [
     "idle"
@@ -137,7 +133,6 @@
     "ok",
     "keepfold devices join --folder \"{}\" --into <an empty folder>",
     "keepfold sync setup --folder <a folder outside your notes folder>",
-    "Syncing your computers",
     "Google Drive",
     "keepfold sync git setup <remote>"
   ],
@@ -168,8 +163,7 @@
   "src/screens/vault.tsx": [
     "C:\\Notes\\MyNotes",
     "ok",
-    "warn",
-    "Testing the newest backup"
+    "warn"
   ],
   "src/screens/browse.tsx": [
     "b-aud-{}",
@@ -279,10 +273,6 @@
   ],
   "src/palette.ts": [
     "Go to"
-  ],
-  "src/setup/life.ts": [
-    "Importing past history",
-    "Processing browsing"
   ],
   "src/SettingsIndex.tsx": [
     "#settings/{}"

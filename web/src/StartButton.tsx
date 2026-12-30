@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Button } from './settings/ui';
 import { t } from './i18n';
+import { jobLabel } from './jobnames';
 import { useJobWait } from './job';
 
 /** A button that starts a job. The server runs one job at a time, so while another runs this one says what it waits for.
@@ -11,7 +12,7 @@ export function StartButton({ disabled, onClick, children, ...rest }: ComponentP
   return (
     <Button {...rest} aria-label={wait ? undefined : rest['aria-label']} aria-disabled={wait ? true : undefined} disabled={disabled}
       onClick={wait ? undefined : onClick}>
-      {wait ? t('Waiting for {job}', { job: wait }) : children}
+      {wait ? t('Waiting for {job}', { job: jobLabel(wait) }) : children}
     </Button>
   );
 }

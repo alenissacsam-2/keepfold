@@ -25,7 +25,6 @@ type Data = { folder?: string | null; folder_exists: boolean; enrolled: boolean;
 const reload = () => loadSection('devices');
 const WATCH_MS = 4000; // the same interval as Phone's pairing watch (phone.tsx)
 const GIVE_UP_MS = 120000; // the new computer stops waiting for an answer after two minutes and says what to try
-const SYNC_JOB = 'Syncing your computers'; // the name the server gives the round's job (routes/devices.py)
 const WAYS: Record<string, string> = { lan: t('Same network'), usb: t('USB drive'), git: t('Git remote') };
 const KINDS: Record<string, string> = { syncthing: 'Syncthing', onedrive: 'OneDrive', dropbox: 'Dropbox', googledrive: 'Google Drive', icloud: 'iCloud' };
 const way = (id: string) => WAYS[id] ?? id;
@@ -307,11 +306,11 @@ function LastRound({ last }: { last?: Last | null }) {
 
 /** The ways the same encrypted files travel between this vault's computers, and one Sync now over all of them (a job: the button is busy while it runs). */
 function HowMeet({ d, w }: { d: Data; w: Ways }) {
-  const busy = useJobWait() === SYNC_JOB;
+  const busy = useJobWait() === 'Syncing your computers';
   const drive = useRef(false); // the round was started by Sync with drive: it ends with Safe to unplug
   useEffect(() => {
     const f = (j: Job) => {
-      if (j.name !== SYNC_JOB) return;
+      if (j.name !== 'Syncing your computers') return;
       if (drive.current && !jobFailed(j)) toast.ok(t('Synced with drive. Safe to unplug.'));
       drive.current = false;
     };

@@ -10,6 +10,7 @@ import { SavedMark, useSaved } from '../feedback';
 import { t } from '../i18n';
 import { useStore } from '../store';
 import { cs, deleteAll, removeAll, saveSetting, type Settings } from './state';
+import { jobLabel } from '../jobnames';
 import type { Job } from '../job';
 
 /* Chat settings (INVENTORY R3): a Base UI Popover from a top-bar button, the same controls in the
@@ -54,7 +55,7 @@ function TestResult({ j }: { j: Job }) {
   const blocked = eval_ && (r.blocked ? t('{n} blocked', { n: String(r.blocked) }) + (r.model ? '' : ` (${r.model_note})`) : t('none blocked'));
   return (
     <div className="test-out">
-      <h3>{t('Last action: {name}', { name: j.name })} <span className="soft">{bad ? t('failed') : t('finished')}</span></h3>
+      <h3>{t('Last action: {name}', { name: jobLabel(j.name) })} <span className="soft">{bad ? t('failed') : t('finished')}</span></h3>
       {j.error && <p>{t('Failed: {error}', { error: j.error })}</p>}
       {r.cancelled && <p>{t('Cancelled: stopped before it finished; run it again any time.')}</p>}
       {eval_ && (

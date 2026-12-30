@@ -9,6 +9,7 @@ import { toast } from '../feedback';
 import { LastAction } from '../lastaction';
 import { loadSection } from '../lifecycle';
 import DateLabel from '../DateLabel';
+import { jobLabel } from '../jobnames';
 import { jobWord, jobWordText, jobs, onJobEnd, type Job } from '../job';
 import { show } from '../route';
 import { t, tn, tr } from '../i18n';
@@ -140,12 +141,12 @@ const lastWork = createStore({ j: null as Job | null });
 onJobEnd.push((j) => { if (WORK.test(j.name)) lastWork.set({ j }); });
 const firstLine = (t?: string | null) => (t ?? '').split('\n')[0].trim();
 function lifeOf(j: Job): [Life, string] {
-  if (j.running) return ['forming', j.line ? firstLine(j.line) : t('{name} is under way.', { name: j.name })];
+  if (j.running) return ['forming', j.line ? firstLine(j.line) : t('{name} is under way.', { name: jobLabel(j.name) })];
   const w = jobWord(j);
-  if (w === 'done') return ['done', t('{name} finished.', { name: j.name })];
-  if (w === 'failed') return ['failed', firstLine(j.error) || t('{name} did not finish. Check again, then copy the details under Something not working?', { name: j.name })];
-  if (w === 'cancelled') return ['delayed', t('{name} was cancelled. Nothing was changed; run it again any time.', { name: j.name })];
-  return ['delayed', `${j.name} ${jobWordText(w)}.`];
+  if (w === 'done') return ['done', t('{name} finished.', { name: jobLabel(j.name) })];
+  if (w === 'failed') return ['failed', firstLine(j.error) || t('{name} did not finish. Check again, then copy the details under Something not working?', { name: jobLabel(j.name) })];
+  if (w === 'cancelled') return ['delayed', t('{name} was cancelled. Nothing was changed; run it again any time.', { name: jobLabel(j.name) })];
+  return ['delayed', `${jobLabel(j.name)} ${jobWordText(w)}.`];
 }
 function Work({ rows }: { rows: Row[] }) {
   const live = useStore(jobs).view?.j;
@@ -153,7 +154,7 @@ function Work({ rows }: { rows: Row[] }) {
   const j = live && WORK.test(live.name) ? live : last;
   const h = rows.find((r) => r.id === 'history');
   const items: { key: string; life: Life; name: string; say: string; at?: string }[] = [];
-  if (j) { const [life, say] = lifeOf(j); items.push({ key: 'job', life, name: j.name, say }); }
+  if (j) { const [life, say] = lifeOf(j); items.push({ key: 'job', life, name: jobLabel(j.name), say }); }
   if (h && (h.state === 'warn' || h.state === 'ok') && h.at) {
     const say = String(h.detail ?? '').replace('{ago}', daysAgo(h.at));
     items.push({ key: 'history', life: h.state === 'warn' ? 'delayed' : 'done', name: h.label, say, at: h.at });

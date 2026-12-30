@@ -8,6 +8,7 @@ import { ChoiceCard, Input, ProgressBtn, State, Tile, Row as SettingsRow } from 
 import { Button, Pick, type Opt, ExtLink, Alert, Panel } from '../settings/ui';
 import { job, post } from '../actions';
 import { SavedMark, confirmDialog, toast, useSaved } from '../feedback';
+import { jobLabel } from '../jobnames';
 import { cancelJob, jobs, useJobWait, type Job, type JobView } from '../job';
 import { LastAction } from '../lastaction';
 import { t, tn, tr } from '../i18n';
@@ -292,7 +293,7 @@ function Download({ d, lead }: { d: Data; lead: boolean }) {
           <ProgressBtn sm busy={!!running} value={running ? pullOf(running).pct : null} ok={view?.kind === 'ok' && view.j.name.startsWith('Downloading ')}
             aria-disabled={held || undefined} // focus stays on it while it waits (a disabled button would drop focus)
             busyLabel={(pct) => (pct == null ? t('Downloading…') : t('Downloading {pct}%', { pct: String(pct) }))} doneLabel={t('Done')}
-            onClick={() => { if (!held) void pull(); }}>{waitFor && held ? t('Waiting for {job}', { job: waitFor }) : t('Download')}</ProgressBtn>
+            onClick={() => { if (!held) void pull(); }}>{waitFor && held ? t('Waiting for {job}', { job: jobLabel(waitFor) }) : t('Download')}</ProgressBtn>
         </>} />
     </Panel>
   );

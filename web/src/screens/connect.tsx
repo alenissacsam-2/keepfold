@@ -8,6 +8,7 @@ import { job, post } from '../actions';
 import { SavedMark, announce, confirmDialog, savePulse, toast, useSaved } from '../feedback';
 import { useMedia } from '../hooks';
 import { AppLogo } from '../logos';
+import { jobLabel } from '../jobnames';
 import { onJobEnd, type Job } from '../job';
 import { loadSection } from '../lifecycle';
 import { t, tn, tr } from '../i18n';
@@ -78,7 +79,7 @@ function LastApply() {
   if (!j) return null;
   const r = resultOf(j);
   return (
-    <Panel title={t('Last action: {name}', { name: j.name })} id="connect-last" note={failed(j) ? t('failed') : t('finished')}>
+    <Panel title={t('Last action: {name}', { name: jobLabel(j.name) })} id="connect-last" note={failed(j) ? t('failed') : t('finished')}>
       {j.error && <SettingsRow label={t('Failed')} detail={j.error} />}
       {r.cancelled && <SettingsRow label={t('Cancelled')} detail={t('Stopped before it finished; run it again any time.')} />}
       {r.rows && (r.rows.length ? <div className="cn-pad"><Changes rows={r.rows} /></div> : <p className="pad soft">{t('Nothing changed.')}</p>)}

@@ -11,7 +11,7 @@ import { loadSection } from '../lifecycle';
 import { daysAgo } from '../ago';
 import { jobs } from '../job';
 import { useStore } from '../store';
-import { IMPORTS, lastImport, lifeOf } from '../setup/life';
+import { isImport, lastImport, lifeOf } from '../setup/life';
 import '../browse.css';
 
 /* R8 Browsing (INVENTORY R8, S-5). PRIVACY: this page shows counts and states, never a page title, an address or a search. The one
@@ -362,7 +362,7 @@ function PastHistory({ d }: { d: Data }) {
 function ImportStatus({ d }: { d: Data }) {
   const v = useStore(jobs).view;
   const last = useStore(lastImport).j;
-  const j = v && v.j.running && IMPORTS.includes(v.j.name) ? v.j : last;
+  const j = v && v.j.running && isImport(v.j.name) ? v.j : last;
   const hist = d.history, has = !!hist && hist.available && hist.sources.length > 0;
   const again = () => (j?.name === 'Processing browsing' ? job('/api/browse/process', {}) : hist ? importTicked(hist, 'browse') : undefined);
   let row: ReactNode;

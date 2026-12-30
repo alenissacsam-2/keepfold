@@ -16,6 +16,7 @@ import { api, embedded } from '../api';
 import { announce, confirmDialog, savePulse } from '../feedback';
 import { reduced, useMedia } from '../hooks';
 import { t, tn, tr } from '../i18n';
+import { jobLabel } from '../jobnames';
 import { jobs, onJobEnd, useJobWait, type Job } from '../job';
 import { show } from '../route';
 import { app } from '../state';
@@ -252,9 +253,9 @@ function WgJob({ step }: { step: number }) {
   let text = '', bad = false;
   if (j && at === step) {
     const r = (j.result || {}) as { lines?: string[] };
-    if (j.running) text = t('{name}… {line}', { name: j.name, line: j.line || '' });
-    else if (failed(j)) { bad = true; text = (t('{name}: failed.', { name: j.name }) + (j.error ? '' : ` ${(r.lines || [])[0] || ''}`)).trim(); } // j.error is the toast's: said once
-    else text = t('{name}: done.', { name: j.name });
+    if (j.running) text = t('{name}… {line}', { name: jobLabel(j.name), line: j.line || '' });
+    else if (failed(j)) { bad = true; text = (t('{name}: failed.', { name: jobLabel(j.name) }) + (j.error ? '' : ` ${(r.lines || [])[0] || ''}`)).trim(); } // j.error is the toast's: said once
+    else text = t('{name}: done.', { name: jobLabel(j.name) });
   }
   return <p className={'wg-job' + (bad ? ' bad' : '')} id="wg-job" role="status">{text}</p>;
 }
@@ -576,7 +577,7 @@ export default function WelcomeDialog() {
           <Button id="wg-back" data-nodone="" hidden={step === 1} onClick={() => wgMove(-1)}>{t('Back')}</Button>
           {/* aria-disabled, not disabled: a disabled button would drop keyboard focus when its own job starts */}
           <Button id="wg-next" data-nodone="" variant="primary" hidden={connecting} aria-disabled={wgWait ? true : undefined} onClick={wgNext}>
-            {wgWait ? t('Waiting for {job}', { job: wgWait }) : step === WG_N ? t('Finish') : t('Next')}
+            {wgWait ? t('Waiting for {job}', { job: jobLabel(wgWait) }) : step === WG_N ? t('Finish') : t('Next')}
           </Button>
           {connectPending && !pin && <ConnectButton d={d} todo={wgTodo(d, s.unticked)} />}
         </>

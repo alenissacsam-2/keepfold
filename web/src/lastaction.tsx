@@ -2,6 +2,7 @@ import { t } from './i18n';
 import { Panel, Button, CopyButton, ExtLink } from './settings/ui';
 import { job } from './actions';
 import { Row as SettingsRow } from './kit';
+import { jobLabel } from './jobnames';
 import { jobFailed, jobWord, onJobEnd, type Job } from './job';
 import { createStore, useStore } from './store';
 
@@ -14,7 +15,7 @@ const outputs = createStore({ by: {} as Record<string, Out> });
 const OWN = ['update', 'uninstall'];
 onJobEnd.push((j) => {
   if (!j.section || OWN.includes(j.section)) return;
-  outputs.set({ by: { ...outputs.get().by, [j.section]: { title: j.name, error: jobFailed(j), j } } });
+  outputs.set({ by: { ...outputs.get().by, [j.section]: { title: jobLabel(j.name), error: jobFailed(j), j } } });
 });
 
 export function LastAction({ section }: { section: string }) {
