@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from keepfold import kfhome
 from keepfold.vault import Vault
 
 __all__ = (
@@ -19,7 +20,7 @@ APPLIED = "redact-applied.json"  # ~/.keepfold: {vault folder: ledger event ids 
 
 
 def _applied() -> tuple[Path, dict]:
-    p = Path.home() / ".keepfold" / APPLIED
+    p = kfhome.home() / APPLIED
     try:
         data = json.loads(p.read_text("utf-8"))
     except OSError, ValueError:

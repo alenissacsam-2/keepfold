@@ -35,7 +35,7 @@ from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path
 
-from keepfold import brain_host
+from keepfold import brain_host, kfhome
 from keepfold.brain_host import (  # noqa: F401  (the names this module has always had)
     BUDGET_MAX_MS,
     PRIME_LANES,
@@ -63,7 +63,7 @@ LIVE: Brain | None = None  # the newest running Brain, for Status's ring (`outco
 
 
 def brain_file() -> Path:
-    return Path.home() / ".keepfold" / "brain.json"
+    return kfhome.home() / "brain.json"
 
 
 class BrainHeld(OSError):

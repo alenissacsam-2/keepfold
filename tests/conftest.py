@@ -351,9 +351,9 @@ def _real_config_unwritten():
     """A module or session fixture runs before the function-scoped _no_real_home below, so a
     taint.write_config there would rewrite the real ~/.keepfold/config.yaml (a demo vault once
     became the installed app's vault that way). Such a write fails the test instead."""
-    from keepfold import taint
+    from keepfold import kfhome, taint
 
-    real = (Path.home() / ".keepfold").resolve()
+    real = kfhome.home().resolve()  # ~/.keepfold, or the KEEPFOLD_HOME this session started with
     write = taint.write_config
 
     def guarded(data):
@@ -381,6 +381,7 @@ def _no_real_home(tmp_path_factory, monkeypatch):
     # the other coding agents' homes (chats.codex_files...) follow Path.home() too
     for var in (
         "KEEPFOLD_VAULT",
+        "KEEPFOLD_HOME",  # a test that wants a sandbox home sets it itself
         "CLAUDE_PROJECT_DIR",
         "CODEX_HOME",
         "GEMINI_CLI_HOME",

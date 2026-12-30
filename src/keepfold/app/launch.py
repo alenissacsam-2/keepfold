@@ -21,6 +21,8 @@ import threading
 import time
 from pathlib import Path
 
+from keepfold import kfhome
+
 LOG_MAX = 1_000_000  # bytes; a bigger log moves to <name>.1 (one old log is kept)
 APP_EXE = "Keepfold.exe"  # installer/app_exe.py NAME
 
@@ -87,7 +89,7 @@ def stamp(s: str) -> str:
 
 
 def _log_to(name: str) -> Path:
-    log = Path.home() / ".keepfold" / "logs" / name
+    log = kfhome.home() / "logs" / name
     # off Windows a dock or app-menu start has streams, but nobody reads them
     if sys.stdout is None or sys.stderr is None or (sys.platform != "win32" and not _tty()):
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -201,7 +203,7 @@ def main() -> None:
         log_exc()
         _alert(
             "Keepfold could not start.\n\nWhat went wrong is written in "
-            f"{log or Path.home() / '.keepfold' / 'logs' / 'app.log'}"
+            f"{log or kfhome.home() / 'logs' / 'app.log'}"
         )
         raise SystemExit(1) from None
 

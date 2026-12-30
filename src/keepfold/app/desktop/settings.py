@@ -10,7 +10,7 @@ import sys
 import threading
 from pathlib import Path
 
-from keepfold import atomic
+from keepfold import atomic, kfhome
 from keepfold.app import status
 from keepfold.i18n import t
 
@@ -60,7 +60,7 @@ _lock = threading.Lock()
 
 def state_file() -> Path:
     """The file holding the window's place and the notifications already sent."""
-    return Path.home() / ".keepfold" / "desktop.json"
+    return kfhome.home() / "desktop.json"
 
 
 def load_state() -> dict:

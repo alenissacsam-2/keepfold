@@ -201,6 +201,7 @@ if TYPE_CHECKING:
         _unrestamp,
         newer_line,
         record_verified,
+        stamp_for,
         verify,
     )
     from .writing import (  # noqa: F401

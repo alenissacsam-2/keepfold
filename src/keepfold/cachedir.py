@@ -23,6 +23,8 @@ import sqlite3
 from contextlib import closing, suppress
 from pathlib import Path
 
+from keepfold import kfhome
+
 log = logging.getLogger(__name__)
 
 __all__ = ["MODES", "at", "dirs", "is_cache", "local_dir", "on_open", "reset", "vault_of", "where"]
@@ -64,7 +66,7 @@ def local_dir(root: Path) -> Path:
     """~/.keepfold/cache/<16 hex of the vault's resolved path>: one folder a vault on this
     device. The hash is of the path, not the vault's stamped id: a copied vault keeps its id."""
     key = os.path.normcase(os.path.realpath(root))
-    return Path.home() / ".keepfold" / "cache" / hashlib.sha256(key.encode()).hexdigest()[:16]
+    return kfhome.home() / "cache" / hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
 def _relocated(root: Path) -> Path | None:

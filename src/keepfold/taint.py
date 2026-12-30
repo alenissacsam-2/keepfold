@@ -20,6 +20,8 @@ from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 
+from keepfold import kfhome
+
 MARKER = ".keepfold/taint"  # vault-wide: written when the hook payload names no chat and folder
 # One marker per Claude Code chat (the hook's session id), holding its folder. The MCP server
 # cannot learn that id (stdio gives it none), so it matches a chat's marker by folder: its own
@@ -42,7 +44,7 @@ GEMINI_OWN = re.compile(r"^mcp_keepfold_")
 
 
 def _config_path() -> Path:
-    return Path.home() / ".keepfold" / "config.yaml"
+    return kfhome.home() / "config.yaml"
 
 
 # a config pinned for one thread's work (keepfold.chat_eval): config() returns it there instead of
@@ -679,7 +681,7 @@ def joined_team() -> bool:
     """This computer joined a team (`keepfold business join` wrote ~/.keepfold/team.json): the
     core commands the Claude Code plugin runs hand over to the team (`prime-hook` runs `business
     hook`, `mcp` without a vault serves `business bridge`), so its AI apps see one Keepfold."""
-    return (Path.home() / ".keepfold" / "team.json").is_file()
+    return (kfhome.home() / "team.json").is_file()
 
 
 def to_team(args: list[str]) -> int | None:

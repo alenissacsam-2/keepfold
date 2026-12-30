@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from keepfold import winacl
+from keepfold import kfhome, winacl
 
 __all__ = ("secure", "secret_files")
 
@@ -89,5 +89,5 @@ def secret_files() -> list[Path]:
     discovery .json (port, pid, vault path), its .lock (empty), the local-state pointer
     `state-ptr/<hash>.json`
     (the vault's path and mover pid) and `<hash>.move.lock` (empty)."""
-    home = Path.home() / ".keepfold"
+    home = kfhome.home()
     return [p for p in (home / "app.json", *sorted((home / "brains").glob("*.key"))) if p.is_file()]

@@ -16,7 +16,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import clients, i18n, taint
+from keepfold import clients, i18n, kfhome, taint
 from keepfold.cli import common
 from keepfold.cli.common import cli_command, config_path, open_vault
 from keepfold.cli.health import doctor
@@ -204,7 +204,7 @@ def _print_plan(plan: _SetupPlan) -> None:
             f"missing, {len(sample_mod.SEED)} sample events"
         )
     typer.echo(
-        f"plan     model: download (about 150 MB) into {Path.home() / '.keepfold' / 'models'}"
+        f"plan     model: download (about 150 MB) into {kfhome.home() / 'models'}"
         if plan.model
         else "skip     model"
     )

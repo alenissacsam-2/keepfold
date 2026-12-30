@@ -30,6 +30,11 @@ def _verify(root, *args):
     return CliRunner().invoke(app, ["backup", "verify", "--vault", str(root), *args])
 
 
+def _stamp(root):
+    """The restore-test stamp `doctor` shows for the vault at `root`."""
+    return backup.stamp_for(taint.config().get("backup"), root)
+
+
 def _page(root):
     return next(root.glob("concepts/*.md"))
 
@@ -40,7 +45,7 @@ def test_match(made):
     assert r.exit_code == 0, r.output
     assert "restores:" in r.output and "match" in r.output
     assert not list(t.iterdir())  # temp folder gone
-    assert taint.config()["backup"]["verified"] == {"at": date.today().isoformat(), "ok": True}
+    assert _stamp(root) == {"at": date.today().isoformat(), "ok": True}
 
 
 def test_altered_page_is_a_difference(made):
@@ -51,7 +56,7 @@ def test_altered_page_is_a_difference(made):
     os.utime(p, (1, 1))  # not an edit after the backup: the page differs for no known reason
     r = _verify(root)
     assert r.exit_code == 1 and f"changed: {rel}" in r.output
-    assert taint.config()["backup"]["verified"]["ok"] is False
+    assert _stamp(root)["ok"] is False
 
 
 def test_page_missing_from_backup(made):
@@ -143,3 +148,55 @@ def test_verify_leaves_no_ledger_record_for_the_temp_copy(made, home, monkeypatc
     assert _verify(root).exit_code == 0
     after = set(d.glob("*.jsonl")) if d.is_dir() else set()
     assert after == before
+
+
+@pytest.fixture
+def two(made, tmp_path, home):
+    """The `made` vault (the configured one) and a second vault with a backup of its own."""
+    from conftest import _vault
+
+    main, _, _ = made
+    taint.write_config({"vault": str(main)})
+    other = _vault(tmp_path / "other", commit=True, contract=True)
+    backup.backup(other)
+    return main, other
+
+
+def test_verifying_another_vault_leaves_the_configured_vaults_stamp_alone(two):
+    main, other = two
+    assert _verify(other).exit_code == 0
+    assert _stamp(other) == {"at": date.today().isoformat(), "ok": True}
+    assert _stamp(main) is None
+    assert doctor.restore_test(taint.config().get("backup"), main)[0] == "WARN"
+    assert doctor.restore_test(taint.config().get("backup"), other)[0] == "PASS"
+
+
+def test_a_failed_test_of_one_vault_does_not_fail_the_other(two):
+    main, other = two
+    assert _verify(main).exit_code == 0
+    p = _page(other)
+    p.write_text(p.read_text(encoding="utf-8") + "\nmore\n", encoding="utf-8")
+    os.utime(p, (1, 1))
+    assert _verify(other).exit_code == 1
+    assert _stamp(main)["ok"] is True and _stamp(other)["ok"] is False
+
+
+def test_an_old_global_stamp_belongs_to_the_configured_vault(two):
+    main, other = two
+    old = {"at": date.today().isoformat(), "ok": True}
+    taint.write_config({"backup": {"verified": old}})
+    assert _stamp(main) == old and _stamp(other) is None
+    assert doctor.check_backups(main)[-1][0] == "PASS"
+    assert _verify(other).exit_code == 0  # moves the old stamp to the main vault's own key
+    got = taint.config()["backup"]
+    assert "verified" not in got and len(got["verified_vaults"]) == 2
+    assert _stamp(main) == old and _stamp(other)["ok"] is True
+
+
+def test_the_status_page_reads_the_stamp_of_its_own_vault(two):
+    from keepfold.app.status import facts
+
+    main, other = two
+    assert _verify(other).exit_code == 0
+    assert facts.vault(main)["restore_test"][0] == "WARN"
+    assert facts.vault(other)["restore_test"][0] == "PASS"

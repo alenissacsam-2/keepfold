@@ -10,7 +10,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from keepfold import taint, vault_format
+from keepfold import kfhome, taint, vault_format
 from keepfold.vault import VaultError
 
 __all__ = (
@@ -85,9 +85,7 @@ def base(root: Path | None = None) -> Path:
     key, made by `keepfold backup setup`). VaultError when it is inside the vault `root`."""
     f = _backup_cfg().get("folder")
     where = (
-        Path(f).expanduser()
-        if isinstance(f, str) and f.strip()
-        else Path.home() / ".keepfold" / "backups"
+        Path(f).expanduser() if isinstance(f, str) and f.strip() else kfhome.home() / "backups"
     ).resolve()
     if root is not None and where.is_relative_to(Path(root).resolve()):
         raise _refuse(
@@ -205,7 +203,7 @@ def stale(root: Path, now: float | None = None) -> tuple[str, str]:
 def tmp_dir() -> Path:
     """~/.keepfold/tmp, a private folder on the profile disk (never synced, never beside a backup)
     where SQLite snapshots wait while they are zipped."""
-    d = Path.home() / ".keepfold" / "tmp"
+    d = kfhome.home() / "tmp"
     d.mkdir(mode=0o700, parents=True, exist_ok=True)
     return d
 
@@ -215,7 +213,7 @@ def sweep_snapshots(max_age: float = SNAP_MAX_AGE) -> int:
     them: they hold plain database copies); how many. Never raises."""
     n = 0
     try:
-        for p in (Path.home() / ".keepfold" / "tmp").glob(f"{SNAP_PREFIX}*"):
+        for p in (kfhome.home() / "tmp").glob(f"{SNAP_PREFIX}*"):
             try:
                 if time.time() - p.stat().st_mtime > max_age:
                     p.unlink()

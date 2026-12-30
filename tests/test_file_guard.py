@@ -230,7 +230,8 @@ def test_the_hook_gates_in_the_shell_before_starting_keepfold():
     h = hooks["PreToolUse"][0]["hooks"][0]
     assert h["shell"] == "bash"
     assert h["command"] == (
-        '[ -f "$HOME/.keepfold/file-guard.on" ] || exit 0; keepfold file-guard; exit 0'
+        '[ -f "${KEEPFOLD_HOME:-$HOME/.keepfold}/file-guard.on" ] || exit 0; '
+        "keepfold file-guard; exit 0"
     )
     assert file_guard.marker().name == "file-guard.on"
 

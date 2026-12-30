@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import cachedir, i18n
+from keepfold import cachedir, i18n, kfhome
 from keepfold.cli.common import (
     JsonOpt,
     VaultOpt,
@@ -127,7 +127,7 @@ def _log_download_error(e: BaseException, seen: list[str]) -> Path:
     """The full error, for whoever helps: ~/.keepfold/logs/model-download.log (never printed)."""
     import logging
 
-    path = Path.home() / ".keepfold" / "logs" / "model-download.log"
+    path = kfhome.home() / "logs" / "model-download.log"
     path.parent.mkdir(parents=True, exist_ok=True)
     h = logging.FileHandler(path, encoding="utf-8")
     h.setFormatter(logging.Formatter("%(asctime)s %(message)s"))

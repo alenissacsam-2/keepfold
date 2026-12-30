@@ -41,7 +41,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from keepfold import devicekeys as dk
-from keepfold import egress, taint
+from keepfold import egress, kfhome, taint
 from keepfold.vault import Vault, VaultError, invalid
 
 from .. import engine, mirror, pairing, relay
@@ -526,7 +526,7 @@ class Server:
         self.me = dk.enrolled_kid(vault)  # a device that is not enrolled has nothing to offer
         self.cfg = settings()
         self.folder = relay.folder_for(vault.root, folder)
-        self.inbox = inbox or Path.home() / ".keepfold" / "sync" / "inbox"
+        self.inbox = inbox or kfhome.home() / "sync" / "inbox"
         self.host, self.port = host, self.cfg.port if port is None else port
         self.limits = Limits()
         # guest kid -> the code its last pending-entry session shows; `pairing.lan_bind` keeps

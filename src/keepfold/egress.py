@@ -24,6 +24,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
+from keepfold import kfhome
+
 log = logging.getLogger(__name__)
 
 
@@ -236,7 +238,7 @@ def allowed(module: str, *, stamp: bool = False) -> bool:
 
 
 def _runs_file() -> Path:
-    return Path.home() / ".keepfold" / RUNS
+    return kfhome.home() / RUNS
 
 
 def last_runs() -> dict[str, str]:

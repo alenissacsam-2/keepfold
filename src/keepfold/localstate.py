@@ -24,7 +24,7 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
-from keepfold import atomic, pids
+from keepfold import atomic, kfhome, pids
 
 __all__ = [
     "PROTOCOL",
@@ -66,7 +66,7 @@ def is_state(rel: str) -> bool:
 
 def base() -> Path:
     """~/.keepfold/local-state: the folder of the per-vault folders (and the announce registry)."""
-    return Path.home() / ".keepfold" / "local-state"
+    return kfhome.home() / "local-state"
 
 
 def root_hash(root) -> str:
@@ -80,7 +80,7 @@ def root_hash(root) -> str:
 
 def ptr_path(root) -> Path:
     """The pointer file of the vault at `root`: ~/.keepfold/state-ptr/<root_hash>.json."""
-    return Path.home() / ".keepfold" / "state-ptr" / f"{root_hash(root)}.json"
+    return kfhome.home() / "state-ptr" / f"{root_hash(root)}.json"
 
 
 def read_ptr(root) -> dict | None:

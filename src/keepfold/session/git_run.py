@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from keepfold import kfhome
 from keepfold._proc import NO_WINDOW
 
 __all__ = (
@@ -133,7 +134,7 @@ def no_hooks() -> list[str]:
     (an empty core.hooksPath would mean the drive's root folder)."""
     return [
         "-c",
-        f"core.hooksPath={Path.home() / '.keepfold' / 'no-hooks'}",
+        f"core.hooksPath={kfhome.home() / 'no-hooks'}",
         "-c",
         "core.fsmonitor=false",
     ]

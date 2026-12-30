@@ -21,7 +21,7 @@ def check_backups(root: Path) -> list[tuple[str, str, str, str]]:
     from keepfold import backup, taint
 
     backup.sweep_snapshots()
-    rows = _encryption_rows(taint.config().get("backup"))
+    rows = _encryption_rows(taint.config().get("backup"), root)
     return [rows[0], *_age_rows(root), *rows[1:]]
 
 
@@ -62,7 +62,7 @@ def _age_rows(root: Path) -> list[tuple[str, str, str, str]]:
     return [*rows, ("PASS", "Free space", f"{free / 1e9:.0f} GB free on the vault's drive", "")]
 
 
-def _encryption_rows(cfg) -> list[tuple[str, str, str, str]]:
+def _encryption_rows(cfg, root: Path | None = None) -> list[tuple[str, str, str, str]]:
     from datetime import date
 
     cfg = cfg if isinstance(cfg, dict) else {}
@@ -90,18 +90,21 @@ def _encryption_rows(cfg) -> list[tuple[str, str, str, str]]:
                 "never checked: nothing has shown the passphrase still opens your backups",
                 "Run `keepfold backup check`.",
             ),
-            restore_test(cfg),
+            restore_test(cfg, root),
         ]
     rows.append(("PASS", name, f"last checked {days} days ago", ""))
-    return [*rows, restore_test(cfg)]
+    return [*rows, restore_test(cfg, root)]
 
 
-def restore_test(cfg: dict) -> tuple[str, str, str, str]:
-    """When `keepfold backup verify` last restored a backup and compared it with the vault."""
+def restore_test(cfg: dict, root: Path | None = None) -> tuple[str, str, str, str]:
+    """When `keepfold backup verify` last restored a backup of the vault `root` and compared it
+    with that vault (`root` None: the old global stamp)."""
     from datetime import date
 
+    from keepfold import backup
+
     name, fix = "Last restore test", "Run `keepfold backup verify`."
-    v = cfg.get("verified") if isinstance(cfg, dict) else None
+    v = backup.stamp_for(cfg, root)
     try:
         days = (date.today() - date.fromisoformat(str(v["at"]))).days
     except TypeError, KeyError, ValueError:

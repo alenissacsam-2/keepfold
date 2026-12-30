@@ -32,7 +32,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from keepfold import atomic, vault_format
+from keepfold import atomic, kfhome, vault_format
 from keepfold.vault import Vault
 
 VERSION = 1
@@ -48,7 +48,7 @@ def _key(vault: Vault) -> str:
 
 
 def path(vault: Vault) -> Path:
-    return Path.home() / ".keepfold" / "sync" / f"{_key(vault)}.json"
+    return kfhome.home() / "sync" / f"{_key(vault)}.json"
 
 
 def blank() -> dict:

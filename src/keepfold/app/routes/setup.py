@@ -13,7 +13,7 @@ import sys
 import threading
 from pathlib import Path
 
-from keepfold import ai_apps, app_bundle, update
+from keepfold import ai_apps, app_bundle, kfhome, update
 from keepfold.app import actions, status, wizard
 from keepfold.app.routes._common import (
     _bool,
@@ -52,7 +52,7 @@ def business_package() -> dict:
 
 def team_root() -> Path:
     """Where "Run the team server on this computer" keeps its files: ~/.keepfold/team."""
-    return Path.home() / ".keepfold" / "team"
+    return kfhome.home() / "team"
 
 
 def _preset_text(presets: list[dict]) -> list[dict]:

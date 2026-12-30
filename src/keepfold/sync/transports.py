@@ -24,7 +24,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import NamedTuple
 
-from keepfold import atomic, egress, taint
+from keepfold import atomic, egress, kfhome, taint
 from keepfold import devicekeys as dk
 from keepfold.sync import drives, engine, gitrelay, mirror, pairing, relay
 from keepfold.vault import Vault, VaultError, invalid
@@ -73,7 +73,7 @@ def remote_host(remote: str) -> str:
 
 
 def default_relay(family: str) -> Path:
-    return Path.home() / ".keepfold" / "sync" / "relay" / family
+    return kfhome.home() / "sync" / "relay" / family
 
 
 def ensure_local_relay(vault: Vault, name: str) -> tuple[Path, str]:
@@ -360,7 +360,7 @@ def sync_all(vault: Vault) -> AllReport:
 
 
 def _last_path() -> Path:
-    return Path.home() / ".keepfold" / "sync" / "last.json"
+    return kfhome.home() / "sync" / "last.json"
 
 
 def _save_last(lines: list[Line]) -> None:

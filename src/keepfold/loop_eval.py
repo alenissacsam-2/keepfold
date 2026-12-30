@@ -27,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
+from keepfold import kfhome
 from keepfold.textnorm import WORD_RE
 
 FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "loop"
@@ -172,7 +173,7 @@ def load(name: str, fixtures: Path | None = None) -> dict | list:
 
 
 def _config(vault: Path) -> None:
-    d = Path.home() / ".keepfold"
+    d = kfhome.home()
     d.mkdir(exist_ok=True)
     (d / "config.yaml").write_text(f"vault: '{vault.as_posix()}'\n", encoding="utf-8")
 

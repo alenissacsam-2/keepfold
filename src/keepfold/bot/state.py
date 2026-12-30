@@ -13,7 +13,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import atomic, credstore, egress
+from keepfold import atomic, credstore, egress, kfhome
 from keepfold.vault import VaultError
 
 TOKEN = "telegram-bot-token"
@@ -23,7 +23,7 @@ _TOKEN_SHAPE = re.compile(r"\d{5,15}:[A-Za-z0-9_-]{30,60}")  # BotFather's: <bot
 
 
 def _path() -> Path:
-    return Path.home() / ".keepfold" / FILE
+    return kfhome.home() / FILE
 
 
 def load() -> dict:

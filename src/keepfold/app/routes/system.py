@@ -512,7 +512,7 @@ class SystemRoutes(AppHost):
                     "text": msg,
                 }
             bad = [f"{k}: {r}" for k in ("missing", "changed") for r in res[k]]
-            backup_mod.record_verified(not bad)
+            backup_mod.record_verified(not bad, root)
             if bad:
                 lines = [*bad[:5], "Run `keepfold backup verify` for the full list."]
                 for line in lines:
