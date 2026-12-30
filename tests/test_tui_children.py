@@ -64,7 +64,7 @@ def test_end_children_ends_a_running_child_and_the_run_returns(children):
     thread = start_run_child()
     assert wait_for(lambda: children)
     jobs.end_children()
-    assert children[0].poll() is not None
+    assert children[0].wait(10) is not None  # poll() is None while the run thread waits
     thread.join(10)
     assert not thread.is_alive()
 
@@ -77,7 +77,7 @@ def test_end_children_kills_a_child_that_ignores_terminate(children, monkeypatch
     assert wait_for(lambda: children)
     time.sleep(0.5)  # let it install its handler
     jobs.end_children()
-    assert children[0].poll() is not None
+    assert children[0].wait(10) is not None  # poll() is None while the run thread waits
     thread.join(10)
 
 
@@ -89,4 +89,4 @@ def test_a_signal_in_the_loop_ends_the_child_the_shell_started(shown, built, chi
 
     with pytest.raises(SystemExit):
         run_shell(shown, built, [[leave]])
-    assert children[0].poll() is not None
+    assert children[0].wait(10) is not None  # poll() is None while the run thread waits
