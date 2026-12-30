@@ -267,10 +267,15 @@ def mcp_round_trip(cfg: Remote) -> dict:
         _rpc(stream, "notifications/initialized")
         _rpc(stream, "tools/list", 2)
         tools = _answer(stream, 2, deadline).get("result", {}).get("tools")
-    except TimeoutError, EOFError, OSError:
+    except (TimeoutError, EOFError, OSError) as e:
         tail = list(getattr(stream, "stderr_tail", []))
         code = stream.p.poll()
-        cls = "timeout" if time.monotonic() - start >= MCP_S else "other"
+        # the read's own timeout can fire a clock tick before `deadline` (Windows): it is a timeout
+        cls = (
+            "timeout"
+            if isinstance(e, TimeoutError) or time.monotonic() - start >= MCP_S
+            else "other"
+        )
         cls = transport.classify(code, tail) if code not in (None, 0) else cls
         return fail | {
             "ms": _ms(start),
