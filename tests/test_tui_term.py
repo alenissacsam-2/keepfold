@@ -176,3 +176,25 @@ def test_posix_raw_mode_clears_echo_line_editing_and_signals_and_can_be_undone(m
     assert state[6] == [5, 5]  # the saved settings are untouched by that
     undo()
     assert calls[-1] == (7, 1, state)
+
+
+def test_a_terminal_that_is_gone_does_not_hide_the_exit_or_skip_the_cleanup():
+    """SIGHUP on a closed window: the restore write fails, yet the signal's SystemExit is what
+    leaves the block and the input mode and signal handlers are still put back."""
+
+    class Gone(FakeTerm):
+        gone = False
+
+        def write(self, data):
+            if self.gone:
+                raise BrokenPipeError("terminal went away")
+            super().write(data)
+
+    undone = []
+    term = Gone()
+    with pytest.raises(SystemExit), term:
+        term._undo_input = lambda: undone.append(True)
+        term.gone = True
+        raise SystemExit(129)
+    assert term._active is False and term._old_handlers == {}
+    assert undone == [True]

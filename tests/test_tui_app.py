@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import time
+import types
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -538,3 +539,33 @@ def test_the_intro_gets_the_boot_and_the_warm_up(shown, built, monkeypatch):
     run_shell(shown, built, [[]])
     assert (seen["joined"], seen["mode"], seen["first"]) == (False, "full", "config")
     assert seen["warm"].plan[0].label == "model"
+
+
+def test_quitting_during_an_upgrade_still_waits_when_the_terminal_is_gone():
+    """The "finishing" line cannot be drawn on a closed terminal; the upgrade must still be joined."""
+    joined = []
+
+    class Upgrading:
+        def must_finish(self):
+            return True
+
+        def join(self):
+            joined.append(True)
+
+    class Gone:
+        def show(self, _canvas):
+            raise BrokenPipeError("terminal went away")
+
+    term = types.SimpleNamespace(size=lambda: (80, 24))
+    session = app.Session(term, Gone(), None, app.Seams())  # ty: ignore[invalid-argument-type]
+    app._finish_boot(Upgrading(), session)  # ty: ignore[invalid-argument-type]
+    assert joined == [True]
+
+
+def test_the_crash_line_is_dropped_quietly_when_stderr_is_gone(monkeypatch):
+    class Gone:
+        def write(self, _text):
+            raise BrokenPipeError("terminal went away")
+
+    monkeypatch.setattr(app.sys, "stderr", Gone())
+    app._report_crash(RuntimeError("x"))  # the crash log still gets it; nothing raises here

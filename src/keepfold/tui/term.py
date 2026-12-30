@@ -7,6 +7,7 @@ never left in a broken mode. `FakeTerm` is the same thing over a string buffer, 
 """
 
 import atexit
+import contextlib
 import io
 import os
 import sys
@@ -106,7 +107,8 @@ class Term:
             return
         self._active = False
         try:
-            self.write(f"{RESET}{PASTE_OFF if self._paste() else ''}{CURSOR_ON}{ALT_OFF}")
+            with contextlib.suppress(OSError, ValueError):  # the terminal is gone (SIGHUP, closed ssh)
+                self.write(f"{RESET}{PASTE_OFF if self._paste() else ''}{CURSOR_ON}{ALT_OFF}")
         finally:
             self._remove_signals()
             self._raw_input_off()

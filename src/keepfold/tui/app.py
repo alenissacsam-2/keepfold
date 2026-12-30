@@ -238,7 +238,8 @@ def _finish_boot(main: boot.Boot, session: Session) -> None:
     if not main.must_finish():
         main.stop()
         return
-    session.screen.show(_centered(say("quit.finishing"), *session.size()))
+    with contextlib.suppress(OSError, ValueError):  # a closed terminal must not cut the upgrade
+        session.screen.show(_centered(say("quit.finishing"), *session.size()))
     main.join()
 
 
@@ -298,4 +299,5 @@ def _report_crash(error: Exception) -> None:
     from keepfold import crashlog
 
     crashlog.record("tui", error)
-    print(say("boot.crash", error=type(error).__name__), file=sys.stderr)
+    with contextlib.suppress(OSError, ValueError):  # no stderr left to tell
+        print(say("boot.crash", error=type(error).__name__), file=sys.stderr)
