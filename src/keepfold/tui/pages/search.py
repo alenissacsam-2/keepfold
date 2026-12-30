@@ -218,7 +218,8 @@ def _hub_hit(row: dict) -> Hit:
 
 def open_in_app(shell, now: float, page_id: str = "") -> None:
     """Enter on a match: a running app opens that page (`#read=<id>`, by id only, no note text);
-    else the app is started on its home, with no window of ours."""
+    the browser app opens it in the browser; else the app is started on it, with no window of
+    ours."""
     shell.toast_at("\u2197 " + say("app.opening"), now)
 
     def work() -> bool:
@@ -227,9 +228,9 @@ def open_in_app(shell, now: float, page_id: str = "") -> None:
 
         url = app_running.running_url()
         if url:
-            lifecycle.show_window(url, page_id)  # False (browser app): nothing to bring up
-            return True
-        return jobs.detach(["app"])
+            # no window (the browser app): it opens its own page, on this one
+            return lifecycle.show_window(url, page_id) or lifecycle.open_browser(url, page_id)
+        return jobs.detach(["app", "--read", page_id] if page_id else ["app"])
 
     def done(result: object) -> None:
         ok = result is True

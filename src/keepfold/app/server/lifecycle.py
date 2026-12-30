@@ -13,7 +13,7 @@ import sys
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit, urlunsplit
 
 from keepfold import atomic, i18n, localstate, ownerfile, update, vault_format
 from keepfold.app import actions, news
@@ -39,6 +39,8 @@ __all__ = (
     "show_window",
     "show_capture",
     "open_browser",
+    "page_id",
+    "page_link",
     "nonce_link",
     "_ask_shown",
     "start_url",
@@ -161,10 +163,27 @@ def show_capture(url: str) -> bool:
     return _ask_shown(url, "/api/window/capture")
 
 
-def open_browser(url: str) -> bool:
+def open_browser(url: str, page: str = "") -> bool:
     """Ask the app at `url` to open its own page in the browser (it mints the single-use link
-    itself; none crosses this call); False when it does not answer."""
-    return _ask_shown(url, "/api/window/open-browser", "opened")
+    itself; none crosses this call), on page `page` (an id) when given; False when it does not
+    answer."""
+    return _ask_shown(url, "/api/window/open-browser", "opened", {"read": page} if page else None)
+
+
+def page_id(body: dict) -> str:
+    """The `read` page id of a window request, "" when absent; ValueError when it is no id."""
+    pid = body.get("read")
+    if pid is None:
+        return ""
+    if not isinstance(pid, str) or not pid or len(pid) > 200:
+        raise ValueError("Pick a page.")
+    return pid
+
+
+def page_link(url: str, page: str) -> str:
+    """`url` with its fragment set to `#read=<page>` (the id only, URL-quoted): the reader opens
+    that page once the app has loaded (web/src/dash/App.tsx)."""
+    return urlunsplit(urlsplit(url)._replace(fragment="read=" + quote(page, safe="")))
 
 
 def nonce_link(app: App, url: str) -> str:
@@ -456,9 +475,11 @@ def run(
     echo=print,
     safe: bool = False,
     exit_with_stdin: bool = False,
+    page: str = "",
 ) -> None:
     """Serve until Quit, Ctrl+C, 30 minutes with no request and no job, or (`exit_with_stdin`,
-    for `keepfold remote app`) stdin reaching EOF, which is the ssh session ending."""
+    for `keepfold remote app`) stdin reaching EOF, which is the ssh session ending. `page`: a
+    page id the opened browser lands on (the shell's search, Enter)."""
     srv, app, url = start(root, port=port, echo=echo, safe=safe)
     if exit_with_stdin:
         threading.Thread(
@@ -470,7 +491,7 @@ def run(
     echo(f"Keepfold app: {url if not open_browser else url.split('?')[0]}")
     echo(i18n.t("It runs on this computer only. Close it with Quit on the page or Ctrl+C here."))
     if open_browser:
-        opener._open(nonce_link(app, url))
+        opener._open(nonce_link(app, page_link(url, page) if page else url))
     try:
         srv.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:

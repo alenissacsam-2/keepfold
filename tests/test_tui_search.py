@@ -210,10 +210,22 @@ def test_enter_toasts_when_the_app_runs_and_starts_it_when_it_does_not(monkeypat
     assert shell.toast and "Opened in the app" in shell.toast[0] and not started
     assert asked == [hit().id]  # the selected page's id, nothing from its text
 
+    # the browser app (no window): its own page is opened on that id
+    browser = []
+    monkeypatch.setattr(lifecycle, "show_window", lambda url, page="": False)
+    monkeypatch.setattr(
+        lifecycle, "open_browser", lambda url, page="": browser.append(page) or True
+    )
+    shell.handle("ENTER", NOW)
+    shell.spawner.pump()
+    assert browser == [hit().id] and "Opened in the app" in shell.toast[0]
+
     monkeypatch.setattr(app_running, "running_url", lambda: None)
     shell.handle("ENTER", NOW)
     shell.spawner.pump()
-    assert started == [["app"]] and shell.text == "words"  # Enter never ran the line as a command
+    assert (
+        started == [["app", "--read", hit().id]] and shell.text == "words"
+    )  # Enter did not run the line
 
 
 def test_enter_with_nothing_listed_does_nothing(monkeypatch):
@@ -395,7 +407,7 @@ def test_enter_on_quick_matches_opens_the_match_at_once(staged, monkeypatch):
     shell.spawner.pump()
     shell.handle("ENTER", NOW + 0.2)  # one Enter: no full search first
     shell.spawner.pump()
-    assert started == [["app"]] and calls[1:] == [("zeb", True)]
+    assert started == [["app", "--read", "zeb"]] and calls[1:] == [("zeb", True)]
 
 
 def test_a_stale_full_answer_is_dropped(monkeypatch):

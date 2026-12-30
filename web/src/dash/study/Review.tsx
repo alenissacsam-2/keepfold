@@ -96,11 +96,11 @@ function Session({ cards: queued, close }: { cards: Card[]; close: () => void })
         return;
       }
     }
-    busy.current = false;
     setFailed(false);
     setShown(false);
-    setAt((i) => i + 1);
+    setAt((i) => i + 1); // busy stays on until the next card is committed (the effect below): a key in that gap must not re-rate the old card
   };
+  useEffect(() => { busy.current = false; }, [at]);
 
   const onKeyDown = (e: globalThis.KeyboardEvent) => {
     if (!card || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
