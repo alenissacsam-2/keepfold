@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
@@ -131,15 +132,28 @@ class Spawner:
         self.threaded = threaded
         self.running = 0
         self._done: queue.SimpleQueue = queue.SimpleQueue()
+        self._kept: list[threading.Thread] = []
 
-    def spawn(self, work: Callable[[], Any], done: Callable[[Any], None]) -> None:
+    def spawn(
+        self, work: Callable[[], Any], done: Callable[[Any], None], *, keep: bool = False
+    ) -> None:
         """Call `work()`; later `pump` calls `done(result)` with its value, or with the
-        exception it raised."""
+        exception it raised. `keep`: a write the learner asked for, which `finish` waits for."""
         self.running += 1
         if self.threaded:
-            threading.Thread(target=self._run, args=(work, done), daemon=True).start()
+            thread = threading.Thread(target=self._run, args=(work, done), daemon=True)
+            thread.start()
+            if keep:
+                self._kept.append(thread)
         else:
             self._run(work, done)
+
+    def finish(self, timeout: float) -> None:
+        """Wait, at most `timeout` seconds in all, for the `keep` writes still running: quitting
+        must not drop a saved thought or a grade the learner has just given."""
+        end = time.monotonic() + timeout
+        for thread in self._kept:
+            thread.join(max(0.0, end - time.monotonic()))
 
     def _run(self, work: Callable[[], Any], done: Callable[[Any], None]) -> None:
         try:

@@ -212,7 +212,7 @@ class Shell:
             search.forget_index(self)  # the next search sees the new page
             self.refresh_home()
 
-        self.spawner.spawn(work, done)
+        self.spawner.spawn(work, done, keep=True)
 
     def refresh_home(self) -> None:
         """Read the Home facts again (after a save changed them)."""

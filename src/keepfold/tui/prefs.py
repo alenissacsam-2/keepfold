@@ -26,6 +26,7 @@ DEFAULTS = {key: options[0] for key, options in SHELL.items()}
 LANGUAGE, EDITION = "app.language", "edition"
 AUTO = "auto"  # app.language not chosen: the OS decides
 KEYS = (LANGUAGE, EDITION, *SHELL)
+DRAFT_CODES: set[str] = set()  # drafts among the languages: `read` fills it, drawing only looks
 
 
 def read() -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
@@ -36,7 +37,10 @@ def read() -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
     block = _block(cfg, "shell")
     values = {key: block.get(key.split(".")[1]) for key in SHELL}
     values = {k: v if v in SHELL[k] else DEFAULTS[k] for k, v in values.items()}
-    codes = tuple(m["code"] for m in i18n.languages())
+    meta = i18n.languages()
+    codes = tuple(m["code"] for m in meta)
+    DRAFT_CODES.clear()
+    DRAFT_CODES.update(m["code"] for m in meta if "draft" in (m.get("status") or ""))
     app = _block(cfg, "app")
     chosen = app.get("language")
     values[LANGUAGE] = chosen if chosen in codes else AUTO

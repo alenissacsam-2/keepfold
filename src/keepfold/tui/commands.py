@@ -140,10 +140,11 @@ def _setup(shell, arg: str, now: float, line: str) -> str | None:
 
 def _hub(shell, arg: str, now: float, line: str) -> str | None:
     word, _, host = arg.partition(" ")
+    host = host.strip()  # before the flag check: "/hub join  --yes" must not slip past it
     if word == "test":
         _child(shell, shell.begin(line, now), ["remote", "test"])
-    elif word == "join" and host.strip() and not host.startswith(FLAG_PREFIX):
-        shell.actions.append(Suspend(["remote", "join", host.strip()], "/hub join"))
+    elif word == "join" and host and not host.startswith(FLAG_PREFIX):
+        shell.actions.append(Suspend(["remote", "join", host], "/hub join"))
     else:
         shell.goto("hub", now)
     return None

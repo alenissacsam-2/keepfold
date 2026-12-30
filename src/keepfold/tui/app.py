@@ -28,6 +28,7 @@ from keepfold.tui.state import Shell
 
 TICK_S = 1 / 60  # the loop's poll: keys wait at most this long
 MOTIONS = ("full", "reduced", "off")
+WRITE_WAIT_S = 5.0  # quitting waits this long for a save or a grade still being written
 
 
 def _wait_enter(prompt: str) -> None:
@@ -238,7 +239,8 @@ def _finish_boot(main: boot.Boot, session: Session) -> None:
     if not main.must_finish():
         main.stop()
         return
-    session.screen.show(_centered(say("quit.finishing"), *session.size()))
+    with contextlib.suppress(OSError, ValueError):  # a closed terminal must not cut the upgrade
+        session.screen.show(_centered(say("quit.finishing"), *session.size()))
     main.join()
 
 
@@ -264,6 +266,7 @@ def _run(session: Session, settings: Settings) -> None:
         shell.set_text(typed, session.now())
         if (_unfold(shell, session) if played else None) != commands.QUIT:
             _loop(shell, session)
+        shell.spawner.finish(WRITE_WAIT_S)
         _fold_out(shell, session)
     finally:
         _finish_boot(main, session)
@@ -298,4 +301,5 @@ def _report_crash(error: Exception) -> None:
     from keepfold import crashlog
 
     crashlog.record("tui", error)
-    print(say("boot.crash", error=type(error).__name__), file=sys.stderr)
+    with contextlib.suppress(OSError, ValueError):  # no stderr left to tell
+        print(say("boot.crash", error=type(error).__name__), file=sys.stderr)
