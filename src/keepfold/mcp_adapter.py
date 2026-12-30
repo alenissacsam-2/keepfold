@@ -150,9 +150,33 @@ def add_profile(server: Any, pick, shape, route) -> None:
     add_middleware(server, profile)
 
 
+def _bad_values(tool: Any, args: Mapping, name: str) -> str:
+    """Short text for the first wrong, missing or mistyped argument (naming the allowed values
+    of an enum), or "" when the SDK's own validation of `args` passes."""
+    from pydantic import ValidationError
+
+    try:
+        tool.fn_metadata.validate_arguments(dict(args))
+    except ValidationError as e:
+        bad = e.errors()[0]
+        arg = ".".join(str(x) for x in bad["loc"]) or "arguments"
+        if bad["type"] == "missing":
+            why = "is required"
+        elif bad["type"] == "literal_error":
+            why = f"must be one of {bad.get('ctx', {}).get('expected', '')}"
+        else:
+            why = f"is not valid ({bad['msg']})"
+        more = f" ({len(e.errors()) - 1} more problems)" if len(e.errors()) > 1 else ""
+        return f"{name}: '{arg}' {why}{more}."
+    except Exception:  # noqa: BLE001  (not an input fault: the SDK answers it as before)
+        return ""
+    return ""
+
+
 def add_contract(server: Any) -> None:
-    """Refuse a `tools/call` with an argument the tool's schema does not name, with Keepfold's
-    usual `invalid_argument` error naming the real ones. Without this the SDK drops an unknown
+    """Refuse a `tools/call` with an argument the tool's schema does not name, or a wrong,
+    missing or mistyped value, with Keepfold's usual `invalid_argument` error naming the real
+    ones or the allowed values. Without this the SDK drops an unknown
     argument silently, or (a misspelt required one) fails pydantic validation with its own text.
     Answered here, before validation: a tool wrapper never sees the call when the misspelling
     leaves a required argument missing."""
@@ -166,15 +190,15 @@ def add_contract(server: Any) -> None:
         if tool is None or not isinstance(args, Mapping):  # the SDK answers these itself
             return await call_next(ctx)
         props = tool.parameters.get("properties", {})
-        if not (unknown := sorted(set(args) - set(props))):
+        if unknown := sorted(set(args) - set(props)):
+            known = ", ".join(props) or "none"
+            msg = (
+                f"{name} has no argument{'s' * (len(unknown) > 1)} "
+                f"{_shown(unknown)}; its arguments are: {known}."
+            )
+        elif not (msg := _bad_values(tool, args, name)):
             return await call_next(ctx)
-        known = ", ".join(props) or "none"
-        err = {
-            "error": "invalid_argument",
-            "message": f"{name} has no argument{'s' * (len(unknown) > 1)} "
-            f"{_shown(unknown)}; its arguments are: {known}.",
-            "next": FIX_NEXT,
-        }
+        err = {"error": "invalid_argument", "message": msg, "next": FIX_NEXT}
         # the tool's own result conversion: the same wire shape as any tool's error dict
         return tool.fn_metadata.convert_result(err)
 

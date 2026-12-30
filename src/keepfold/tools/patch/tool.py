@@ -314,8 +314,12 @@ class PatchTool(ToolHost):
         ):
             raise VaultError(
                 "refused_exposed",
-                "This chat has read outside text (a source, a raw "
-                f"file or a past chat), so it cannot change me/{call.nid}.md.",
+                "This chat holds pasted or fetched outside text (a source, raw_text, a raw "
+                f"file or a past chat), so it cannot change me/{call.nid}.md, even with "
+                "user_confirmed: a pasted page must not rewrite the user's profile. The user "
+                "can make the change in the Keepfold app, or in a new chat"
+                + (" (or type it as a `//fact:` line)" if call.nid == "profile" else "")
+                + ".",
             )
 
     def _relay_unsaid(self, call: _Patch) -> dict[str, Any] | None:

@@ -41,7 +41,7 @@ def test_old_need_events_load_and_new_ones_are_refused(root):
         assert "need" not in home and "question for you" not in home["display"]
         for kind in ("need", "need_skip"):
             out = await call("keepfold_log", {"kind": kind, "payload": {"question": "x?"}})
-            assert out["error"] == "invalid_argument" and "was removed" in out["message"]
+            assert out["error"] == "invalid_argument" and "'kind' must be one of" in out["message"]
         await call("keepfold_end", {"summary": "done"})
 
     run(root, body)

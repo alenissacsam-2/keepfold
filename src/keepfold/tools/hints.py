@@ -5,9 +5,9 @@ from __future__ import annotations
 from keepfold.tools.restart import RESTART_ERROR
 
 ERROR_NEXT = {
-    "refused_exposed": "This chat read outside text; ask the user to make this edit (to "
-    "the teaching contract or the profile summary) by hand or in a fresh "
-    "chat.",
+    "refused_exposed": "Tell the user plainly: this chat holds pasted outside text, so profile "
+    "and teaching-contract changes need their own confirmation in the Keepfold app, or a fresh "
+    "chat. Do not retry here.",
     "no_session": "Nothing to close; carry on.",
     "read_only_mode": "Stay within this mode's tools, or call keepfold_end and retry.",
     "unknown_concept": "Use a did_you_mean id, or keepfold_add the concept first.",

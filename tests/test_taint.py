@@ -446,6 +446,7 @@ def test_exposed_session_cannot_change_contract_or_profile(root, monkeypatch):
             for args in (contract, summary):
                 out = await call("keepfold_patch", args)
                 assert out["error"] == "refused_exposed" and "fresh chat" in out["next"], out
+                assert "pasted" in out["message"] and "Keepfold app" in out["message"], out
             await call("keepfold_end")
 
     run(root, body)

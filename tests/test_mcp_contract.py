@@ -253,7 +253,7 @@ def test_snapshot_covers_the_servers():
     assert set(snap["servers"]["five"]) == set(FIVE) | {tools5.START}
     assert set(snap["servers"]["student"]) == set(FIVE) | set(tools5.STUDY)  # always listed
     log = snap["servers"]["owner"]["keepfold_log"]["inputSchema"]["properties"]["kind"]["enum"]
-    assert {"need", "need_skip"} <= set(log)  # refused at run time, kept in the schema (A7)
+    assert not {"need", "need_skip"} & set(log)  # removed: refused at run time, not offered
 
 
 # canonical calls on vault_mini, in an order that works (start before ask, ask before grade)
@@ -367,3 +367,33 @@ def test_unknown_argument_refused(root):
     assert "'bogus'" in extra["message"] and "'concpet'" in write["message"]
     assert private["error"] == "invalid_argument"
     assert len(events(root)) == before  # the refused log recorded nothing
+
+
+def test_bad_argument_values_use_the_structured_error(root):
+    """An enum, type or missing-argument mistake: Keepfold's error shape, is_error false."""
+    before = len(events(root))
+    kind, typ, miss = call_all(
+        root,
+        [
+            ("keepfold_log", {"kind": "bogus", "payload": {}}),
+            ("keepfold_read", {"id": 5}),
+            ("keepfold_log", {"kind": "taught"}),
+        ],
+    )
+    for err in (kind, typ, miss):
+        assert err["error"] == "invalid_argument" and err["next"], err
+        assert "pydantic" not in err["message"] and len(err["message"]) < 400, err["message"]
+    assert "kind" in kind["message"] and "'taught'" in kind["message"]
+    assert "'need'" not in kind["message"]
+    assert "id" in typ["message"]
+    assert "payload" in miss["message"] and "required" in miss["message"]
+    assert len(events(root)) == before
+
+
+def test_log_schema_does_not_offer_removed_kinds():
+    snap = json.loads(MCP_SNAP.read_text(encoding="utf-8"))
+    for server in snap["servers"].values():
+        log = server.get("keepfold_log")
+        if log:
+            kinds = log["inputSchema"]["properties"]["kind"]["enum"]
+            assert not {"need", "need_skip"} & set(kinds)
