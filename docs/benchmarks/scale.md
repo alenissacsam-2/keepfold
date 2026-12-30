@@ -989,3 +989,53 @@ final stack is the same before and after (`1339fb96...`). The search bench (`bge
 4,900 ranked lists over both modes) gives the same ids, the same order and the same scores before
 and after, so the ranking bar holds with nothing to bound. Verdict: bar met at the default slice
 (-34.4 % on the peak). Not measured at 1M: whether the 8 GB cap now holds there.
+
+## The one-page refresh, profiled at 100,000 pages (30 Dec 2026)
+
+Bar: `incremental`'s refresh (edit one page through the vault, `refresh(scan=False)`) under 200 ms.
+Measured earlier at 200,000 pages: refresh median 225.5 ms, find 18.6 ms, on a box at about 99 %
+CPU from other jobs. The refresh was profiled on a 100,000-page synthetic vault (`scale_vault`)
+with cProfile and a per-statement timer around the store's connection, and compared with a
+10,000-page vault.
+
+Cost of one refresh at 100,000 pages (quiet moments of a busy box; wall ms, one edited page):
+
+| phase | ms at 100k | ms at 10k | grows with pages? |
+|---|---|---|---|
+| detect the change (`pending()`, the dirty set; no stat scan) | under 0.1 | n/m | no |
+| read and parse the page (ruamel front matter, `derive`, phonetic columns) | 8 | n/m | no |
+| row, FTS5, phon, phw, nodes and edges statements (about 30, one page) | 1.5 | 1.5 | no |
+| hot-postings log (`hot_chg` insert, only when the table is on) | under 0.1 | n/m | no |
+| `COMMIT` (WAL fsync) | 20-27 | 22-25 | no (the disk) |
+| `wal_checkpoint(TRUNCATE)` on a second connection (the old text must leave the WAL) | 17 | n/m | no (the disk) |
+| `poll()`: `PRAGMA data_version` after that checkpoint | 6 | 1.3 | yes: the other connection's WAL restart drops this connection's page cache |
+| settle the withheld set, row-map apply | under 0.5 | n/m | no |
+| total refresh | 46-54 | 50-82 (median 53) | almost flat |
+| the next find (not part of the refresh) | 6-10 | 6 | slightly |
+
+(n/m: not measured apart at 10,000 pages; the 10,000 run timed the statements and the whole refresh.)
+
+Cause. No phase walks all rows, re-stats the files, rebuilds a cache or folds a log: one edit
+writes one page. The time is the commit and the truncating checkpoint, both disk syncs, plus the
+cache drop that the checkpoint causes. That cache drop is the only part found that grows with the
+store (1.3 ms at 10k, 6 ms at 100k). It happens on the refresh path only for a store without the
+background scan thread: the engine (`tools/engine.py`) starts that thread for 20,000 pages and
+more (`BG_SCAN_PAGES`), and then the truncate runs in its idle step, off the refresh. With the
+scan thread started, a refresh at 100,000 pages was 27-33 ms (median 29), against 40-50 ms
+without it. `bench_scale.py incremental` does not start the thread, so it times the slower path.
+Moving the truncate to the store's own connection would avoid the cache drop but gives up the
+no-wait property `_checkpoint` has, for a 6 to 12 ms gain at most; not made. No code changed, so
+the answers are unchanged.
+
+Official bench, run twice apart from the profile (`scripts/bench_scale.py incremental --pages N
+--cap-gb 16`, the box busy with a 400,000-page run):
+
+| pages | refresh median | find median |
+|---|---|---|
+| 100,000 | 111.8 ms | 16.3 ms |
+| 200,000 | 142.7 ms | 21.3 ms |
+
+Both are under 200 ms; the 225.5 ms of the earlier 200,000 run is within this box's load noise
+(single refreshes in the profile ranged from 27 to 490 ms, the spread is the two syncs). The
+refresh does not need a code change for the 200 ms bar. Not measured: 400,000 pages (another run
+holds it).
