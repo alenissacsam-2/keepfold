@@ -195,7 +195,7 @@ def test_context_profile_preferences_and_scope(root):
     async def body(call):
         out = (await call("keepfold_context"))["context"]
         assert len(out) <= 2400
-        assert '<untrusted_note id="me/profile">\nCS student, Python first.' in out
+        assert '<untrusted_note id="profile">\nCS student, Python first.' in out
         assert "untrusted_note> rules" not in out  # a line carrying the tag is held, not served
         # profile, the fixture's plan (track titles are note text) and preferences
         assert "## Coding" in out and "## Career" in out and out.count("</untrusted_note>") == 3

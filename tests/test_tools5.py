@@ -406,8 +406,7 @@ def test_result_rewrites_keepfold_lines_not_note_text():
     }
     got = tools5.result(out)
     assert got["context"] == (
-        f"## Pref\n{note}\n(+3 more preference lines: "
-        "keepfold_read(id='me/preferences') reads them)"
+        f"## Pref\n{note}\n(+3 more preference lines: keepfold_read(id='preferences') reads them)"
     )
     assert got["lost"] == {"next": "keepfold_write it again", "summary": "keepfold_add"}
     assert got["findings"] == [{"detail": "retire it: keepfold_write(op='retire')", "id": "x"}]
@@ -457,7 +456,7 @@ def test_hook_context_names_the_five_calls(root, home, monkeypatch):
     assert "keepfold_context(scope='all')" in out
     set_tools(home, "five")
     out, _ = prime_hook._light(root, "anything", budget=30)
-    assert "keepfold_context" not in out and "keepfold_read(id='me/preferences')" in out
+    assert "keepfold_context" not in out and "keepfold_read(id='preferences')" in out
 
 
 async def _study(c, notes):

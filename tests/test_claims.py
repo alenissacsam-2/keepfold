@@ -276,7 +276,7 @@ def test_serving_newest_first_never_past_or_not_me(root):
         for hidden in ("gone", "never", "Old trait", "Old goal", "Learn Rust", "pref 0\n"):
             assert hidden not in ctx
         assert "pref 399" in ctx  # the cap trims the oldest lines
-        assert '<untrusted_note id="me/goals">' in ctx
+        assert '<untrusted_note id="goals">' in ctx
         coding = (await call("keepfold_context", {"scope": "coding"}))["context"]
         assert "Ship Phase" not in coding and "new one" in coding
         home = (await call("keepfold_start"))["preferences"]

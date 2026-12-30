@@ -28,7 +28,7 @@ FIVE_TEXT = [
 # tool results only: a pointer to the tool "five" lists in place of a read tool it does not
 NEXT_TEXT = [
     # prime's "(+N more preference lines: ... reads them)" (prime.MORE)
-    (re.compile(r"\bkeepfold_context\(scope='all'\)"), "keepfold_read(id='me/preferences')"),
+    (re.compile(r"\bkeepfold_context\(scope='all'\)"), "keepfold_read(id='preferences')"),
     (re.compile(r"\bkeepfold_context\(topic="), "keepfold_recall(query="),
     (re.compile(r"\bkeepfold_(find|context)\b"), "keepfold_recall"),
     (re.compile(r"\bkeepfold_as_me\b"), "keepfold_recall(query=<the draft>, check=true)"),

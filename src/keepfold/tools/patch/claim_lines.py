@@ -225,11 +225,9 @@ class ClaimLines(ToolHost):
     def _line_ref(self, r: dict) -> dict:
         """A claim row as a result names it: {id, page, text} with the text wrapped, or no text
         for a page outside this client's scopes."""
-        ref, scopes = f"me/{r['page']}", self._scopes()
-        ok = scopes is None or (
-            r["page"] not in access.SECTIONED and access.scope_page(scopes, r["page"])
-        )
-        return {"id": r["id"], "page": ref, **({"text": _wrap(ref, r["text"])} if ok else {})}
+        page, scopes = r["page"], self._scopes()  # `page` is the id keepfold_read takes
+        ok = scopes is None or (page not in access.SECTIONED and access.scope_page(scopes, page))
+        return {"id": r["id"], "page": page, **({"text": _wrap(page, r["text"])} if ok else {})}
 
     def _tier(self, confirmed: bool, clicked: bool = False) -> dict[str, str]:
         """The server-computed authorship tier of a claim this session writes; with a yes,

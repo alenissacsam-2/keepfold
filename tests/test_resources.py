@@ -78,7 +78,7 @@ def test_an_unnamed_app_gets_the_core_only(vroot):
     r = listed[mcp_resources.CORE_URI]
     assert r.title == "Keepfold: Core" and r.mime_type == "text/plain" and r.description
     assert got[mcp_resources.CORE_URI] == (
-        '## Core\n<untrusted_note id="me/core">\n- Call me Sam.\n- Reply in British English.\n'
+        '## Core\n<untrusted_note id="core">\n- Call me Sam.\n- Reply in British English.\n'
         "</untrusted_note>"
     )
     assert (

@@ -67,7 +67,7 @@ def test_prime_serves_matching_preferences_contract_and_recalls(vault, monkeypat
     out = Keepfold(Vault(vault)).keepfold_prime("How does a car motor work? Explain it.")
     ctx = out["context"]
     assert len(ctx) <= PRIME_MAX
-    assert '<untrusted_note id="me/profile">' in ctx
+    assert '<untrusted_note id="profile">' in ctx
     prefs = ctx.split("## Preferences\n", 1)[1].split("\n## ", 1)[0]
     assert prefs.index("motor racing") < prefs.index("Python first")  # the matching line first
     assert "[Communication] Short answers" in prefs and "rules." not in prefs  # Held

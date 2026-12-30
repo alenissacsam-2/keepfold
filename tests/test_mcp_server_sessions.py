@@ -590,7 +590,7 @@ def test_context_serves_personality_by_scope(root):
 
     async def body(call):
         out = (await call("keepfold_context"))["context"]
-        assert len(out) <= 2400 and '<untrusted_note id="me/personality">' in out
+        assert len(out) <= 2400 and '<untrusted_note id="personality">' in out
         assert "Visual first" in out and "Short answers" in out and "Honesty" not in out
         comm = (await call("keepfold_context", {"scope": "communication"}))["context"]
         assert "Short answers" in comm and "Visual first" not in comm
