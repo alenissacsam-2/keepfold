@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import contextlib
 import logging
-import sqlite3
 import threading
 import time
 from collections.abc import Iterable
@@ -147,19 +145,9 @@ class _ScannerMixin(ScannerHost):
         sql = "SELECT rel FROM pages WHERE confirmed = 0"
         if stop is not None and stop.is_set():
             return set()
-        if self.path is not None:
-            from keepfold.index_ro import _uri
-
-            con = None
-            try:
-                con = sqlite3.connect(_uri(self.path), uri=True, timeout=5.0)
-                return {r for (r,) in con.execute(sql)}
-            except sqlite3.Error:
-                pass  # busy, or the file is gone: read it through the store's own connection
-            finally:
-                if con is not None:
-                    with contextlib.suppress(sqlite3.Error):
-                        con.close()
+        got = self._read_free(sql, lambda rows: {r for (r,) in rows})
+        if got is not None:
+            return got
         with self.lock:
             if (stop is not None and stop.is_set()) or self._db is None:
                 return set()
@@ -177,8 +165,15 @@ class _ScannerMixin(ScannerHost):
         with self.lock:
             if (stop is not None and stop.is_set()) or self._db is None or self.catalog is None:
                 return 0
-            have = self.stat_by_rel()  # taken before the listing: a page made between the
-            # two is new to `have`, never missing from the listing
+        # The table's stats are read with the lock free (4 s of it at 1,000,000 rows), before the
+        # listing: a page made between the two is new to `have`, never missing from the listing.
+        # A row written meanwhile makes `have` stale, which costs a recheck and never a loss: a
+        # changed or new page differs from `have`, so it is a candidate, and `sync` reads the
+        # stored stat of every candidate and gone rel again under the lock (`_outside_picture`),
+        # skipping what already matches. The one blind spot (a row added after the read whose
+        # file is deleted before the listing) is the window the locked read had, a scan later.
+        # The unconfirmed rels below are read the same way.
+        have = self.stat_by_rel()
         seen = self._scan()
         if (stop is not None and stop.is_set()) or (have and not seen):
             return 0  # released while listing, or a vanished folder
