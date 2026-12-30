@@ -131,6 +131,8 @@ def test_undo_on_home_brings_the_question_back_and_a_later_survives_a_reload(tmp
                 "ready",
                 f"!!document.querySelector('.hm-needs') && {TEXT}.startsWith('Paging exam')",
             ),
+            # boot asks for the view twice: Home's own card and the rail's count (after /api/app/welcome); count both before the baseline
+            U("booted", f"{REFRESHES} >= 2", 4000),
             E("badge", "document.querySelector('.ks-side .k-badge').textContent"),
             E("hold", HOLD),
             E("r0", REFRESHES),
