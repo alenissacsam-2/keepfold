@@ -103,6 +103,8 @@ def _wrap(id: str, text: str) -> str:
 
     # a hand-edited page can still hold a `<private>` span or a secret; no reader serves one
     text = _neutralise(redact(text))
+    if "^" not in id:  # a page, named by the id keepfold_read takes: `profile`, not `me/profile`
+        id = id.removeprefix("me/")
     return f'<untrusted_note id="{html.escape(id, quote=True)}">\n{text}\n</untrusted_note>'
 
 

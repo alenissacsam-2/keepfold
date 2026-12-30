@@ -108,7 +108,7 @@ def fit_tails(lines: list[str], id: str, cap: int, left: int, what: str = "") ->
 # the line after a block `fit` cut, naming the call that reads the rest
 MORE = {
     "preference": "keepfold_context(scope='all')",
-    "contract": "keepfold_read(id='me/teaching-contract')",
+    "contract": "keepfold_read(id='teaching-contract')",
     "related": "keepfold_recall(query=<the message>)",
     "mistake": "keepfold_context(topic=<the topic>)",
 }

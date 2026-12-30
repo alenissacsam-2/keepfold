@@ -137,10 +137,10 @@ def _update_of(u: dict | None, out: dict) -> dict:
     """Plan 5b: a keepfold_patch result whose new me/ line may update a live one (`review.
     collision`) names it in `possible_update_of` and leads `next` with the question to ask."""
     if u:
-        ref = f"me/{u['page']}"
-        out["possible_update_of"] = {"id": u["id"], "page": ref, "text": _wrap(ref, u["text"])}
+        page = u["page"]  # the id keepfold_read takes; keepfold_patch targets it as me/<page>
+        out["possible_update_of"] = {"id": u["id"], "page": page, "text": _wrap(page, u["text"])}
         out["next"] = (
-            f"This line may update ^{u['id']} on {ref} (possible_update_of). "
+            f"This line may update ^{u['id']} on {page} (possible_update_of). "
             + (
                 "Both stay: they may be two facts. Only if the new line replaces it, call "
                 f"keepfold_patch(id='me/{u['page']}', op='retire', target='{u['id']}'). "

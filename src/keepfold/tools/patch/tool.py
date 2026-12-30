@@ -458,7 +458,7 @@ class PatchTool(ToolHost):
         return {
             "changed": False,
             "queued": True,
-            "summary": f"retire of {row['id']} on me/{call.nid} waits for the user's Retire click",
+            "summary": f"retire of {row['id']} on {call.nid} waits for the user's Retire click",
             "next": "Nothing was retired: the user wrote or confirmed this line, so it waits "
             "in the Keepfold app (Needs you) for their Retire. Say so in one line and go on.",
         }
@@ -786,7 +786,8 @@ class PatchTool(ToolHost):
             **({"supersedes": [s["claim"] for s in call.sup]} if call.sup else {}),
             **({"replaced": [self._line_ref(x["retire"]) for x in gone]} if gone else {}),
             **({"held": call.held} if call.held else {}),
-            "summary": f"{call.op} {call.target!r} on {call.kind} {call.nid}",
+            "summary": f"{call.op} {call.target!r} on "
+            + (call.nid if call.kind == "me" else f"{call.kind} {call.nid}"),
             "next": HELD_BESIDE.get(call.held, "")
             + (SUPERSEDES_NEXT if call.sup else "")
             + (REPLACED_NEXT if gone else "")

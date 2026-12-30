@@ -251,7 +251,7 @@ def test_write_time_near_copy_keeps_one(root):
             "keepfold_patch",
             {"id": "me/preferences", "op": "append_to_section", "target": "Coding", "text": VIM[1]},
         )
-        assert out["changed"] is False and out["duplicate_of"]["page"] == "me/preferences"
+        assert out["changed"] is False and out["duplicate_of"]["page"] == "preferences"
         assert "untrusted_note" in out["duplicate_of"]["text"]
         out = await call(
             "keepfold_patch",
@@ -373,7 +373,7 @@ def test_an_inferred_line_that_clashes_with_the_owners_is_not_saved(root):
                 "text": "Never uses tabs for indentation",
             },
         )
-        assert out["changed"] is False and out["clashes_with"]["page"] == "me/preferences"
+        assert out["changed"] is False and out["clashes_with"]["page"] == "preferences"
         assert "Ask them" in out["next"] and "supersedes" in out["next"]
 
     run(root, body)
