@@ -464,6 +464,7 @@ def test_every_prompt_the_source_builds_interpolates_ids_only():
                     "c.cmd",
                     "'/keepfold reflect'",
                     "'/keepfold review'",
+                    "'/keepfold review', false",  # StartReview.tsx: its own toast says where to paste
                     "'/keepfold learn'",
                     "'/keepfold plan'",  # Study's three ways to start a path, and its Start a new path
                     "'/keepfold plan placement'",
