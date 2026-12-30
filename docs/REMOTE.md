@@ -15,6 +15,8 @@ Keepfold runs on the server and keeps your notes there. On your computer, the AI
 
 The AI apps' hooks work the same way. They send their small payloads to the server's hook command (`remote-hook`), over `ssh`.
 
+A computer that joined a hub also runs the shell (`keepfold`) against it. The shell uses two more `remote-hook` kinds: `home` for the Home facts and `recall` for search hits. The search query travels as a string inside the JSON on stdin, never as an ssh argument, and the server reads it as data. Like `prime` and `skill`, both refuse an unencrypted disk, and the shell shows the hub's answer as plain one-line text.
+
 ## 1. Install on the server
 
 You need a Linux server you can log in to over SSH, and [uv](https://docs.astral.sh/uv/). Install uv as INSTALL.md [step 3](INSTALL.md#3-install-uv) says. uv fetches the Python version Keepfold needs.
