@@ -305,12 +305,12 @@ The shell needs a real terminal. Pipes, scripts, AI apps and CI runs get the pla
 
 | Key | Page | What it shows |
 |---|---|---|
-| F1 | Home | A welcome with your page count, status, what is due today and recent pages. After you type a command, its output appears here. |
-| F2 | Today | Today's plan in sections, a 7-day chart, and Study mode (one card at a time: space shows the answer, 1 to 4 grades it). |
-| F3 | Search | Type to search your notes. Matches update as you type, with a preview. |
-| F4 | Brain | Your topic map. Pick a topic to see its pages. |
+| F1 | Home | A welcome with your page count, status, what is due today and recent pages. After you type a command, its output appears here. Joined to a hub, it shows the hub's facts. |
+| F2 | Today | Today's plan in sections, a 7-day chart, and Study mode (one card at a time: space shows the answer, 1 to 4 grades it). Joined to a hub, Study is off: study in the app on the hub. |
+| F3 | Search | Type to search your notes. Quick word matches appear as you type, and the full results (words and meaning) follow after a short pause, with a preview. Enter opens the Keepfold app. Joined to a hub, Enter asks the hub, and the matches show as a list with no preview. |
+| F4 | Brain | Your topic map. Pick a topic to see its pages. Joined to a hub, the map is on the hub and the page says so. |
 | F5 | Hub | The hub you joined: its address, version and a live latency chart (it checks only while this page is open), and the devices when the list is on this computer. With no hub, the three steps to join one. |
-| F6 | Settings | The shell settings and a few others (language, edition). A change applies on the next frame. |
+| F6 | Settings | The shell settings and a few others (language, edition). A change applies on the next frame. Hindi and Malayalam are marked as drafts. |
 
 **Slash commands.** Type `/` to open the command list. Tab completes the name. Up and Down move through the list. A line with no slash is a `/recall` question.
 
