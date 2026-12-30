@@ -596,7 +596,7 @@ function SpacesPanel({ cfg, seen }: { cfg: Spaces; seen: Seen[] | null }) {
             <label htmlFor="sp-folder">{t('Folder')}</label>
             <Input id="sp-folder" className="st-in" type="text" value={folder} maxLength={200} spellCheck={false} autoComplete="off" placeholder="notes" onChange={(e) => setFolder(e.target.value)} onKeyDown={enter} />
             <label htmlFor="sp-space">{t('Space')}</label>
-            <Input id="sp-space" className="st-in" type="text" value={space} maxLength={40} autoComplete="off" placeholder="Work" onChange={(e) => setSpace(e.target.value)} onKeyDown={enter} />
+            <Input id="sp-space" className="st-in" type="text" value={space} maxLength={40} autoComplete="off" placeholder={t('Work')} onChange={(e) => setSpace(e.target.value)} onKeyDown={enter} />
           </span>
         )}
         actions={<Button variant={folder.trim() && space.trim() ? 'primary' : 'secondary'} onClick={add}>{t('Add folder rule')}</Button>} />

@@ -1684,6 +1684,7 @@
   "Without memory": "मेमोरी के बिना",
   "Without memory, {who} answers from the model alone: nothing from your notes goes with the question. Switch to With memory to see the {notes} it would get.": "मेमोरी के बिना, {who} सिर्फ़ मॉडल से जवाब देता है: आपके नोट्स में से कुछ भी सवाल के साथ नहीं जाता। {notes} देखने के लिए “मेमोरी के साथ” पर जाएँ।",
   "Without one, nothing reads or records anything.": "इसके बिना, कुछ भी न पढ़ा जाता है न रिकॉर्ड होता है।",
+  "Work": "काम",
   "Working on something": "किसी चीज़ पर काम करना",
   "Wrap-up": "दिन का सार",
   "Write answers": "जवाब लिखें",

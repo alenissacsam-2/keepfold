@@ -20554,6 +20554,15 @@
     ],
     "plural": false
   },
+  "Work": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Working on something": {
     "where": [
       "app"

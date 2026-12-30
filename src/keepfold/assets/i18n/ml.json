@@ -1683,6 +1683,7 @@
   "Without memory": "മെമ്മറി ഇല്ലാതെ",
   "Without memory, {who} answers from the model alone: nothing from your notes goes with the question. Switch to With memory to see the {notes} it would get.": "മെമ്മറി ഇല്ലാതെ, {who} മോഡലിൽ നിന്ന് മാത്രം ഉത്തരം നൽകുന്നു: നിങ്ങളുടെ നോട്ടുകളിൽ നിന്ന് ഒന്നും ചോദ്യത്തിനൊപ്പം പോകില്ല. അതിന് കിട്ടുമായിരുന്ന {notes} കാണാൻ “മെമ്മറി സഹിതം” എന്നതിലേക്ക് മാറൂ.",
   "Without one, nothing reads or records anything.": "ഒന്നുമില്ലെങ്കിൽ ഒന്നും വായിക്കുകയോ രേഖപ്പെടുത്തുകയോ ചെയ്യില്ല.",
+  "Work": "ജോലി",
   "Working on something": "എന്തോ ഒന്നിൽ പ്രവർത്തിക്കുന്നു",
   "Wrap-up": "ദിവസത്തിന്റെ ചുരുക്കം",
   "Write answers": "ഉത്തരങ്ങൾ എഴുതുക",
