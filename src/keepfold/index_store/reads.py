@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+import sqlite3
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -166,12 +168,39 @@ class _ReadsMixin(WritesHost):
                     )
             return self._id_of_path, self._stat_of_path
 
+    def _read_free(self, sql: str, fold):
+        """`fold(rows)` of `sql` on a read-only connection of its own (never creating the file,
+        which a release, forget or rebuild may have just removed), so the store's lock is free
+        meanwhile. None when that cannot be done (no file, busy, gone): the caller then reads
+        through the store's own connection, under the lock."""
+        if self.path is None:
+            return None
+        from keepfold.index_ro import _uri
+
+        con = None
+        try:
+            con = sqlite3.connect(_uri(self.path), uri=True, timeout=5.0)
+            return fold(con.execute(sql))
+        except sqlite3.Error:
+            return None
+        finally:
+            if con is not None:
+                with contextlib.suppress(sqlite3.Error):
+                    con.close()
+
     def stat_by_rel(self, rels=None) -> dict[str, tuple[int, int]]:
         """rel -> (mtime_ns, size) of the page rows (markers too), read from the table: of `rels`
         only (the rows it lacks are left out), or of every row. What `scan_outside` and
         `_outside_picture` compare, without the Path maps `files` builds (600,000 entries and an
-        8 s hold of the lock at 200,000 pages, on a store's first scan)."""
+        8 s hold of the lock at 200,000 pages, on a store's first scan). The full read runs
+        lock-free (`_read_free`): it is 4 s of lock at 1,000,000 rows, a stale picture is safe
+        (see `scan_outside`), and `rels` reads, which are short and need the live rows, take
+        the lock."""
         sql = "SELECT rel, mtime_ns, size FROM pages"
+        if rels is None:
+            got = self._read_free(sql, lambda rows: {rel: (mt, sz) for rel, mt, sz in rows})
+            if got is not None:
+                return got
         with self.lock:
             if rels is None:
                 return {rel: (mt, sz) for rel, mt, sz in self.db.execute(sql)}

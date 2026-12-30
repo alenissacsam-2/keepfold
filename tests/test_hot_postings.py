@@ -1052,3 +1052,34 @@ def test_a_cleared_store_plans_its_seeds_again(env, monkeypatch):
     with e.store.lock, e.store._tx():
         e.hot.clear()
     assert not e.hot._seeded and e.hot._seeds == []
+
+
+@NUMPY_PATH
+def test_a_step_before_the_rows_are_loaded_keeps_the_seed_pass_for_later(env, monkeypatch):
+    monkeypatch.setattr(hot, "settings", lambda: (True, 20))
+    e = env(synthetic())
+    stop = threading.Event()
+    e.store.rows()
+    e.store._rows = None  # the scan thread's first step after a first build: no query loaded them
+    e.hot.step(stop, seed=True)
+    assert not e.hot._seeded and e.hot._seeds == []
+    e.store.rows()
+    while e.hot.step(stop, seed=True):
+        pass
+    assert e.hot._seeded and {"common*", "alpha*"} <= built(e)
+
+
+@NUMPY_PATH
+def test_a_clear_during_a_seed_build_does_not_break_the_step(env, monkeypatch):
+    monkeypatch.setattr(hot, "settings", lambda: (True, 20))
+    e = env(synthetic())
+    e.store.rows()
+
+    def build_then_clear(self, key, stop=None):
+        with e.store.lock, e.store._tx():
+            self.clear()  # a folds rebuild on a tool-call thread, mid-build
+        return "done"
+
+    monkeypatch.setattr(hot.Hot, "build", build_then_clear)
+    assert e.hot.step(threading.Event(), seed=True)  # was: IndexError from pop(0) on []
+    assert e.hot._seeds == [] and not e.hot._seeded

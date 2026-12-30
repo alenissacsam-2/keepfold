@@ -267,3 +267,32 @@ def test_a_scan_finds_the_edits_without_building_the_path_maps(vault, big):
     assert store._id_of_path is None  # nothing above asked for the maps
     assert core.index._ids  # a reader that does ask still gets them, level with the table
     assert "outside" not in core.index._notes
+
+
+def test_a_scan_does_not_hold_the_lock_while_it_reads_the_stats(vault, big, monkeypatch):
+    """Every scan reads the table's stat of every page (3 to 5 s at 1,000,000 rows): that read
+    runs on a connection of its own, so a tool call is not made to wait for it."""
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    store = core.index._store
+    store.stop_scanner(join=True)  # this test scans by hand
+    got: list[bool] = []
+
+    def probe():
+        got.append(store.lock.acquire(timeout=2))
+        if got[-1]:
+            store.lock.release()
+
+    real = IndexStore.stat_by_rel
+
+    def probed(self, rels=None):
+        if rels is None:  # the full read: a tool call's `with store.lock` meanwhile
+            th = threading.Thread(target=probe)
+            th.start()
+            th.join()
+        return real(self, rels)
+
+    monkeypatch.setattr(IndexStore, "stat_by_rel", probed)
+    note(vault.root, "notes/a.md", "title: A\n", "# A\n\nfirst")
+    assert store.scan_outside() == 1 and got == [True]
+    assert "a" in core.index._notes  # the page made after the read was still found
