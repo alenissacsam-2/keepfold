@@ -204,11 +204,11 @@ def test_deep_nesting_does_not_crash():
 
 
 def test_many_unmatched_end_tags_are_cheap():
-    t = time.perf_counter()
+    t = time.process_time()  # CPU time: a loaded box does not count
     # a linear parse (stdlib HTMLParser); a quadratic close-walk would take minutes here, so 30 s
     # still tells them apart on a loaded runner (a 5 s bound failed at 5.2 s on macOS CI)
     clean("</b>" * 100_000 + "<div>" * 25_000 + "</i>" * 100_000 + "<li>" * 25_000, URL)
-    assert time.perf_counter() - t < 30
+    assert time.process_time() - t < 30
 
 
 def test_hypothesis_never_crashes_and_stays_inert():
@@ -393,9 +393,9 @@ def test_malformed_css_does_not_crash(css):
 
 def test_huge_style_block_stays_bounded():
     css = "".join(f".c{i}{{display:none}}" for i in range(60_000))  # about 1 MB
-    start = time.perf_counter()
+    start = time.process_time()  # CPU time: a loaded box does not count
     md = _styled(css + ".x{display:none}", '<p class="c5">GONE</p><p class="x">LATE</p>')
-    assert "GONE" not in md and time.perf_counter() - start < 5
+    assert "GONE" not in md and time.process_time() - start < 5
     assert len(webclean._style_hidden(css)) <= webclean._RULE_CAP
     with pytest.raises(PageTooLarge):
         clean("<style>" + "a" * (webclean.MAX_CHARS + 1), URL)

@@ -118,10 +118,10 @@ def test_sitemap_lines_are_kept_wherever_they_stand():
 
 
 def test_a_hostile_pattern_costs_linear_time_not_exponential():
-    t0 = time.perf_counter()
+    t0 = time.process_time()  # CPU time: a loaded box does not count
     r = parse("User-agent: *\nDisallow: /" + "*a" * 1500 + "$\n")
     assert r.allows("/" + "a" * 4000 + "b")
-    assert time.perf_counter() - t0 < 2
+    assert time.process_time() - t0 < 2
 
 
 def test_the_rule_count_is_capped():

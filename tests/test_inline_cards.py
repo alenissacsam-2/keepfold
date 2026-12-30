@@ -69,10 +69,10 @@ def test_ids_are_stable_across_edits_elsewhere_and_change_with_the_line():
 
 def test_parsing_a_thousand_notes_is_cheap():
     body = "\n".join(["Plain prose about arrays and pointers. " * 3] * 30 + ["Q :: A"])
-    t = time.perf_counter()
+    t = time.process_time()  # CPU time: a loaded box does not count
     for i in range(1000):
         parse(f"n{i}", body)
-    assert time.perf_counter() - t < 2
+    assert time.process_time() - t < 2
 
 
 def _vault(tmp_path, page: str) -> Path:
