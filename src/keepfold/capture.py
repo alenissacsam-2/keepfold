@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from keepfold import chats, dates, tags
+from keepfold.i18n import t
 from keepfold.events import local_day
 
 CAPTURE_MAX = 1000  # quick capture: a line's characters
@@ -63,7 +64,7 @@ def _tags(with_core: Run, found: list, held: frozenset) -> dict:
     lines, refused = with_core(tag, SUMMARY)
     if refused:
         raise ValueError("; ".join(lines + refused))
-    return {"kind": "tag", "said": "; ".join(lines) or "Already saved today."}
+    return {"kind": "tag", "said": "; ".join(lines) or t("Already saved today.")}
 
 
 def _link(with_core: Run, clean: str, parts) -> dict:
@@ -90,8 +91,8 @@ def _link(with_core: Run, clean: str, parts) -> dict:
     if "error" in out:
         raise ValueError(out.get("message") or out["error"])
     if "already" in out:
-        return {"kind": "link", "said": f"Already saved: {out['already']}"}
-    return {"kind": "link", "said": "Link saved"}
+        return {"kind": "link", "said": t("Already saved: {title}", title=out["already"])}
+    return {"kind": "link", "said": t("Link saved")}
 
 
 def _journal(with_core: Run, clean: str) -> dict:
@@ -108,4 +109,4 @@ def _journal(with_core: Run, clean: str) -> dict:
     out = with_core(journal, SUMMARY)
     if "error" in out:
         raise ValueError(out.get("message") or out["error"])
-    return {"kind": "journal", "said": f"Added to today's journal {out['hhmm']}"}
+    return {"kind": "journal", "said": t("Added to today's journal {hhmm}", hhmm=out["hhmm"])}

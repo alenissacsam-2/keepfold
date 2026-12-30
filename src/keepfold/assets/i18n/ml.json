@@ -18,6 +18,10 @@
     "one": "{n} പേജ് മാറി",
     "other": "{n} പേജുകൾ മാറി"
   },
+  "Added to today's journal {hhmm}": "ഇന്നത്തെ ഡയറിയിൽ ചേർത്തു {hhmm}",
+  "Already saved today.": "ഇന്ന് ഇതിനകം സൂക്ഷിച്ചു.",
+  "Already saved: {title}": "ഇതിനകം സൂക്ഷിച്ചിട്ടുണ്ട്: {title}",
+  "Link saved": "ലിങ്ക് സൂക്ഷിച്ചു",
   "Accent": "ആക്സന്റ് നിറം",
   "Applications": "അപേക്ഷകൾ",
   "Areas": "മേഖലകൾ",

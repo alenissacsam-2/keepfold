@@ -19,6 +19,10 @@
     "one": "{n} पेज बदला",
     "other": "{n} पेज बदले"
   },
+  "Added to today's journal {hhmm}": "आज की डायरी में जुड़ गया {hhmm}",
+  "Already saved today.": "आज पहले ही सेव हो चुका है।",
+  "Already saved: {title}": "पहले से सेव है: {title}",
+  "Link saved": "लिंक सेव हो गया",
   "Accent": "एक्सेंट रंग",
   "Applications": "आवेदन",
   "Areas": "क्षेत्र",
