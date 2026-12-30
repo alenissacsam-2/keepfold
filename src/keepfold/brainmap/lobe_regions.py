@@ -50,7 +50,8 @@ TIES, TIE_PULL, TOUCH = 2, 1.0, 0.5  # each lobe's most affine lobes, pulled bac
 # TOUCH x the sum of the two regions' radii
 FILL = 0.8  # sites stay inside this share of their pool's extent
 
-ROUTINES = {"journal", "you", "sessions", "placements", "tracks", "browsing"}  # group lobes in the cerebellum
+# group lobes in the cerebellum
+ROUTINES = {"journal", "you", "sessions", "placements", "tracks", "browsing"}
 
 FRONTAL = {"projects", "people"}  # group lobes pinned to the frontal pole
 
