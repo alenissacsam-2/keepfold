@@ -17,12 +17,14 @@ from keepfold.tui import chrome, commands, jobs, overlays, study, transcript
 from keepfold.tui.boot import OK, Boot, Ctx
 from keepfold.tui.canvas import AMBER, FAINT, GREEN, VERM, Canvas, Style
 from keepfold.tui.cells import truncate
+from keepfold.tui.keys import paste_text
 from keepfold.tui.messages import say
 from keepfold.tui.pages import F_KEYS, ORDER, PAGES, search
 from keepfold.tui.transcript import Entry
 
 MIN_COLUMNS = 40
 HISTORY_LIMIT = 100
+INPUT_LIMIT = 1000  # characters in the input line (capture.CAPTURE_MAX, the longest thought saved)
 CURSOR_MOVES = {
     "LEFT": lambda cur, n: max(0, cur - 1),
     "RIGHT": lambda cur, n: min(n, cur + 1),
@@ -258,6 +260,9 @@ class Shell:
         """One key. Returns `commands.QUIT` to leave."""
         if key == "C-C":
             return commands.QUIT
+        if (pasted := paste_text(key)) is not None:
+            self.paste(pasted)  # a paste is text for the input line, never a key press
+            return None
         if self.overlay:
             return overlays.handle(self, key, now)
         if key in F_KEYS:
@@ -288,6 +293,16 @@ class Shell:
         else:
             self._edit(key)
         return None
+
+    def paste(self, text: str) -> None:
+        """Pasted text goes into the input line at the cursor, up to INPUT_LIMIT, and is not sent.
+        An open overlay and Study (unless a /command is being typed) take no paste."""
+        studying = self.page == "today" and self.today.study and not self.text.startswith("/")
+        if self.overlay or studying:
+            return
+        text = text[: max(0, INPUT_LIMIT - len(self.text))]
+        self.text = self.text[: self.cur] + text + self.text[self.cur :]
+        self.cur, self.sel = self.cur + len(text), 0
 
     def _edit(self, key: str) -> None:
         """Backspace, delete, or a printable character at the cursor."""

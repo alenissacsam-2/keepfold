@@ -7,16 +7,26 @@ A-<char> (Alt+character). Unknown keys produce no token.
 
 A key source has `read() -> list[str]` (never blocks; returns what arrived since the last
 call) and `close()`. The terminal modes (raw input, Ctrl+C as a key) are `term.Term`'s job.
-A pasted block arrives as plain characters, with its line breaks turned into spaces, so a
-paste can never press Enter.
+
+A pasted block is ONE token, "PASTE:<text>" (`paste_text` reads it), never a run of keys, so it
+cannot press Enter or grade a card. Its line breaks are already spaces and its control
+characters are gone. POSIX knows the block exactly (bracketed paste, ESC [ 200 ~ ... ESC [ 201 ~);
+a block that never ends is cut after `PASTE_WAIT` seconds without bytes, and Ctrl+C inside one
+ends it. The Windows console has no bracketed paste here, so a paste is a guess: three or more
+characters (two, with a line break) that were already waiting in one read. Typing that fast is
+not human, so a few type-ahead letters left waiting by a slow frame may count as a paste too.
 """
 
 import codecs
 import os
+import re
 from types import ModuleType
 
 ESC_WAIT = 0.025  # a lone ESC byte is the Esc key once nothing follows it for this long (seconds)
+PASTE_WAIT = 1.0  # a paste with no end marker is over once no byte came for this long (seconds)
+PASTE_MAX = 1000  # characters kept from one paste (the shell's input line holds this many)
 _ESC, _PASTE_END = "\x1b", "\x1b[201~"
+_PASTE = "PASTE:"
 
 CTRL = {
     "\r": "ENTER",
@@ -117,6 +127,19 @@ def plain(ch: str) -> str:
     return ""
 
 
+def paste_token(text: str) -> str:
+    """The one token for pasted text: line breaks and tabs become one space, control characters
+    go, the ends are trimmed, and it is cut to PASTE_MAX. "" when nothing printable is left."""
+    text = re.sub(r"[\r\n\t]+", " ", text)
+    text = "".join(c for c in text if c.isprintable()).strip()
+    return _PASTE + text[:PASTE_MAX] if text else ""
+
+
+def paste_text(key: str) -> str | None:
+    """The text of a paste token, or None when `key` is an ordinary key."""
+    return key[len(_PASTE) :] if key.startswith(_PASTE) else None
+
+
 def csi_key(body: str, final: str) -> str:
     """The token for ESC [ body final; a modifier (ESC [ 1 ; 5 C) becomes a prefix."""
     params = body.split(";")
@@ -133,6 +156,7 @@ class Parser:
     def __init__(self):
         self.pending = ""  # an unfinished escape sequence (or the start of a paste end marker)
         self.pasting = False
+        self._paste_buf = ""  # the text of the paste in progress
         self._decoder = codecs.getincrementaldecoder("utf-8")("ignore")
 
     def feed(self, data: bytes) -> list[str]:
@@ -149,6 +173,12 @@ class Parser:
             i = nxt
         return [k for k in keys if k]
 
+    def end_paste(self) -> list[str]:
+        """Close the paste in progress (its end marker never came): the text so far is the paste."""
+        token = paste_token(self._paste_buf)
+        self.pasting, self._paste_buf, self.pending = False, "", ""
+        return [token] if token else []
+
     def flush(self) -> list[str]:
         """Give up waiting: a lone ESC is the Esc key; any other unfinished sequence is dropped."""
         if self.pasting:
@@ -157,14 +187,19 @@ class Parser:
         return ["ESC"] if lone else []
 
     def _paste(self, text: str, i: int, keys: list) -> int:
-        """Text inside a bracketed paste becomes plain characters; returns the next index."""
+        """Collect text inside a bracketed paste; returns the next index. Ctrl+C ends the paste."""
         end = text.find(_PASTE_END, i)
         stop = end if end >= 0 else _hold_back(text, i)
-        keys.extend(
-            " " if c in "\r\n\t" else c for c in text[i:stop] if c in "\r\n\t" or c.isprintable()
-        )
+        chunk = text[i:stop]
+        if "\x03" in chunk:  # Ctrl+C mid-paste: keep what came, then quit
+            cut = chunk.index("\x03")
+            self._paste_buf += chunk[:cut]
+            keys.extend(self.end_paste())
+            keys.append("C-C")
+            return i + cut + 1
+        self._paste_buf = (self._paste_buf + chunk)[:PASTE_MAX]
         if end >= 0:
-            self.pasting = False
+            keys.extend(self.end_paste())
             return end + len(_PASTE_END)
         self.pending = text[stop:]  # a possible start of the end marker waits for its other bytes
         return len(text)
@@ -208,7 +243,7 @@ class Parser:
             return None
         body, final = text[i + 2 : j], text[j]
         if final == "~" and body == "200":
-            self.pasting = True
+            self.pasting, self._paste_buf = True, ""
         else:
             keys.append(csi_key(body, final))
         return j + 1
@@ -233,9 +268,19 @@ class PosixKeys:
         self._source = source or _fd_source(fd)
         self._clock = clock or time.monotonic
         self._waiting_since: float | None = None
+        self._paste_seen: float | None = None  # when bytes last came during the paste in progress
 
     def read(self) -> list[str]:
-        keys = self.parser.feed(self._source())
+        data = self._source()
+        keys = self.parser.feed(data)
+        if self.parser.pasting:
+            now = self._clock()
+            if data or self._paste_seen is None:
+                self._paste_seen = now
+            elif now - self._paste_seen >= PASTE_WAIT:  # no end marker: do not stay pasting
+                keys += self.parser.end_paste()
+        else:
+            self._paste_seen = None
         if not self.parser.pending:
             self._waiting_since = None
             return keys
@@ -268,6 +313,13 @@ def _fd_source(fd: int):
     return ready
 
 
+def _burst(run: str) -> list[str]:
+    """Plain text that was already waiting together: a paste if long enough, else ordinary keys."""
+    if len(run) >= 3 or (len(run) == 2 and re.search("[\r\n]", run)):
+        return [paste_token(run)]
+    return [plain(c) for c in run]
+
+
 class WindowsKeys:
     """Reads the Windows console through msvcrt: extended keys arrive as a two-character pair."""
 
@@ -280,14 +332,23 @@ class WindowsKeys:
         self._m: ModuleType = msvcrt
 
     def read(self) -> list[str]:
-        keys = []
+        keys: list[str] = []
+        run = ""  # the plain text (letters, spaces, line breaks) that was waiting together
         while self._m.kbhit():
             ch = self._m.getwch()
             if ch in ("\x00", "\xe0"):
+                keys += _burst(run)
+                run = ""
                 keys.append(WIN_EXT.get(self._m.getwch(), ""))
-            else:
-                keys.append(plain(self._pair(ch)))
-        return [k for k in keys if k]
+                continue
+            ch = self._pair(ch)
+            if ch and (ch in "\r\n\t" or ch.isprintable()):
+                run += ch
+            else:  # Ctrl+C, Esc and the other control keys always stand alone
+                keys += _burst(run)
+                run = ""
+                keys.append(plain(ch))
+        return [k for k in keys + _burst(run) if k]
 
     def _pair(self, ch: str) -> str:
         """Join the two halves of a UTF-16 surrogate pair (emoji arrive that way)."""
