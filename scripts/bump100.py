@@ -1,11 +1,10 @@
 """Bump every version string: `uv run python scripts/bump100.py 1.0.0 [--root DIR] [--check]`.
 
-Rewrites the machine-read places (manifests, lock, deploy files, plugin_version.txt, the README
-film link) from the version now in pyproject.toml to the new one. It never touches CHANGELOG.md,
-whats_new.json or the README "New in" block: those are prose the lead writes. From 1.0.0 up it
-also sets the PyPI classifier to Production/Stable and drops the README "in beta" opening.
-Running it again
-with the same version changes nothing. `--check` writes nothing; exit 1 if any file would change.
+Rewrites the machine-read places (manifests, lock, deploy files, plugin_version.txt) from the
+version now in pyproject.toml to the new one. It never touches CHANGELOG.md, whats_new.json or the
+README "New in" block: those are prose the lead writes. From 1.0.0 up it also sets the PyPI
+classifier to Production/Stable and drops the README "in beta" opening. Running it again with the
+same version changes nothing. `--check` writes nothing; exit 1 if any file would change.
 """
 
 import argparse
@@ -31,7 +30,6 @@ SITES = [
     ("deploy/docker/Dockerfile", r"keepfold-business:", r" "),
     ("deploy/helm/keepfold-business/Chart.yaml", r'appVersion: "', r'"'),
     ("deploy/helm/keepfold-business/values.yaml", r'tag: "', r'"'),
-    ("README.md", r"/releases/download/v", r"/"),
     ("uv.lock", r'name = "keepfold(?:-business)?"\r?\nversion = "', r'"'),
 ]
 BETA_OPENING = (
