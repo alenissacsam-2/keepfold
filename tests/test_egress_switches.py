@@ -319,7 +319,8 @@ def click_targets(e, monkeypatch):
 
 
 def click_remote(e, monkeypatch):
-    from keepfold.remote import config as remote_config, transport
+    from keepfold.remote import config as remote_config
+    from keepfold.remote import transport
 
     cfg = remote_config.Remote(
         host="g19.example.test",
