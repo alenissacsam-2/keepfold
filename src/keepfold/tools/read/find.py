@@ -204,7 +204,7 @@ class FindTools(ToolHost):
             hits = [h for h in ranked if keep is None or keep(h["id"])][: max(1, min(limit, 8))]
             return _Found(None, keep, hits, False)
         no_words = not (query or "").strip()
-        if (listing or kind == "track" and no_words) and kind not in LISTED_BY_STATE:
+        if (listing or kind and no_words) and kind not in LISTED_BY_STATE:
             return _Found(None, keep, self._listing(kind, keep, limit), False)  # a track: no query
         q = self._query(query) if not no_words else None
         keep = self._q_keep(q, keep)
