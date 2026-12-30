@@ -12,6 +12,7 @@ Off with `show_decisions: false` in team.yaml (on by default)."""
 
 from __future__ import annotations
 
+from keepfold import origin
 from keepfold.render import plain
 from keepfold.vault import VaultError
 from keepfold_business import config as cfgmod
@@ -45,7 +46,9 @@ def for_page(idx, view, sid: str, page: str) -> list[dict]:
                     found.append(
                         {
                             "id": f"@{sid}/{other}",
-                            "title": plain(n["title"], 120),
+                            "title": plain(
+                                origin.neutral(str(n["title"])), 120
+                            ),  # no forged [you] tags
                             "date": str(f.get("date") or "")[:10],
                             "status": str(f.get("status") or "proposed"),
                         }
