@@ -283,7 +283,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold sheet` | Problem sheets: `import` keeps a list of problems as a track; `pyq` adds a previous-year paper's questions to Review ([below](#previous-year-papers)) |
 | `keepfold study` | `export-cards FILE [--format csv\|anki]` writes your flashcards (the `Question :: Answer` lines on concept pages, and the last question asked on a concept with none) as CSV or an Anki import file; private concepts are left out. `deck-export FILE --track NAME` (or `--topic NAME`) writes a track's or topic's cards as one deck file to share. `deck-import FILE` previews a deck file (how many cards are new, how many you already have, which are refused) and adds the new ones only with `--apply` (`--yes` still works): they go on one page under Shared decks and start unpracticed; a card with a link, an image, markup or a script is refused. `evidence` lists, per open application, which of your projects and solved problems prove the concepts it asks for, and which nothing proves yet (`--json` prints the data) |
 | `keepfold paths [path]` | Your learning paths: where you are in each, or one path in detail |
-| `keepfold catalog` | Keeps `catalog.yaml` in step with the notes |
+| `keepfold catalog sync` | Keeps `catalog.yaml` in step with the notes |
 | `keepfold session` | Closes orphan sessions (chats that never ended) |
 | `keepfold replay` | Recomputes every state and rewrites `keepfold_status` and `keepfold_next` |
 | `keepfold access` | Lists the act-as-me reads from the access log, oldest first |
