@@ -55,6 +55,9 @@ class SessionManager:
         # Fields the Keepfold app's Review click adds to each change it writes ({card}),
         # set by app/server.py around one click; never tool input
         self.stamp: dict = {}
+        # False for the app's own clicks (Engine.app_clicks): no chat happened, so a close
+        # writes no session note or journal line; the events and the commit stay
+        self.receipts = True
         self._leased = -1  # vault.writes at the last lease
         # Called with the vault root after each close (the MCP server sets night.tick.queue);
         # it must return at once and never raise into the close
@@ -328,6 +331,7 @@ class SessionManager:
             changes=s.changes,
             mark=s.mark,
             ledger=s.ledger,
+            receipt=self.receipts,
             on_closed=self._closed,
         )
         if self.after_close is not None:

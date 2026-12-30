@@ -39,7 +39,7 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[host-the-app-database-on-render]] [AI] 2026-06-02 [why: matches database postgres] — Render's free Postgres plan (accepted, review was due 2026-06-23)\n- [[2026-06-01-ambient-<sfx>]] [you] 2026-06-01 [why: words] — Session s_<ulid>\n- [[use-postgres-for-the-app]] [AI] 2026-06-01 [why: matches database postgres] — Postgres as the database (superseded)\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[host-the-app-database-on-render]] [AI] 2026-06-02 [why: matches database postgres] — Render's free Postgres plan (accepted, review was due 2026-06-23)\n- [[use-postgres-for-the-app]] [AI] 2026-06-01 [why: matches database postgres] — Postgres as the database (superseded)\n- [[switch-the-app-to-sqlite]] [AI] 2026-09-14 [why: linked] — SQLite instead (accepted, review was due 2026-10-05)\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },
@@ -48,7 +48,7 @@
  },
  {
   "out": {
-   "context": "## Related\n<untrusted_note id=\"related\">\n- [[host-the-app-database-on-render]] [AI] 2026-06-02 [why: matches database postgres] — Render's free Postgres plan (accepted, review was due 2026-06-23)\n- [[2026-06-01-ambient-<sfx>]] [you] 2026-06-01 [why: words] — Session s_<ulid>\n- [[use-postgres-for-the-app]] [AI] 2026-06-01 [why: matches database postgres] — Postgres as the database (superseded)\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[host-the-app-database-on-render]] [AI] 2026-06-02 [why: matches database postgres] — Render's free Postgres plan (accepted, review was due 2026-06-23)\n- [[use-postgres-for-the-app]] [AI] 2026-06-01 [why: matches database postgres] — Postgres as the database (superseded)\n- [[switch-the-app-to-sqlite]] [AI] 2026-09-14 [why: linked] — SQLite instead (accepted, review was due 2026-10-05)\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },
@@ -57,7 +57,7 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[2026-06-01-ambient-<sfx>]] [you] 2026-06-01 [why: words] — Session s_<ulid>\n- [[gate-maths-revision]] [AI] [why: linked] — Engineering maths for GATE 2027\n- [[2026-06-01]] [you] 2026-06-01 [why: linked] — Journal 2026-06-01\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[gate-maths-revision]] [AI] [why: linked] — Engineering maths for GATE 2027\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },
@@ -66,7 +66,7 @@
  },
  {
   "out": {
-   "context": "## Related\n<untrusted_note id=\"related\">\n- [[2026-06-01-ambient-<sfx>]] [you] 2026-06-01 [why: words] — Session s_<ulid>\n- [[gate-maths-revision]] [AI] [why: linked] — Engineering maths for GATE 2027\n- [[2026-06-01]] [you] 2026-06-01 [why: linked] — Journal 2026-06-01\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[gate-maths-revision]] [AI] [why: linked] — Engineering maths for GATE 2027\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },
@@ -126,17 +126,10 @@
      "kind": "decision",
      "origin": "AI",
      "state": null
-    },
-    {
-     "glyph": "",
-     "id": "2026-06-01-ambient-<sfx>",
-     "kind": "session",
-     "origin": "you",
-     "state": null
     }
    ],
    "next": "Call keepfold_read on an id for details.",
-   "text": "<untrusted_note id=\"find\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n  # Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] — Postgres as the database\n  # Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you]\n  …use-postgres-for-the-app - added decision host-the-app-database-on-render ## Summary auto-closed…\n</untrusted_note>"
+   "text": "<untrusted_note id=\"find\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n  # Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] — Postgres as the database\n  # Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>"
   },
   "step": "base find 1",
   "tool": "keepfold_find"
@@ -152,17 +145,10 @@
      "origin": "AI",
      "path": "gate-maths-revision",
      "state": null
-    },
-    {
-     "glyph": "",
-     "id": "2026-06-01-ambient-<sfx>",
-     "kind": "session",
-     "origin": "you",
-     "state": null
     }
    ],
    "next": "Call keepfold_read on an id for details.",
-   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n  # GATE maths revision ## Steps\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you]\n  …tracks/interview-prep § Steps (append) - added track gate-maths-revision - added decision use-postgres-for-the…\n</untrusted_note>"
+   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n  # GATE maths revision ## Steps\n</untrusted_note>"
   },
   "step": "base find 2",
   "tool": "keepfold_find"
@@ -207,64 +193,34 @@
      "match": "keyword",
      "origin": "AI",
      "passage": "<untrusted_note id=\"host-the-app-database-on-render\">\n# Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>",
-     "score": 0.3,
      "status": "accepted",
      "why": "matches database postgres"
     },
     {
-     "at": 247,
-     "date": "2026-09-14",
-     "id": "2026-09-14-ambient-<sfx>",
-     "kind": "session",
-     "match": "keyword",
-     "origin": "you",
-     "passage": "<untrusted_note id=\"2026-09-14-ambient-<sfx>\">\n- set decisions/use-postgres-for-the-app status - added decision switch-the-app-to-sqlite ## Summary auto-closed after 2 h idle\n</untrusted_note>",
-     "score": 0.099,
-     "why": "words"
-    },
-    {
-     "at": 247,
-     "date": "2026-06-01",
-     "id": "2026-06-01-ambient-<sfx>",
-     "kind": "session",
-     "match": "keyword",
-     "origin": "you",
-     "passage": "<untrusted_note id=\"2026-06-01-ambient-<sfx>\">\n- patched me/profile § Background (append) - patched me/goals § Now (append) ×2 - patched me/preferences § Coding (append) - added assessment zoho-oa - added assessment infosys-interview - added track zoho-oa-sprint - patched tracks/zoho-oa-sprint § Steps (append) - added track interview-prep - pat…\n</untrusted_note>",
-     "score": 0.095,
-     "why": "words"
-    },
-    {
+     "at": 0,
      "date": "2026-06-01",
      "id": "use-postgres-for-the-app",
      "kind": "decision",
      "match": "keyword",
      "origin": "AI",
-     "score": 0.094,
+     "passage": "<untrusted_note id=\"use-postgres-for-the-app\">\n# Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>",
      "status": "superseded",
      "why": "matches database postgres"
     },
     {
+     "at": 0,
      "date": "2026-09-14",
-     "id": "2026-09-14",
-     "kind": "journal",
+     "id": "switch-the-app-to-sqlite",
+     "kind": "decision",
      "match": "linked",
-     "origin": "you",
-     "score": 0.05,
-     "via": "2026-09-14-ambient-<sfx> (mentions)",
-     "why": "linked"
-    },
-    {
-     "date": "2026-06-01",
-     "id": "2026-06-01",
-     "kind": "journal",
-     "match": "linked",
-     "origin": "you",
-     "score": 0.048,
-     "via": "2026-06-01-ambient-<sfx> (mentions)",
+     "origin": "AI",
+     "passage": "<untrusted_note id=\"switch-the-app-to-sqlite\">\n# Switch the app to SQLite ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>",
+     "status": "accepted",
+     "via": "use-postgres-for-the-app (related)",
      "why": "linked"
     }
    ],
-   "next": "Only weak matches in the 25 pages searched (keyword + meaning), so check them before relying on them: not recorded in Keepfold is not the same as never happened. Try other words or chats=true.",
+   "next": "Only weak matches in the 21 pages searched (keyword + meaning), so check them before relying on them: not recorded in Keepfold is not the same as never happened. Try other words or chats=true.",
    "searched": {
     "by": "keyword + meaning",
     "excluded": [
@@ -272,10 +228,10 @@
      "private browsing"
     ],
     "kinds": "all",
-    "pages": 25,
+    "pages": 21,
     "ranked_lower": "imported chats (chats=true lifts them)"
    },
-   "text": "<untrusted_note id=\"recall\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] [why: matches database postgres] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n- [[2026-09-14-ambient-<sfx>]] Session s_<ulid> [you] [why: words] · \"auto-closed after 2 h idle\" [you]\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you] [why: words] · \"Up: 2026-06-01\" [you]\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] [why: matches database postgres] — Postgres as the database\n- [[2026-09-14]] Journal 2026-09-14 [you] [why: linked]\n- [[2026-06-01]] Journal 2026-06-01 [you] [why: linked]\n</untrusted_note>"
+   "text": "<untrusted_note id=\"recall\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] [why: matches database postgres] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] [why: matches database postgres] — Postgres as the database\n- [[switch-the-app-to-sqlite]] Switch the app to SQLite [AI] [why: linked] — SQLite instead\n</untrusted_note>"
   },
   "step": "recall",
   "tool": "keepfold_recall"
@@ -395,17 +351,10 @@
      "kind": "decision",
      "origin": "AI",
      "state": null
-    },
-    {
-     "glyph": "",
-     "id": "2026-06-01-ambient-<sfx>",
-     "kind": "session",
-     "origin": "you",
-     "state": null
     }
    ],
    "next": "Call keepfold_read on an id for details.",
-   "text": "<untrusted_note id=\"find\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n  # Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] — Postgres as the database\n  # Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you]\n  …use-postgres-for-the-app - added decision host-the-app-database-on-render ## Summary auto-closed…\n</untrusted_note>"
+   "text": "<untrusted_note id=\"find\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n  # Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] — Postgres as the database\n  # Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>"
   },
   "step": "after a touch find 1",
   "tool": "keepfold_find"
@@ -548,17 +497,10 @@
      "kind": "decision",
      "origin": "AI",
      "state": null
-    },
-    {
-     "glyph": "",
-     "id": "2026-06-01-ambient-<sfx>",
-     "kind": "session",
-     "origin": "you",
-     "state": null
     }
    ],
    "next": "Call keepfold_read on an id for details.",
-   "text": "<untrusted_note id=\"find\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n  # Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] — Postgres as the database\n  # Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you]\n  …use-postgres-for-the-app - added decision host-the-app-database-on-render ## Summary auto-closed…\n</untrusted_note>"
+   "text": "<untrusted_note id=\"find\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n  # Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] — Postgres as the database\n  # Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>"
   },
   "step": "after a plan is done find 1",
   "tool": "keepfold_find"
@@ -574,17 +516,10 @@
      "origin": "AI",
      "path": "gate-maths-revision",
      "state": null
-    },
-    {
-     "glyph": "",
-     "id": "2026-06-01-ambient-<sfx>",
-     "kind": "session",
-     "origin": "you",
-     "state": null
     }
    ],
    "next": "Call keepfold_read on an id for details.",
-   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n  # GATE maths revision ## Steps\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you]\n  …tracks/interview-prep § Steps (append) - added track gate-maths-revision - added decision use-postgres-for-the…\n</untrusted_note>"
+   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n  # GATE maths revision ## Steps\n</untrusted_note>"
   },
   "step": "after a plan is done find 2",
   "tool": "keepfold_find"
@@ -689,7 +624,7 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Prefers dark mode in every editor (confirmed 2026-12-05)\n- [Coding] Uses Neovim (ask)\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[2026-12-05-ambient-<sfx>]] [you] 2026-12-05 [why: words] — Session s_<ulid>\n- [[2026-09-14-ambient-<sfx>]] [you] 2026-09-14 [why: words] — Session s_<ulid>\n- [[2026-12-05]] [you] 2026-12-05 [why: linked] — Journal 2026-12-05\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Prefers dark mode in every editor (confirmed 2026-12-05)\n- [Coding] Uses Neovim (ask)\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },
@@ -698,7 +633,7 @@
  },
  {
   "out": {
-   "context": "## Related\n<untrusted_note id=\"related\">\n- [[2026-12-05-ambient-<sfx>]] [you] 2026-12-05 [why: words] — Session s_<ulid>\n- [[2026-09-14-ambient-<sfx>]] [you] 2026-09-14 [why: words] — Session s_<ulid>\n- [[2026-12-05]] [you] 2026-12-05 [why: linked] — Journal 2026-12-05\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "context": "## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },

@@ -3,6 +3,7 @@ limits, and the small checks on session events that every other session module u
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -28,7 +29,20 @@ __all__ = (
     "_no_session",
     "_closed_in",
     "_is_session_id",
+    "RECEIPT_KINDS",
+    "is_receipt_id",
 )
+
+
+# The kinds of session whose page is a receipt, not a memory (`<day>-<kind>-<8>`): an AI chat's
+# writes, Keepfold's tidy of the about-me lines, and the lines it saved from imported chats.
+RECEIPT_KINDS = ("ambient", "tidy", "harvest")
+_RECEIPT_ID = re.compile(rf"\d{{4}}-\d{{2}}-\d{{2}}-(?:{'|'.join(RECEIPT_KINDS)})-\w{{8}}")
+
+
+def is_receipt_id(nid: str) -> bool:
+    """Is this page id a session receipt's (`2026-12-27-ambient-ab12cd34`)?"""
+    return _RECEIPT_ID.fullmatch(nid) is not None
 
 
 # Reads never need or open a session; the first write with none opens "ambient".

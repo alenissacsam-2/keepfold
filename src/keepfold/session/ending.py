@@ -136,13 +136,15 @@ def _end(
     on_closed=None,
     mark: int = 0,
     ledger: int = 0,
+    receipt: bool = True,
     now: datetime | None = None,
 ) -> dict:
     """The end pipeline of one session: close event, concept props, note, Today.md, commit.
     `mark`: vault.writes when the session started in this process; files written since
     then belong to it. `ledger`: how many of counts["logged"] were LEDGER_LOG_KINDS; a session
     with nothing else is quiet. `ended` dates the close event, duration and journal line;
-    `now` (default `ended`) the states, tool props and Today.md written at the close."""
+    `now` (default `ended`) the states, tool props and Today.md written at the close. `receipt`
+    False: no session note or journal line (`notes._record`)."""
     now = now or ended
     minutes = notes._minutes(started, ended)
     if not _close_once(
@@ -179,6 +181,7 @@ def _end(
             as_of=as_of,
             left_out=left_out,
             next_q=planner.next_question(vault, catalog, after, as_of),
+            receipt=receipt,
         )
     withheld: list[str] = []
     commit = commits._commit_session(vault, evlog, sid, mode, mark=mark, withheld=withheld)
