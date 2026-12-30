@@ -95,12 +95,15 @@ def test_events_arrive_on_both_sides_over_the_connection(world):
     assert first and "Same network" in first[0], first
     assert wait_for(lambda: a_ev in event_ids(w.paths["b"])), "B never applied A's event"
     assert event_ids(w.paths["b"]).count(a_ev) == 1
-    with w.on("a"):  # B's round (a moment after the visit) left its bundle for A
-        for _ in range(40):
-            client.sync_peers(w.vault("a"), folder=w.relay, addrs=[peer.addr])
-            if b_ev in event_ids(w.paths["a"]):
-                break
-            time.sleep(0.5)
+    assert peer.cmd("idle") == "OK"  # B's round after the visit is over: its bundle is out
+    with w.on("a"):  # a visit takes it; one can fail on a loaded runner (busy peer): wait by clock
+        wait_for(
+            lambda: (
+                client.sync_peers(w.vault("a"), folder=w.relay, addrs=[peer.addr])
+                and b_ev in event_ids(w.paths["a"])
+            ),
+            seconds=120,
+        )
     assert event_ids(w.paths["a"]).count(b_ev) == 1
     with w.on("a"):  # nothing new: a repeat changes nothing
         client.sync_peers(w.vault("a"), folder=w.relay, addrs=[peer.addr])

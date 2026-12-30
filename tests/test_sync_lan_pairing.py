@@ -69,8 +69,19 @@ def lan(tmp_path, root, monkeypatch):
             credstore.use(None)
 
 
+def free_slot(lan) -> None:
+    """Wait until the listener has ended the guest session before this one: the client is done at
+    the last reply, the server frees the one guest place a moment later (a loaded runner makes
+    that moment long), and a guest that comes in between is turned away."""
+    end = time.monotonic() + 30
+    while lan.server.limits._guest_busy and time.monotonic() < end:  # noqa: SLF001
+        time.sleep(0.02)
+    assert not lan.server.limits._guest_busy  # noqa: SLF001
+
+
 def ask(lan, n: int = 0) -> dict:
     """Open the window and let device C ask (`guest_pair`); `{code, approver, entry}`."""
+    free_slot(lan)
     lan.server.open_pair_window()
     with lan.acting(lan.dev_c):
         return client.guest_pair(
@@ -97,6 +108,7 @@ def test_a_new_computer_asks_is_approved_with_the_session_code_and_joins(lan):
     ]
     assert pairing.challenge(lan.vault, lan.folder, kid) == {"issued": False}
     stage = lan.tmp / "stage0"
+    free_slot(lan)
     with lan.acting(lan.dev_c):  # a later look (another session) must not change the code
         before = client.guest_fetch("127.0.0.1", lan.server.port, dk.own_sign_key(), stage)
     assert before == [relay.LIST_FILE]
@@ -104,6 +116,7 @@ def test_a_new_computer_asks_is_approved_with_the_session_code_and_joins(lan):
     assert record["kid"] == kid and record["added_by"] == lan.me
     assert not relay.pending_path(lan.folder, kid).exists()
     assert pairing.lan_bound(kid, time.time()) is None  # the session is spent
+    free_slot(lan)
     with lan.acting(lan.dev_c):
         got = client.guest_fetch("127.0.0.1", lan.server.port, dk.own_sign_key(), stage)
         assert {f"{kid}/snapshot.age", f"{kid}/snapshot.sig", relay.LIST_FILE} <= set(got)
@@ -131,6 +144,7 @@ def test_a_guest_not_yet_listed_gets_no_other_device_but_a_listed_device_gets_th
     )
     assert listed._blind_list() is None  # noqa: SLF001
     pairing.approve(lan.vault, lan.folder, kid, asked["code"])
+    free_slot(lan)
     with lan.acting(lan.dev_c):  # now on the list: the full list comes, names and all
         client.guest_fetch("127.0.0.1", lan.server.port, dk.own_sign_key(), lan.tmp / "stage0")
     got = dk.verify_list(relay.read_list(lan.tmp / "stage0"))
