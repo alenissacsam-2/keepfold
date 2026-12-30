@@ -126,3 +126,16 @@ def test_the_palette_picture_at_120_by_34_is_stable(shell):
         GOLDEN.write_text(text, encoding="utf-8", newline="\n")
     assert text == GOLDEN.read_text(encoding="utf-8")
     assert not [ch for ch in text if ord(ch) < 32 and ch != "\n"]
+
+
+@pytest.mark.parametrize("line", ["/hub join --dry-run", "/hub join  --dry-run", "/hub join   -oX=1"])
+def test_hub_join_never_hands_a_flag_to_remote_join_as_the_server(shell, line):
+    type_text(shell, line)
+    press(shell, "ENTER")
+    assert shell.actions == [] and shell.page == "hub"
+
+
+def test_hub_join_hands_the_server_over_trimmed(shell):
+    type_text(shell, "/hub join  me@vps ")
+    press(shell, "ENTER")
+    assert [a.argv for a in shell.actions] == [["remote", "join", "me@vps"]]
