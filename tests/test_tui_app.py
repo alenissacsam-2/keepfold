@@ -290,14 +290,19 @@ def test_a_child_that_cannot_start_or_times_out_is_a_line_not_a_crash(shown, bui
 def test_the_child_runs_keepfold_with_no_stdin_and_no_colour(monkeypatch):
     seen = {}
 
-    class Done:
-        returncode, stdout, stderr = 0, b"ok\n", b"warn\n"
+    class FakeChild:
+        returncode = 0
 
-    def fake_run(argv, **kwargs):
-        seen.update(argv=argv, **kwargs)
-        return Done()
+        def __init__(self, argv, **kwargs):
+            seen.update(argv=argv, **kwargs)
 
-    monkeypatch.setattr(jobs.subprocess, "run", fake_run)
+        def communicate(self, timeout=None):
+            return b"ok\n", b"warn\n"
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(jobs.subprocess, "Popen", FakeChild)
     result = jobs.run_child(["status"], 90)
     assert result == jobs.Result(0, ["ok", "warn"])
     assert seen["argv"][1:] == ["-m", "keepfold", "status"]

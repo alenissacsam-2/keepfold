@@ -302,3 +302,21 @@ def test_drawing_the_page_never_lists_the_language_files(monkeypatch):
     assert "hi (draft)" in "\n".join(
         "".join(cell[0] for cell in row) for row in shell.canvas(120, 34, NOW).cells
     )
+
+
+# ---------- rapid changes ----------
+
+
+def test_the_last_of_two_rapid_changes_is_the_one_on_disk_whatever_order_the_writes_run_in():
+    queued = []
+    shell = settings_shell()
+    select(shell, "shell.intro")  # always
+    shell.spawner = SimpleNamespace(
+        spawn=lambda work, done, keep=False: queued.append((work, done))
+    )
+    shell.handle("RIGHT", NOW)  # daily
+    shell.handle("RIGHT", NOW)  # never
+    assert shell.prefs["shell.intro"] == "never" and len(queued) == 2
+    for work, _ in reversed(queued):  # two threads: the older one happens to run last
+        work()
+    assert stored()["shell"]["intro"] == "never"

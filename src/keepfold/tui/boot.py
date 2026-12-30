@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 if TYPE_CHECKING:
     from keepfold.index import Index
+    from keepfold.remote.config import Remote
     from keepfold.vault import Vault
 
 INTRO_MIN = 1.6  # seconds the intro plays at least
@@ -76,6 +77,7 @@ class Ctx:
     cfg: dict = field(default_factory=dict)
     root: Path | None = None
     vault: Vault | None = None
+    hub_cfg: Remote | None = None  # the joined server, read once by `step_hub`; None if unusable
     hub: dict | None = None  # {"server": {...}, "error": {...} | None, "ms": int}
     home: dict | None = None
     index: Index | None = None
@@ -182,6 +184,7 @@ def step_hub(ctx: Ctx) -> Outcome:
         return Outcome(FAIL, "config_unreadable")
     if cfg is None:
         return Outcome(FAIL, "not_joined")
+    ctx.hub_cfg = cfg  # the draw loop reads this, never remote.json
     server, error, ms = status.probe(cfg, HUB_CAP_S)
     ctx.hub = {"server": server, "error": error, "ms": ms}
     return Outcome(FAIL, error["class"]) if error else Outcome(OK, f"{ms} ms")

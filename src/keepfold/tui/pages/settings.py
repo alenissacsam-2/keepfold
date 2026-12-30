@@ -9,6 +9,7 @@ the old value back and says so.
 from __future__ import annotations
 
 import os
+import threading
 
 from keepfold.tui import prefs
 from keepfold.tui.canvas import CREASE, DIM, GHOST, PAPER, SEL, VERM, Canvas
@@ -17,6 +18,7 @@ from keepfold.tui.messages import STRINGS, say
 from keepfold.tui.pages.base import Page
 
 LABEL_W = 14
+_WRITE_LOCK = threading.Lock()  # one config write at a time, so the last change is the last stored
 
 
 def _label(key: str) -> str:
@@ -45,6 +47,14 @@ def apply(shell, key: str, value: str) -> None:
         shell.style = prefs.style_for(shell.prefs, os.environ)
 
 
+def _store_shown(shell, key: str) -> None:
+    """Write what the page shows for `key` now. Each change runs this on its own thread, and the
+    threads may run in any order; writing the value as read under the lock (not the one the change
+    carried) makes the last write to run store the newest choice."""
+    with _WRITE_LOCK:
+        prefs.write(key, shell.prefs[key])
+
+
 def change(shell, step: int, now: float) -> None:
     """The selected setting takes its next (or previous) choice, then is stored."""
     key = prefs.KEYS[shell.pref_sel]
@@ -60,7 +70,7 @@ def change(shell, step: int, now: float) -> None:
             apply(shell, key, old)
             shell.toast_at(say("settings.failed", name=_label(key)), now)
 
-    shell.spawner.spawn(lambda: prefs.write(key, new), done, keep=True)
+    shell.spawner.spawn(lambda: _store_shown(shell, key), done, keep=True)
 
 
 def load(shell) -> None:

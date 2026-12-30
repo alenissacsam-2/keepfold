@@ -5,10 +5,16 @@ colour, the page's width): the raw-mode terminal stays ours, the command's own g
 commit stay in its own process, and a command that wants an answer exits 2 with its hint instead
 of hanging. Its output is untrusted text: escape sequences are removed here and `Canvas.put`
 strips whatever is left. Stdlib at import; the core is loaded inside the function that needs it.
+
+Every child started here is remembered until it ends; `end_children` (the shell calls it on the
+way out, a SIGTERM included) terminates the ones still running and kills the stubborn ones, so a
+closed shell leaves no `keepfold` running. Windows also puts each child in a Job Object that dies
+with the shell, which is all that survives a closed console (`keepfold._proc.Tree`).
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
 import queue
 import re
@@ -22,8 +28,11 @@ from typing import Any, NamedTuple
 from keepfold.tui import cells
 
 CHILD_TIMEOUT_S = 120
+GRACE_S = 2.0  # seconds a child gets to end after terminate before it is killed
 MAX_LINES = 300  # output lines kept per command
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
+
+_LIVE: dict[subprocess.Popen, Any] = {}  # child -> its `_proc.Tree`, until it has ended
 
 
 class Result(NamedTuple):
@@ -55,29 +64,70 @@ def run_child(argv: list[str], columns: int) -> Result:
 
     env = {**os.environ, "NO_COLOR": "1", "COLUMNS": str(columns), "PYTHONIOENCODING": "utf-8"}
     try:
-        done = subprocess.run(
+        proc = subprocess.Popen(
             child_argv(argv),
             stdin=subprocess.DEVNULL,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             env=env,
-            timeout=CHILD_TIMEOUT_S,
             creationflags=NO_WINDOW,
-            check=False,
         )
-    except subprocess.TimeoutExpired:
-        return Result(-1, [], "timeout")
     except OSError as e:
         return Result(-1, [], f"start: {type(e).__name__}")
-    text = (done.stdout + done.stderr).decode("utf-8", errors="replace")
-    return Result(done.returncode, clean_output(text, columns))
+    _track(proc)
+    try:
+        out, err = proc.communicate(timeout=CHILD_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        return Result(-1, [], "timeout")
+    finally:
+        _forget(proc)
+    return Result(
+        proc.returncode, clean_output((out + err).decode("utf-8", errors="replace"), columns)
+    )
 
 
 def run_attached(argv: list[str]) -> int:
     """Run `keepfold <argv>` on the real terminal (the shell has given it back); its exit code."""
     try:
-        return subprocess.run(child_argv(argv), check=False).returncode
+        proc = subprocess.Popen(child_argv(argv))
     except OSError:
         return -1
+    _track(proc)
+    try:
+        return proc.wait()
+    finally:
+        _forget(proc)  # a child still running here (we were interrupted) stays for `end_children`
+
+
+def _track(proc: subprocess.Popen) -> None:
+    from keepfold._proc import Tree
+
+    _LIVE[proc] = Tree(proc)
+
+
+def _forget(proc: subprocess.Popen) -> None:
+    """Stop tracking `proc` once it has ended; the Windows job lets go of it, so what the
+    finished command started on its own (the app server) lives on."""
+    if proc.poll() is not None and (tree := _LIVE.pop(proc, None)):
+        tree.close()
+
+
+def end_children() -> None:
+    """Terminate every child still running, then kill those that are still there after GRACE_S."""
+    live = list(_LIVE)
+    for proc in live:
+        with contextlib.suppress(OSError):
+            proc.terminate()
+    end = time.monotonic() + GRACE_S
+    for proc in live:
+        try:
+            proc.wait(max(0.0, end - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(OSError):
+                proc.kill()
+        _forget(proc)
 
 
 def detach(argv: list[str]) -> bool:

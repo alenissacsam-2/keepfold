@@ -334,3 +334,39 @@ def test_a_query_longer_than_the_hub_takes_is_cut_not_reported_as_an_old_hub(
     seen = end_to_end(monkeypatch, capsys)
     got = hubcall.recall(hub_cfg, "w" * (QUERY_MAX + 500))
     assert got.problem == "" and seen.query == "w" * QUERY_MAX
+
+
+# ---------- the hub config is read once, off the draw loop ----------
+
+
+def test_the_first_frame_reads_no_remote_json(monkeypatch):
+    monkeypatch.setattr(remote_config, "load", lambda: pytest.fail("remote.json read in draw"))
+    screen_text(make_shell().canvas(120, 34, NOW))
+
+
+@pytest.mark.parametrize("content", [None, "", '{"version": 1, "host"', "[]", "\ufeff{}", "\x00"])
+def test_a_missing_or_bad_remote_json_gives_a_frame_and_no_host(content, tmp_path):
+    from keepfold.remote import remote_json_path
+
+    path = remote_json_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+    ctx = Ctx(joined=True)
+    assert boot.step_hub(ctx).state == boot.FAIL and ctx.hub_cfg is None
+    shell = Shell(ctx, spawner=jobs.Spawner(threaded=False))
+    assert shell.host == "" and "KEEPFOLD" in screen_text(shell.canvas(120, 34, NOW))
+
+
+def test_the_hub_step_keeps_the_config_it_read_for_the_shell(hub_cfg, monkeypatch):
+    monkeypatch.setattr(Shell, "_hub_config", Shell.__dict__["_hub_config"])  # the real one
+    monkeypatch.setattr(boot_status(), "probe", lambda cfg, cap: ({}, None, 3))
+    ctx = Ctx(joined=True)
+    assert boot.step_hub(ctx).state == boot.OK
+    assert Shell(ctx).host == "hub.example"
+
+
+def boot_status():
+    from keepfold.remote import status
+
+    return status
