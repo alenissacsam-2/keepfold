@@ -10,6 +10,8 @@ on-disk index and one brain process) must beat. Raw numbers: [scale.json](scale.
 | 10,000 | 8.1 | 45.12 | 225 / 699 | 3.26 | 2.8 / 6.8 | 69.1 / 147.2 | 13.8 / 17.5 | 211 / 692 | 16 / 62 |
 | 50,000 | 43.4 | 208.95 | 921 / 1429 | 12.99 | 6.1 / 25.8 | 247.0 / 1097.2 | 84.7 / 118.4 | 796 / 1281 | 82 / 312 |
 | 50,000, 8 GB cap | 38.1 | 194.36 | 920 / 1428 | 13.13 | 6.1 / 22.8 | 256.9 / 1099.0 | 90.5 / 98.6 | 797 / 1283 | 82 / 312 |
+| 200,000, 8 GB cap | 131.5 | 168.02 | 594 / 1067 | 11.93 | 27.6 / 148.6 | 288.3 / 924.6 | 43.9 / 58.7 | 2086 / 2330 | 327 / 2126 |
+| 1,000,000, 16 GB cap | 551.4 | 764.12 | 2756 / 3249 | 56.65 | 151.3 / 615.6 | 1555.3 / 4738.0 | 241.8 / 327.6 | 9332 / 9202 | 1637 / 10623 |
 <!-- /table -->
 
 - **pages**: synthetic notes and resources of ~1.5 KB each (`scale_vault`: words drawn from a
@@ -793,3 +795,85 @@ folder.
 Equality is also a test at a few hundred events (`tests/test_late_bundle.py`: the index start, the
 digests, the per-kind positions and sums, and the levels fold after a late bundle equal a fresh
 replay).
+
+## 1M-page baseline after the sliced save (S16 rerun, 30 Dec 2026)
+
+The first S16 run (8 GB cap, `main` before this change) died with `MemoryError` in
+`semantic.vector_fill._save`. A full first fill kept every embedded page in the unsaved set and
+saved all of them at the end, in one call that built a path map of the whole vault
+(`{id: path}` over the 1,000,000 index ids) and one dict of every row's manifest for a single
+`vecstore.put`. `_save` now writes `vector_fill.SAVE_SLICE` (20,000) rows at a time, in id order
+inside a slice, and a full fill saves each time that many rows are unsaved (so a stopped first
+fill keeps its rows, as a `newest` build already did). Test:
+`tests/test_vector_fill_slices.py` (no `vecstore.put` gets more than a slice, every row lands).
+
+Command (the same flags as the first run; only the cap differs in the second attempt):
+
+```
+uv run python scripts/bench_scale.py baseline --pages 1000000 --tmp <scratch folder> --cap-gb 8
+uv run python scripts/bench_scale.py baseline --pages 1000000 --tmp <scratch folder> --cap-gb 16
+```
+
+Machine: the same Windows 11 box as above (AMD64, 16 logical CPUs, 24 GB RAM, Python 3.14).
+Idle CPU before each start, five 2-second samples: 15.5, 10.6, 15.8, 10.4, 17.4 % and 14.5, 15.7,
+16.6, 19.3, 11.0 % (the Claude app and Keepfold running, no bench). Nothing else of ours ran
+during either attempt; the box's other background processes stayed on, so the timings are
+relative. The cap is a per-process committed-memory limit (`--cap-gb`); the R71 gate's memory
+bar is the 16 GB server budget, so the second attempt uses that cap and changes no bar.
+
+### The 200,000-page check (same flags before and after, `--cap-gb 8`)
+
+| code | run peak private / WS | first vector fill | whole bench |
+|---|---|---|---|
+| before (`main`) | 2,599 / 2,226 MB | 98.0 s | 24 min 56 s |
+| after (sliced save) | 2,330 / 2,086 MB | 107.9 s | 17 min 26 s |
+
+The peak falls by 270 MB (10 %), which is the one-call save's working set at 200,000 pages
+(about 1.3 KB a page, so about 1.3 GB at 1M). The fill itself takes about 10 % longer (the
+rows are written in 10 slices per pass instead of once). The whole-bench time is not a
+comparison: the generator, the name-key fill and the box's load differed between the two runs.
+A phase profile of the fixed fill on that vault with its vector store removed (private MB):
+1,132 before the fill, 1,501 after the chunk-0 pass, 1,941 after the tail pass, and the final
+save and read-back raised the peak by 24 MB only (1,949 to 1,973), so the save's own working set
+is flat now.
+
+### The 1M-page runs
+
+| step | 8 GB cap | 16 GB cap | bar (R71, 1M) | verdict |
+|---|---|---|---|---|
+| generate 1,000,000 pages | 622.2 s | 551.4 s | none | recorded |
+| index build, fresh process | 785.8 s; peak private 3,248 MB | 764.1 s; peak WS 2,756 MB, peak private 3,249 MB | none | recorded |
+| name-key fill (`graph.fill_later`) | not timed (the run failed) | 2,396 s | none | recorded |
+| first full vector fill | `MemoryError` in `_embed_tails` | 862.1 s, 2,000,011 chunks | none | recorded |
+| cold start (import, open, first find) | not reached | 56.6 s | reopen under 30 s | FAIL |
+| find p50 / p95 | not reached | 151.3 / 615.6 ms | p95 under 100 ms | FAIL |
+| prime p50 / p95 (keyword arm) | not reached | 1,555 / 4,738 ms | none | recorded |
+| recall vector part p50 / p95 | not reached | 241.8 / 327.6 ms | none | recorded |
+| refresh | not run (`baseline` does not time it; `incremental` does) | not run | under 200 ms | not measured |
+| peak memory of the run | over the 8 GB cap | peak private 9,202 MB, peak WS 9,332 MB | within 16 GB | PASS |
+
+The 1M row is in the table above (16 GB cap) and in [scale.json](scale.json).
+
+What this shows:
+
+- The save is no longer where the 1M fill stops. With the slices the 8 GB attempt got through
+  the chunk-0 pass and its saves, and died later, inside the tail pass, on `changes.changed.add`:
+  the process had run out of committed memory just holding the rows (84 minutes in all). The
+  in-memory copy of a first fill is float32: measured at 200,000 pages it takes about 1.85 KB a
+  page after chunk 0 and 2.2 KB more after the tail chunk, about 4 KB a page, on top of the index
+  and the name keys (about 3 GB of working set before the fill starts at 1M). That is about 7 to
+  8 GB of steady state at 1M before any transient, so the 8 GB cap does not hold. Not changed
+  (the cache is not redesigned here).
+- With the 16 GB cap the run completes and the memory bar holds: peak private 9.2 GB at the top
+  of the first fill, 5.6 GB after it, once the rows are views of the mapped float16 file.
+- The R71 time bars do not hold at 1M with today's code: cold start 56.6 s against 30 s, find
+  p95 616 ms against 100 ms. Find p50 is 151 ms; the 200,000-page row is 27.6 / 148.6 ms, so
+  find scales about linearly with pages here, not flat.
+- The name-key fill is the longest step after generation and build (40 minutes at 1M, 9 minutes
+  at 200,000).
+- Refresh was not measured (see the table).
+
+Verdict: S16's 1M row is measured now (16 GB cap): memory PASS, reopen FAIL, find p95 FAIL,
+refresh not measured. At the 8 GB cap the first vector fill still fails at 1M, in the cache
+rather than the save. Left open: a float16 (or mapped-file) form for rows already saved, which
+would cut the first fill's resident rows by half or more; the `incremental` bench for refresh.
