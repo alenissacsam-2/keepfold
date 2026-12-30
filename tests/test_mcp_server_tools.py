@@ -924,3 +924,23 @@ def test_patch_unknown_note_id_says_it_is_no_page_id(root):
         assert "area" not in bad["message"] and "keepfold_add" not in bad["message"]
 
     run(root, body)
+
+
+def test_check_item_error_names_the_headings(root):
+    """MCPUX row 13: the missing heading error lists the note's headings."""
+
+    async def body(call):
+        bad = await call(
+            "keepfold_patch",
+            {"id": "sprint-test", "op": "check_item", "target": "Binary search"},
+        )
+        assert bad["error"] == "invalid_argument"
+        assert "Day 2" in bad["message"] and "target = the section heading" in bad["message"]
+
+    run(root, body)
+
+
+def test_patch_description_says_what_check_item_takes():
+    from keepfold.mcp_text import DESCRIPTIONS
+
+    assert "target = the section heading" in DESCRIPTIONS["keepfold_patch"]
