@@ -109,7 +109,7 @@ class Term:
             return
         self._active = False
         try:
-            with contextlib.suppress(OSError, ValueError):  # the terminal is gone (SIGHUP, closed ssh)
+            with contextlib.suppress(OSError, ValueError):  # the terminal is gone (SIGHUP)
                 self.write(f"{RESET}{PASTE_OFF if self._paste() else ''}{CURSOR_ON}{ALT_OFF}")
         finally:
             self._remove_signals()

@@ -18,8 +18,10 @@ SECRET = "secret"
 
 def test_a_private_page_is_in_no_list_the_shell_or_a_hub_shows(root_committed):
     root = root_committed
-    note(root, "projects/secret.md", f"id: {SECRET}\ntitle: Secret garage zebra\nkind: project\nprivate: true\n", "# Secret\n\nzebra garage body")  # fmt: skip
-    note(root, "projects/open.md", "id: zebra-open\ntitle: Open garage zebra\nkind: project\n", "# Open\n\nzebra garage body")  # fmt: skip
+    secret = "title: Secret garage zebra\nkind: project\nprivate: true\n"
+    note(root, "projects/secret.md", f"id: {SECRET}\n{secret}", "# Secret\n\nzebra garage body")
+    openly = "id: zebra-open\ntitle: Open garage zebra\nkind: project\n"
+    note(root, "projects/open.md", openly, "# Open\n\nzebra garage body")
     vault = Vault(root)
     Index(vault, Catalog.load(vault))
     index_store.release_root(root)

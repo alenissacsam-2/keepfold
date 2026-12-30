@@ -128,7 +128,9 @@ def test_the_palette_picture_at_120_by_34_is_stable(shell):
     assert not [ch for ch in text if ord(ch) < 32 and ch != "\n"]
 
 
-@pytest.mark.parametrize("line", ["/hub join --dry-run", "/hub join  --dry-run", "/hub join   -oX=1"])
+@pytest.mark.parametrize(
+    "line", ["/hub join --dry-run", "/hub join  --dry-run", "/hub join   -oX=1"]
+)
 def test_hub_join_never_hands_a_flag_to_remote_join_as_the_server(shell, line):
     type_text(shell, line)
     press(shell, "ENTER")

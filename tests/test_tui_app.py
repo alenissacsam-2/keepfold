@@ -542,7 +542,7 @@ def test_the_intro_gets_the_boot_and_the_warm_up(shown, built, monkeypatch):
 
 
 def test_quitting_during_an_upgrade_still_waits_when_the_terminal_is_gone():
-    """The "finishing" line cannot be drawn on a closed terminal; the upgrade must still be joined."""
+    """The "finishing" line cannot be drawn on a closed terminal; the upgrade is still joined."""
     joined = []
 
     class Upgrading:

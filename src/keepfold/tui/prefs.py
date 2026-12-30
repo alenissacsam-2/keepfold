@@ -26,7 +26,7 @@ DEFAULTS = {key: options[0] for key, options in SHELL.items()}
 LANGUAGE, EDITION = "app.language", "edition"
 AUTO = "auto"  # app.language not chosen: the OS decides
 KEYS = (LANGUAGE, EDITION, *SHELL)
-DRAFT_CODES: set[str] = set()  # languages marked as drafts; `read` fills it so drawing never lists files
+DRAFT_CODES: set[str] = set()  # drafts among the languages: `read` fills it, drawing only looks
 
 
 def read() -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
