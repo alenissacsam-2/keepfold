@@ -357,6 +357,7 @@ def test_hook_prime_via_daemon(procs, root, monkeypatch):
     assert pids.alive(ping(root)["pid"])
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
     monkeypatch.setattr(brain_client, "SLACK_S", 30.0)
+    monkeypatch.setattr(brain_client, "BUDGET_MS", 3000)  # the max: a slow CI box ran past 1.2 s
     out = brain_client.prime(
         json.dumps(
             {
