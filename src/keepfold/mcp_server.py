@@ -41,6 +41,7 @@ from keepfold import (
 from keepfold import session as session_mod
 from keepfold.catalog import sync as catalog_sync
 from keepfold.mcp_adapter import (
+    add_compact_text,
     add_contract,
     add_instructions,
     add_middleware,
@@ -169,6 +170,7 @@ def build_server(
     _add_prompt(server)
     core.warming = None
     core.stamping = None
+    add_compact_text(server)
     add_middleware(server, _index_after_handshake(core))
     if not excluded:
         add_middleware(server, _start_threads_after_handshake(core, vault, role))

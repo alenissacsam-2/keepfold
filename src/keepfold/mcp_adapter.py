@@ -8,6 +8,7 @@ is read in the core (`keepfold.tools.client`), as attributes, with no SDK import
 from __future__ import annotations
 
 import inspect
+import json
 import logging
 import sys
 from collections.abc import Mapping
@@ -89,6 +90,29 @@ async def tools_changed(ctx: Any) -> None:
 def add_middleware(server: Any, fn) -> None:
     """Append `fn(ctx, call_next)` to the server's middleware chain (innermost last)."""
     server.middleware.append(fn)
+
+
+def add_compact_text(server: Any) -> None:
+    """Send a tool result's text block as compact JSON. The SDK dumps the structured dict into
+    that block with indent=2 (the spec's backwards-compat copy for clients that ignore
+    structuredContent), about a fifth bigger than the same JSON without the layout. Only a
+    result that reaches here as a wire dict is changed (not add_contract's refusal)."""
+
+    async def compact(ctx, call_next):
+        out = await call_next(ctx)
+        sc = out.get("structuredContent") if isinstance(out, dict) else None
+        blocks = out.get("content") if isinstance(sc, dict) else None
+        if ctx.method == "tools/call" and isinstance(blocks, list) and len(blocks) == 1:
+            block = blocks[0]
+            try:  # only a block that is exactly the structured dict: anything else stays
+                same = block.get("type") == "text" and json.loads(block["text"]) == sc
+            except AttributeError, KeyError, ValueError:
+                same = False
+            if same:
+                block["text"] = json.dumps(sc, ensure_ascii=False, separators=(",", ":"))
+        return out
+
+    add_middleware(server, compact)
 
 
 def add_instructions(server: Any, extra) -> None:
