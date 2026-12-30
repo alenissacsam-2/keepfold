@@ -63,6 +63,7 @@ def too_small(w: int, h: int) -> Canvas:
 
 def page_head(canvas: Canvas, g: Grid, title: str, summary: str, hints: list) -> None:
     """Row 4: title and summary on the left, the page's keys on the right (dropped to fit)."""
+    summary = truncate(summary, max(0, g.w - text_width(title) - 3))  # a clipped one ends in "…"
     end = canvas.segs(g.x, 4, [(title, PAPER, True), ("   " + summary, DIM)])
     hints = list(hints)
 
