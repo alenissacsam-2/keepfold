@@ -1,5 +1,8 @@
 name: macprobe
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/macfix]
 permissions:
   contents: read
 jobs:
