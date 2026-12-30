@@ -139,8 +139,6 @@ class LogTools(ToolHost):
             "journal",
             "chat_saved",
             "resurfaced",
-            "need",
-            "need_skip",
             "chat_learned",
             "reconfirm",
             "voice_sample",
