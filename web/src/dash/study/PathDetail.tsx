@@ -25,7 +25,7 @@ const pctOf = (x?: Test['readiness']) => (!x?.total ? null : x.share != null ? M
 
 function GaugeTile({ p }: { p: PathRow }) {
   const c = countsLine(p), solid = c.parts.find((x) => x.state === 'solid')?.n ?? 0, practiced = c.parts.find((x) => x.state === 'practiced')?.n ?? 0;
-  if (!c.total) return <Tile as="section" className="st4-tile st4-empty" data-k="gauge"><Label>{t('Concepts')}</Label><p className="t-soft st4-none">{t('No concepts yet. They show up here as you learn them.')}</p></Tile>;
+  if (!c.total) return null; // the Concepts tile below already says so
   return (
     <Tile as="section" className="st4-tile st4-gauge" data-k="gauge" aria-labelledby="st4-g-h">
       <Gauge big={c.solidPct} unit="%" lit={Math.round((SEGMENTS * c.solidPct) / 100)} label={t('{pct}% solid', { pct: c.solidPct })} word={t('solid')} />
