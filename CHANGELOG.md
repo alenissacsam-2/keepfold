@@ -4,6 +4,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.0.0] - DATE-OF-PUBLISH
+
 ### Added
 
 - The shell on a computer that joined a hub: Home shows the hub's numbers (one ssh call), Search asks the hub when you press Enter (the words travel on stdin, never as ssh arguments), and Brain says the topic map is on the hub. A hub that is too old says to update it. Search shows quick word matches while you type and the full results after a short pause; joined, Enter asks the hub.
@@ -38,9 +40,15 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - The Devices page has "How your computers meet": the same network (a switch and the pairing window), a USB drive, the sync folder and a git remote, with one Sync now for all of them. When a computer on your network gets no answer, it says "Windows may be blocking it".
 - Reaching a computer on your network that is asleep or gone gives up after 3 seconds, and the sync report says so.
 - The keepfold shell: typing `keepfold` alone in a terminal opens a full-screen view with six tabs (F1 to F6: Home, Today, Search, Brain, Hub, Settings) and slash commands (`/recall`, `/add`, `/study`, `/search`, `/status`, `/doctor`, `/setup`, `/hub`, `/app`, `/help`, `/quit`). Study grades cards from the shell the same checked way the app's Review does. `shell.open: help` or `KEEPFOLD_NO_SHELL=1` keeps the old help; `shell.intro`, `shell.motion` and `shell.colour` calm it, and NO_COLOR turns colour off. Without a terminal, under TERM=dumb, in CI or with a Windows screen reader, bare `keepfold` prints the help. Ctrl+K opens a command palette. Guide: "The keepfold shell".
+- `keepfold status`, `doctor`, `recall` and `today` take `--json` and print one JSON document. A command that needs a terminal for a prompt and has none exits with 2 and a hint; the exit codes are 2 for a usage error, 3 for not set up and 75 for try again.
+- The Status page has a Pages by kind panel with a count for each kind of page.
+- `keepfold setup --print-mcp-config --ssh` prints an MCP entry that runs Keepfold on your server over ssh. Hooks on a computer that joined a hub go to the hub too (docs/REMOTE.md).
+- `keepfold model download` can use a mirror you choose (`models.mirror` or `KEEPFOLD_MODEL_MIRROR`, https only); the pinned file hashes are still checked (docs/INSTALL-ZH.md).
+- Imports leave out notes, documents and sent mail older than 12 months or under 40 characters, and show what they left out first. `--all`, `--since DATE` and `--keep-thin` override it.
 
 ### Changed
 
+- The student edition shows as Keepfold Tutor. The stored setting is still `edition: student`, and nothing else changes.
 - The app opens faster on big notes folders: the home sends each note's opening line, not its whole text, and a note's text comes when you open it.
 - Building search vectors uses about two-thirds less memory and is about a fifth faster.
 - `keepfold backup --no-private` also drops lines in your own pages that name a private subject.
@@ -73,7 +81,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A single line sent to the brain's MCP socket can be at most 8 MiB (the largest legal call still fits).
 - The meaning-search library (fastembed) is pinned to its 0.x line.
 - A name lookup in web fetch stops after 5 seconds and says so in plain words.
-- A question whose answer is split over two notes now finds both. When two notes that share a rare name (a place, a person) between them hold half of what you asked, both pass the search's relevance check instead of being dropped. On a test set of questions that need two linked facts, the share answered went from 73% to 88% with Fast and from 72% to 86% with Best for meaning, with no other kind of question worse.
+- A question whose answer is split over two notes now finds both. When two notes that share a rare name (a place, a person) between them hold half of what you asked, both pass the search's relevance check instead of being dropped. On a held-out set of questions that need two linked facts, the share answered went from 72.9% to 88.2% with Fast and from 72.2% to 86.1% with Best for meaning, and no other kind of question got worse.
 
 ### Removed
 
