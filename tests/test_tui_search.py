@@ -269,13 +269,12 @@ def test_no_vault_state():
 
 
 def test_joined_says_to_press_enter_and_never_searches_while_typing(monkeypatch):
-    monkeypatch.setattr(search, "find", lambda *a: pytest.fail("no search while joined"))
+    monkeypatch.setattr(search, "find", lambda *a: pytest.fail("no local search while joined"))
+    monkeypatch.setattr(search, "find_on_hub", lambda *a: pytest.fail("no hub call per key"))
     shell = make_shell(None, joined=True)
     shell.set_text("words", NOW)
     shell.tick(NOW + 1)
     assert "Search on the hub: press Enter" in screen_text(shell.canvas(120, 34, NOW))
-    shell.handle("ENTER", NOW)
-    assert shell.toast and "hub" in shell.toast[0]
 
 
 # ---------- drawing ----------

@@ -41,6 +41,8 @@ class Brain(Page):
     name, label, fkey = "brain", "Brain", "F4"
 
     def head(self, shell, now: float) -> tuple[str, str]:
+        if shell.joined:
+            return self.label, say("scope.hub")
         facts = shell.brain or {}
         topics = len(facts.get("lobes") or [])
         return self.label, say("brain.summary", topics=topics, pages=f"{facts.get('pages', 0):,}")
@@ -60,6 +62,9 @@ class Brain(Page):
         return True
 
     def draw(self, canvas: Canvas, shell, grid, now: float) -> None:
+        if shell.joined:  # the map is a view cache on the hub; it is not sent over ssh
+            canvas.put(grid.x, grid.top, say("brain.hub"), fg=DIM)
+            return
         facts = shell.brain
         if facts is None:
             return  # the facts are on their way

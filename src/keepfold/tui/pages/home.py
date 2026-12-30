@@ -15,6 +15,7 @@ from keepfold.tui import mascot, transcript
 from keepfold.tui.canvas import AMBER, CREASE, DIM, FAINT, GHOST, GREEN, PAPER, VERM, Canvas
 from keepfold.tui.cells import text_width, truncate
 from keepfold.tui.commands import CMDS
+from keepfold.tui.hubcall import OLD_HUB
 from keepfold.tui.messages import say
 from keepfold.tui.pages.base import Page
 
@@ -132,6 +133,9 @@ def _hub_status(shell) -> tuple[str, tuple | None]:
     if hub.get("error"):
         problem = hub["error"].get("class", "")
         return say("status.hub.error", host=shell.host, problem=problem), AMBER
+    if problem := hub.get("home_problem"):
+        key = "status.hub.old" if problem == OLD_HUB else "status.hub.nofacts"
+        return say(key), AMBER
     return say("status.hub.ok", host=shell.host, ms=hub.get("ms", 0)), GREEN
 
 

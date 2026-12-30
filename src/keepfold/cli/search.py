@@ -62,6 +62,28 @@ def search_hits(v, idx, q, *, limit: int, hops: int, ex, lexical: bool = False):
     return hits, notice, keep
 
 
+def recall_json(v, text: str, *, limit: int, hops: int = 1) -> list[dict]:
+    """The hits `keepfold recall --json` prints for `text`, as data. `remote-hook recall` sends
+    them to a joined computer, which gives the query on stdin, never in argv. No trace, no log."""
+    from datetime import date
+
+    from keepfold import anchor, harvest
+    from keepfold import query as query_mod
+    from keepfold.catalog import Catalog
+    from keepfold.events import EventLog, local_day
+    from keepfold.index import Index
+
+    idx = Index(v, Catalog.load(v))
+    try:
+        q = query_mod.parse(text, date.fromisoformat(local_day(datetime.now(UTC))))
+        hits, _notice, keep = search_hits(v, idx, q, limit=limit, hops=hops, ex=None)
+        evs = list(EventLog(v).iter_events()) if hits else []
+        shown = anchor.serve(idx, v, hits, q.topic, evs=evs, keep=keep, quiet=harvest.quiet(evs))
+    finally:
+        idx.close()
+    return [_hit_json(h) for h in shown]
+
+
 def _print_misses(misses: list[dict]) -> None:
     """The pages that just missed the cut, and why."""
     typer.echo("missed:" if misses else "missed: none")

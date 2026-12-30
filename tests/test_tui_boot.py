@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from keepfold.tui import boot
+from keepfold.tui import boot, hubcall
 from keepfold.tui.boot import FAIL, OK, RUNNING, SKIPPED, WARN, Boot, Ctx, Outcome, Planned
 
 
@@ -150,7 +150,7 @@ def test_fast_switch_restores_the_interval():
 
 def test_plan_labels_local_and_joined():
     assert [p.label for p in boot.plan(False)] == ["config", "vault", "home", "index", "brain"]
-    assert [p.label for p in boot.plan(True)] == ["config", "hub"]
+    assert [p.label for p in boot.plan(True)] == ["config", "hub", "home"]
     local = {p.label: p for p in boot.plan(False)}
     assert local["vault"].hold and not local["index"].critical and not local["brain"].critical
 
@@ -233,6 +233,7 @@ def test_joined_boot_reads_the_hub_and_never_opens_a_local_vault(monkeypatch):
     monkeypatch.setattr(config, "load", lambda: SimpleNamespace(host="hub"))
     monkeypatch.setattr(status, "probe", lambda cfg, cap: asked.append(cap) or (server, None, 42))
     monkeypatch.setattr(vault_mod, "vault_dir", lambda p: pytest.fail("a local vault was opened"))
+    monkeypatch.setattr(hubcall, "home", lambda cfg: hubcall.Reply(None, hubcall.OLD_HUB))
     ctx = Ctx(joined=True)
     main, warm = boot.start(True, ctx)
     main.join(5)
@@ -240,8 +241,10 @@ def test_joined_boot_reads_the_hub_and_never_opens_a_local_vault(monkeypatch):
     assert [(s.label, s.state, s.detail) for s in main.steps] == [
         ("config", OK, main.steps[0].detail),
         ("hub", OK, "42 ms"),
+        ("home", WARN, "old_hub"),
     ]
-    assert asked == [boot.HUB_CAP_S] and ctx.hub == {"server": server, "error": None, "ms": 42}
+    assert asked == [boot.HUB_CAP_S]
+    assert ctx.hub == {"server": server, "error": None, "ms": 42, "home_problem": "old_hub"}
     assert ctx.root is None and ctx.home is None
 
 

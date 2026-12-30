@@ -65,7 +65,7 @@ Keep the server's shell startup files quiet. Anything a startup file prints (a b
 
 Your vault holds personal notes. Set up full-disk encryption (LUKS on Linux) when you install the server, before you run `keepfold setup`. Then check it with `keepfold doctor`: its Disk encryption row for the vault folder says whether encryption was found.
 
-Inside an SSH session, `keepfold mcp` and `keepfold app` refuse to start when the disk holding the vault, or the one holding `~/.keepfold`, is not encrypted. A disk Keepfold cannot tell apart counts as not encrypted. The server's `remote-hook prime` and `remote-hook skill` commands follow the same rule.
+Inside an SSH session, `keepfold mcp` and `keepfold app` refuse to start when the disk holding the vault, or the one holding `~/.keepfold`, is not encrypted. A disk Keepfold cannot tell apart counts as not encrypted. The server's `remote-hook prime`, `remote-hook skill`, `remote-hook home` and `remote-hook recall` commands follow the same rule.
 
 To run anyway, put this in the server's `~/.keepfold/config.yaml`:
 

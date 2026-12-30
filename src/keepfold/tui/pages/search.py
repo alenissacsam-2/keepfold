@@ -7,8 +7,9 @@ request carries a number and a result that is not the latest is dropped. The mat
 hidden) is dropped, so note text of a private page is never on screen. Page text is untrusted:
 `render.plain` leaves it one line without links or markup and `Canvas.put` strips the rest.
 
-Joined to a hub the page does not search on every key (each call would be an ssh handshake): it
-says so, and the hub search is not wired yet (see `keys`).
+Joined to a hub the page does not search on every key (each call would be an ssh handshake):
+Enter asks the hub (`tui.hubcall.recall`, the query as JSON on stdin) and the matches are drawn
+as a list without the preview pane, which needs page text the hub does not send.
 """
 
 from __future__ import annotations
@@ -165,12 +166,13 @@ def forget_index(shell) -> None:
 
 
 def launch(shell, text: str, *, lexical: bool = False) -> None:
-    """Start a search for `text`; the answer of an earlier one that is still out is dropped."""
+    """Start a search for `text`; the answer of an earlier one that is still out is dropped.
+    Joined, the hub is asked instead of the local store."""
     st = state(shell)
     st.generation += 1
     generation, st.asked, st.busy = st.generation, text, True
     st.full_asked = not lexical
-    root, cache = shell.root, st.cache
+    root, cache, joined = shell.root, st.cache, shell.joined
 
     def done(result: object) -> None:
         if generation != st.generation:
@@ -183,7 +185,35 @@ def launch(shell, text: str, *, lexical: bool = False) -> None:
             st.results, st.shown_for = [], text
             st.problem = type(result).__name__
 
-    shell.spawner.spawn(lambda: find(root, text, lexical=lexical, cache=cache), done)
+    shell.spawner.spawn(
+        lambda: find_on_hub(text) if joined else find(root, text, lexical=lexical, cache=cache),
+        done,
+    )
+
+
+def find_on_hub(text: str) -> Found:
+    """The hub's matches for `text` (`remote-hook recall`); runs in a worker."""
+    from keepfold.remote import config
+    from keepfold.tui import hubcall
+
+    started = time.perf_counter()
+    try:
+        cfg = config.load()
+    except config.RemoteConfigError:
+        return Found([], 0, "config")
+    if cfg is None:
+        return Found([], 0, "not_joined")
+    got = hubcall.recall(cfg, text)
+    if got.problem:
+        return Found([], 0, got.problem)
+    hits = [_hub_hit(h) for h in got.data]
+    return Found(hits, round((time.perf_counter() - started) * 1000))
+
+
+def _hub_hit(row: dict) -> Hit:
+    """A match as the hub sends it: no page text, kind or date, so the row shows how it matched."""
+    note = say("search.hub.via", via=row["via"]) if row["via"] else row["match"]
+    return Hit(row["id"], row["title"] or row["id"], row["score"], "", 0, 0, "", note)
 
 
 def open_in_app(shell, now: float) -> None:
@@ -207,12 +237,16 @@ class Search(Page):
 
     def head(self, shell, now: float) -> tuple[str, str]:
         st = state(shell)
-        if shell.joined:
-            return self.label, say("scope.hub")
         if st.quick and st.results and not st.problem:  # shown while the full search runs
             return self.label, say("search.head.quick", n=len(st.results), ms=st.ms)
         if st.busy:
             return self.label, f"{spinner(now)} {say('search.head.busy')}"
+        if shell.joined:
+            if not st.results or st.problem:
+                return self.label, say("scope.hub")
+            one = len(st.results) == 1
+            key = "search.hub.head.one" if one else "search.hub.head.many"
+            return self.label, say(key, n=len(st.results), ms=st.ms, scope=say("scope.hub"))
         if not st.shown_for.split() or st.problem:
             return self.label, say("search.head.recent")
         how = say("status.search.both" if shell.model_ready else "status.search.words")
@@ -221,7 +255,7 @@ class Search(Page):
 
     def hints(self, shell) -> list[tuple[str, str]]:
         if shell.joined:
-            return []
+            return [("enter", say("search.hint.ask_hub"))]
         return [
             ("\u2191\u2193", say("search.hint.select")),
             ("enter", say("search.hint.open")),
@@ -251,27 +285,22 @@ class Search(Page):
         if key != "ENTER":
             return False
         if shell.joined:
-            # TODO(hub search): `keepfold recall <q> --json --limit 20` over remote.transport.run
-            # cannot carry the query yet: its tokens allow no spaces (transport.TOKEN_RE), so a
-            # sentence needs a token rule (or stdin) on the hub side first.
-            shell.toast_at(say("search.hub.todo"), now)
+            if shell.text.split() and (not st.busy or st.asked != shell.text):
+                launch(shell, shell.text)
         elif st.results:
             open_in_app(shell, now)
         return True
 
     def draw(self, canvas: Canvas, shell, grid, now: float) -> None:
-        if shell.joined:
-            canvas.put(grid.x, grid.top, say("search.hub"), fg=CREASE)
-            return
-        if shell.root is None:
+        if shell.root is None and not shell.joined:
             canvas.put(grid.x, grid.top, say("home.no_vault"), fg=PAPER, bold=True)
             return
         st = state(shell)
         if not st.results:
-            _nothing(canvas, grid, st)
+            _nothing(canvas, grid, st, joined=shell.joined)
             return
         words = [w for w in st.shown_for.lower().split() if len(w) > 1]
-        wide = grid.w >= PREVIEW_MIN_W
+        wide = grid.w >= PREVIEW_MIN_W and not shell.joined
         list_w = grid.w - (PREVIEW_W + 3 if wide else 0)
         rows = max(1, (grid.bot - grid.top + 1) // ROW_H)
         count = len(st.results)
@@ -287,9 +316,13 @@ class Search(Page):
 # ---------- drawing ----------
 
 
-def _nothing(canvas: Canvas, grid, st: State) -> None:
-    """No rows: nothing built yet, nothing found, or an empty vault."""
-    if st.problem == "no_index":
+def _nothing(canvas: Canvas, grid, st: State, *, joined: bool = False) -> None:
+    """No rows: nothing built yet, nothing found, or an empty vault. Joined: the hub's answer."""
+    if joined and not st.asked:
+        lines = [say("search.hub")]
+    elif st.problem == "old_hub":
+        lines = [say("search.hub.old")]
+    elif st.problem == "no_index":
         lines = [say("search.noindex"), say("search.noindex.hint")]
     elif st.problem:
         lines = [say("search.error", problem=st.problem)]

@@ -217,6 +217,10 @@ ignore_imports = [
     "keepfold.remote.relay -> keepfold.mcp_proxy",
     # `keepfold remote-hook prime` reuses the prime hook's cold path, which lives in entry
     "keepfold.remote.serve -> keepfold.entry",
+    # `remote-hook home` and `recall` answer the joined shell with what `tui-data` and `recall
+    # --json` print: the same two functions, imported on first use
+    "keepfold.remote.serve -> keepfold.tui.data",
+    "keepfold.remote.serve -> keepfold.cli.search",
     # `keepfold remote join` compares versions with the proxy's own version key (one rule)
     "keepfold.remote.join -> keepfold.mcp_proxy",
     # `keepfold remote app` opens the tunnelled link the way `keepfold app` does

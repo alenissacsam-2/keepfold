@@ -2,7 +2,8 @@
 
 A computer that joined this server (`keepfold remote`) runs its AI apps' hooks there over ssh:
 
-    keepfold remote-hook prime|taint|skill|ping --remote-protocol 1 [--client C] [--remote-label L]
+    keepfold remote-hook prime|taint|skill|ping|home|recall --remote-protocol 1 [--client C]
+        [--remote-label L]
 
 The hook's JSON payload comes on stdin, never in argv. `prime` answers on stdout exactly what
 `keepfold prime-hook` would print, `ping` one JSON object; `taint` and `skill` print nothing and
@@ -15,6 +16,13 @@ It accepts no event field (id, ts, day, source, actor, predicted_p, grader): the
 writes are stamped here. It keeps only the payload fields each kind needs, so a client path such
 as `transcript_path` is never opened on this machine. A label only adds exposure (see label.py).
 `prime` and `skill` refuse an unencrypted disk over SSH, as `keepfold mcp` does (remote_guard).
+
+`home` and `recall` serve the joined computer's shell (`keepfold shell`): `home` answers the
+facts `keepfold tui-data --json` prints, `recall` the hits `keepfold recall --json` prints (as
+`{"hits": [...]}`). They read note titles, so they refuse an unencrypted disk too. The search
+words come in the stdin JSON (`{"query": "...", "limit": N}`) and nowhere else: they are data to
+the search, never argv and never a shell word, which is why the client's token rule needs no
+space or quote.
 
 Stdlib at import: the heavy modules load inside the kind that needs them."""
 
@@ -33,19 +41,24 @@ from keepfold.brain_proto import OP_MAX
 from keepfold.remote import REMOTE_PRIME_BUDGET_S
 from keepfold.remote.label import RemoteArgs, RemoteArgsError, split
 
-KINDS = ("prime", "taint", "skill", "ping")
+KINDS = ("prime", "taint", "skill", "ping", "home", "recall")
 # the flags each kind takes besides --remote-protocol (which every call needs)
 FLAGS = {
     "prime": ("--client", "--remote-label"),
     "taint": ("--remote-label",),
     "skill": (),
     "ping": (),
+    "home": (),
+    "recall": (),
 }
 CLIENT_RE = re.compile(r"[a-z][a-z0-9-]{0,19}")
 # the only fields of a prime payload that are read here: the prompt and what names its event.
 # `cwd` is forced to null and `transcript_path` dropped: they would name this computer's files.
 PRIME_KEYS = ("session_id", "hook_event_name", "prompt", "source")
 TOOL_MAX = 200  # characters of a tool name that taint keeps
+QUERY_MAX = 2000  # characters of a search query that `recall` takes
+RECALL_MAX = 50  # most hits one `recall` returns
+RECALL_DEFAULT = 20
 
 
 class Refusal(Exception):
@@ -181,11 +194,57 @@ def _ping(payload: dict, opts: dict[str, str], probe) -> int:
     return 0
 
 
+def _served_root(probe) -> Path | None:
+    """The vault `home` and `recall` read; None (one stderr line says why) when the disk guard
+    refuses (its own line, printed by `_allowed`) or there is no vault."""
+    ok, root = _allowed(probe)
+    if not ok:
+        return None
+    if root is None or not root.is_dir():
+        print("keepfold remote-hook: no vault on this server", file=sys.stderr)
+        return None
+    return root
+
+
+def _home(payload: dict, opts: dict[str, str], probe) -> int:
+    """The shell's Home facts as one JSON object (`tui.data.home`, what `tui-data --json`
+    prints). Read only. Exit 1 when there is nothing to read."""
+    from datetime import UTC, datetime
+
+    from keepfold.tui import data
+
+    if (root := _served_root(probe)) is None:
+        return 1
+    sys.stdout.write(json.dumps(data.home(root, datetime.now(UTC))))
+    return 0
+
+
+def _recall(payload: dict, opts: dict[str, str], probe) -> int:
+    """The hits for `payload["query"]` as `{"hits": [...]}`, the list `keepfold recall --json`
+    prints (an object, because transport.classify reads output not starting with `{` as noise).
+    The query is a string value of the JSON on stdin: it reaches the search as data."""
+    query = _string(payload, "query")
+    limit = payload.get("limit", RECALL_DEFAULT)
+    if not query.strip() or len(query) > QUERY_MAX:
+        raise Refusal(f"keepfold remote-hook: query must be 1 to {QUERY_MAX} characters")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= RECALL_MAX:
+        raise Refusal(f"keepfold remote-hook: limit must be a whole number from 1 to {RECALL_MAX}")
+    if (root := _served_root(probe)) is None:
+        return 1
+    from keepfold.cli.search import recall_json
+    from keepfold.vault import Vault
+
+    sys.stdout.write(json.dumps({"hits": recall_json(Vault(root), query, limit=limit)}))
+    return 0
+
+
 HANDLERS: dict[str, Callable[[dict, dict[str, str], object], int]] = {
     "prime": _prime,
     "taint": _taint,
     "skill": _skill,
     "ping": _ping,
+    "home": _home,
+    "recall": _recall,
 }
 
 

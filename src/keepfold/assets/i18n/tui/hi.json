@@ -146,7 +146,6 @@
   "search.noindex.hint": "यह पीछे अपने आप बनता है; थोड़ी देर में फिर कोशिश करें।",
   "search.error": "खोज नहीं हो सकी ({problem})।",
   "search.hub": "हब पर खोजें: Enter दबाएँ",
-  "search.hub.todo": "हब पर खोज इस बिल्ड में अभी नहीं है",
   "search.opened": "ऐप में खुल गया",
   "search.meta": "{kind} · आखिरी बदलाव {when} · {links}",
   "search.links.one": "1 लिंक",
@@ -285,5 +284,13 @@
   "palette.hint": "↑↓ चुनें   enter जाएँ   esc बंद करें",
   "palette.none": "कुछ मेल नहीं खाया",
   "palette.kind.page": "पेज",
-  "palette.kind.command": "कमांड"
+  "palette.kind.command": "कमांड",
+  "status.hub.old": "हब अपडेट करें",
+  "status.hub.nofacts": "तथ्य नहीं आए",
+  "search.hub.old": "हब यहाँ से खोजने के लिए बहुत पुराना है। हब पर keepfold अपडेट करें।",
+  "search.hub.head.one": "1 मिलान {ms} ms में · {scope}",
+  "search.hub.head.many": "{n} मिलान {ms} ms में · {scope}",
+  "search.hub.via": "{via} के ज़रिए",
+  "brain.hub": "आपका विषय-नक्शा हब पर है: वहाँ keepfold app चलाएँ",
+  "search.hint.ask_hub": "हब से पूछें"
 }

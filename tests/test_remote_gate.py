@@ -33,6 +33,8 @@ ALLOWED = [
     ["remote-hook", "taint", "--remote-protocol", "1", "--remote-label", LABEL],
     ["remote-hook", "skill", "--remote-protocol", "1"],
     ["remote-hook", "ping", "--remote-protocol", "1"],
+    ["remote-hook", "home", "--remote-protocol", "1"],
+    ["remote-hook", "recall", "--remote-protocol", "1"],
     ["version", "--json"],
     ["status", "--json"],
     ["status", "--json", "--vault", "/srv/vault"],
@@ -64,6 +66,12 @@ REFUSED = [
     ["remote-hook"],
     ["remote-hook", "forget"],
     ["remote-hook", "ping", "--remote-excluded"],
+    ["remote-hook", "recall", "dynamic", "programming"],  # a query is never argv
+    ["remote-hook", "recall", "--query", "x"],
+    ["remote-hook", "recall", "--remote-protocol", "1", "a b"],
+    ["remote-hook", "recall", "--remote-protocol", "1", "$(id)"],
+    ["recall", "x", "--json"],  # the plain CLI is not on the allow-list
+    ["tui-data", "--json"],
     ["remote-hook", "prime", "--client", "Bad_Client"],
     ["version"],
     ["version", "--json", "--vault", "/x"],

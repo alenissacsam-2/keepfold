@@ -187,6 +187,26 @@ def step_hub(ctx: Ctx) -> Outcome:
     return Outcome(FAIL, error["class"]) if error else Outcome(OK, f"{ms} ms")
 
 
+def step_hub_home(ctx: Ctx) -> Outcome:
+    """The hub's Home facts in one ssh call (`remote-hook home`); not tried when the hub step
+    found the hub down. A problem is noted in `ctx.hub["home_problem"]` for the Home page."""
+    from keepfold.remote import config
+    from keepfold.tui import hubcall
+
+    if ctx.hub is None or ctx.hub.get("error"):
+        return Outcome(SKIPPED, "hub_down")
+    try:
+        cfg = config.load()
+    except config.RemoteConfigError:
+        return Outcome(SKIPPED, "hub_down")
+    got = hubcall.home(cfg)
+    ctx.hub["home_problem"] = got.problem
+    if got.problem or not isinstance(got.data, dict):
+        return Outcome(WARN, got.problem or "bad_reply")
+    ctx.home = got.data
+    return Outcome(OK, str(got.data["pages"]))
+
+
 def _upgrade(ctx: Ctx, root: Path) -> Outcome:
     """The format migrations, as `common.upgrade_vault_format` runs them (not in a source
     checkout, not while stamps are off); a busy lock is retried, then reported."""
@@ -263,7 +283,11 @@ def plan(joined: bool) -> list[Planned]:
     """The steps of this boot, critical ones first. Joined: the hub is read and no local vault
     is opened. The model warm-up runs in its own `Boot` (see `start`), on a second thread."""
     if joined:
-        return [Planned("config", step_config), Planned("hub", step_hub)]
+        return [
+            Planned("config", step_config),
+            Planned("hub", step_hub),
+            Planned("home", step_hub_home),
+        ]
     return [
         Planned("config", step_config),
         Planned("vault", step_vault, hold=True),

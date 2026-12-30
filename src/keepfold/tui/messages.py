@@ -158,7 +158,6 @@ STRINGS = {
     "search.noindex.hint": "It builds itself in the background; try again in a moment.",
     "search.error": "Search did not work ({problem}).",
     "search.hub": "Search on the hub: press Enter",
-    "search.hub.todo": "Search on the hub is not in this build yet",
     "search.opened": "Opened in the app",
     "search.meta": "{kind} \u00b7 updated {when} \u00b7 {links}",
     "search.links.one": "1 link",
@@ -305,6 +304,15 @@ STRINGS = {
     "palette.none": "Nothing matches",
     "palette.kind.page": "page",
     "palette.kind.command": "command",
+    # --- joined mode ---
+    "status.hub.old": "update the hub",
+    "status.hub.nofacts": "no facts sent",
+    "search.hub.old": "The hub is too old to search from here. Update keepfold on the hub.",
+    "search.hub.head.one": "1 match in {ms} ms \u00b7 {scope}",
+    "search.hub.head.many": "{n} matches in {ms} ms \u00b7 {scope}",
+    "search.hint.ask_hub": "ask the hub",
+    "search.hub.via": "via {via}",
+    "brain.hub": "Your topic map is on the hub: keepfold app there",
 }
 
 
