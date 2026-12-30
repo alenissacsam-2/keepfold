@@ -164,3 +164,17 @@ def test_page_titles_follow_the_language(language):
     language("ml")
     messages.reset_language()
     assert PAGES["settings"].title() == load("ml")["tab.settings"] != "Settings"
+
+
+def test_the_intro_boot_log_follows_the_language(language):
+    from keepfold.tui import intro_text
+
+    language("en")
+    assert intro_text.label("vault") == "vault"
+    assert intro_text.detail("model", "skipped", "not_downloaded") == "not downloaded, words only"
+    assert intro_text.detail("home", "ok", "1200") == "1,200 pages"
+    language("hi")
+    messages.reset_language()
+    assert intro_text.label("vault") == load("hi")["intro.label.vault"]
+    assert intro_text.tagline() == load("hi")["intro.tagline"]
+    assert intro_text.detail("home", "ok", "1200") == "1,200 पेज"

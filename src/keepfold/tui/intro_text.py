@@ -6,6 +6,8 @@ the table shows as itself with its underscores read as spaces, so a new step is 
 The wordmark, the mascot and the key names are not translated.
 """
 
+from keepfold.tui.messages import say
+
 TAGLINE = "your local second brain"
 SMALL_NAME = "K E E P F O L D"  # when the terminal is too narrow for the big letters
 
@@ -44,21 +46,29 @@ PAGES = "{n:,} pages"  # the home step's detail is the page count
 CONFIG_OK = "~/.keepfold/config.yaml \u00b7 {lang}"
 
 
+def tagline() -> str:
+    return say("intro.tagline")
+
+
 def label(step: str) -> str:
-    return LABELS.get(step, step.replace("_", " "))
+    return say(f"intro.label.{step}") if step in LABELS else step.replace("_", " ")
 
 
 def live(step: str, *, joined: bool) -> str:
     """The word shown before a running step's seconds ("" for most steps)."""
-    return LIVE.get(step, "") if joined else ""
+    return say(f"intro.live.{step}") if joined and step in LIVE else ""
+
+
+def _detail(raw: str) -> str:
+    return say(f"intro.detail.{raw}") if raw in DETAILS else raw.replace("_", " ")
 
 
 def detail(step: str, state: str, raw: str) -> str:
     """The row's detail text for a finished step; `raw` is what the step reported."""
     if state == "skipped":
-        return DETAILS.get(raw, "") if raw else ""
+        return _detail(raw) if raw else ""
     if state == "ok" and step == "home" and raw.isdigit():
-        return PAGES.format(n=int(raw))
+        return say("intro.pages", n=f"{int(raw):,}")
     if state == "ok" and step == "config" and raw:
         return CONFIG_OK.format(lang=raw)
-    return DETAILS.get(raw, raw.replace("_", " "))
+    return _detail(raw)

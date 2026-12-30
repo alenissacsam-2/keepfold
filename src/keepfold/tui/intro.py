@@ -16,6 +16,7 @@ from functools import lru_cache
 from typing import NamedTuple
 
 from keepfold.tui import boot as boot_mod
+from keepfold.tui import cells as text_cols
 from keepfold.tui import fold, intro_text, mascot
 from keepfold.tui.boot import INTRO_MIN, Boot, intro_may_end
 from keepfold.tui.canvas import (
@@ -441,7 +442,7 @@ def draw_wordmark(c: Canvas, lay: Layout, tv: float, t: float, mode: str) -> Non
 
 
 def draw_tagline(c: Canvas, lay: Layout, tv: float) -> None:
-    tagline = intro_text.TAGLINE
+    tagline = intro_text.tagline()
     n = round(len(tagline) * clamp((tv - 1.05) / 0.25))
     y = lay.wy + 7
     c.put(lay.wx, y, tagline[:n], fg=CREASE)
@@ -481,15 +482,21 @@ def _draw_running(
     c.segs(
         lay.wx,
         y,
-        [(mark, VERM, True), (f"{intro_text.label(row.label):<{LABEL_W}}", PAPER), (info, DIM)],
+        [
+            (mark, VERM, True),
+            (text_cols.pad(intro_text.label(row.label), LABEL_W), PAPER),
+            (info, DIM),
+        ],
     )
 
 
 def _draw_done(c: Canvas, lay: Layout, y: int, row: Row, *, t: float, animated: bool) -> None:
     mark, mark_col, detail_col = MARK.get(row.state, MARK[boot_mod.OK])
-    text = intro_text.detail(row.label, row.state, row.detail)[: WM_W - LABEL_W - 12]
+    text = text_cols.truncate(
+        intro_text.detail(row.label, row.state, row.detail), WM_W - LABEL_W - 12
+    )
     typed = int((t - (row.t0 + row.ms / 1000)) / TYPE_SPEED) if animated else len(text)
-    label = f"{intro_text.label(row.label):<{LABEL_W}}"
+    label = text_cols.pad(intro_text.label(row.label), LABEL_W)
     c.segs(
         lay.wx,
         y,
