@@ -147,6 +147,7 @@ STRINGS = {
     "search.hint.clear": "clear",
     "search.head.recent": "recent pages",
     "search.head.busy": "searching\u2026",
+    "search.head.quick": "{n} quick matches in {ms} ms \u00b7 refining\u2026",
     "search.head.one": "1 match in {ms} ms \u00b7 {how} \u00b7 {scope}",
     "search.head.many": "{n} matches in {ms} ms \u00b7 {how} \u00b7 {scope}",
     "search.none": "No matches for \u201c{q}\u201d.",

@@ -135,6 +135,7 @@
   "search.hint.clear": "മായ്ക്കുക",
   "search.head.recent": "അടുത്തിടെയുള്ള പേജുകൾ",
   "search.head.busy": "തിരയുന്നു…",
+  "search.head.quick": "{n} വേഗത്തിലുള്ള ഫലങ്ങൾ {ms} ms-ൽ · പരിഷ്കരിക്കുന്നു…",
   "search.head.one": "1 ഫലം {ms} ms-ൽ · {how} · {scope}",
   "search.head.many": "{n} ഫലങ്ങൾ {ms} ms-ൽ · {how} · {scope}",
   "search.none": "“{q}”-ന് ഫലങ്ങളില്ല.",

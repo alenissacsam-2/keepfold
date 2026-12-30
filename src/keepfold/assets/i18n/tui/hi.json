@@ -135,6 +135,7 @@
   "search.hint.clear": "साफ़ करें",
   "search.head.recent": "हाल के पेज",
   "search.head.busy": "खोज रहे हैं…",
+  "search.head.quick": "{n} त्वरित मिलान {ms} ms में · और निखार रहे हैं…",
   "search.head.one": "1 मिलान {ms} ms में · {how} · {scope}",
   "search.head.many": "{n} मिलान {ms} ms में · {how} · {scope}",
   "search.none": "“{q}” के लिए कोई मिलान नहीं।",

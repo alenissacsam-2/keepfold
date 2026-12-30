@@ -36,7 +36,7 @@ def query_filter(idx, q):
     return tools, tools._q_keep(q, None)
 
 
-def search_hits(v, idx, q, *, limit: int, hops: int, ex):
+def search_hits(v, idx, q, *, limit: int, hops: int, ex, lexical: bool = False):
     """(hits, notice, filter) of the parsed query, as keepfold_recall ranks them: the topic
     ranked, kept to the range and services, in the asked order."""
     from keepfold import harvest, semantic
@@ -52,6 +52,7 @@ def search_hits(v, idx, q, *, limit: int, hops: int, ex):
         explain=ex,
         near=tools is None,
         keep=keep,
+        lexical=lexical,
     )
     if tools:  # index.find's top-ups carry no score
         hits = [

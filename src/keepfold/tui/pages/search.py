@@ -29,7 +29,8 @@ from keepfold.tui.pages.base import Page
 from keepfold.tui.pages.home import ago
 from keepfold.tui.widgets import meter, spinner
 
-DEBOUNCE = 0.12  # seconds of no typing before a search starts
+DEBOUNCE = 0.12  # seconds of no typing before the quick (words only) search starts
+FULL_PAUSE = 0.45  # seconds of no typing before the full (words + meaning) search starts
 RESULTS = 20
 RECENT = 8  # the pages listed when the box is empty
 PREVIEW_CHARS = 4000
@@ -71,6 +72,9 @@ class State:
     ms: int = 0
     problem: str = ""
     busy: bool = False
+    quick: bool = False  # the results are the words-only ones of `shown_for`
+    full_asked: bool = False  # the full search of `asked` was started
+    cache: dict = field(default_factory=dict)  # the Index of this visit (built by the first search)
 
 
 def state(shell) -> State:
@@ -110,8 +114,11 @@ def _hit(root: Path, page_id: str, score: float | None, words: list[str]) -> Hit
     )
 
 
-def _ranked(root: Path, text: str) -> tuple[list[tuple[str, float | None]], list[str]]:
-    """([(page id, score)] best first, the query's words): what `keepfold recall` ranks."""
+def _ranked(
+    root: Path, text: str, *, lexical: bool, cache: dict
+) -> tuple[list[tuple[str, float | None]], list[str]]:
+    """([(page id, score)] best first, the query's words): what `keepfold recall` ranks.
+    `lexical`: no query embedding. `cache` keeps the Index between searches of one visit."""
     from keepfold import query as query_mod
     from keepfold.catalog import Catalog
     from keepfold.cli.search import search_hits
@@ -120,19 +127,19 @@ def _ranked(root: Path, text: str) -> tuple[list[tuple[str, float | None]], list
     from keepfold.vault import Vault
 
     vault = Vault(root)
-    index = Index(vault, Catalog.load(vault))
-    try:
-        today = date.fromisoformat(local_day(datetime.now(UTC)))
-        query = query_mod.parse(text, today)
-        hits, _notice, _keep = search_hits(vault, index, query, limit=RESULTS, hops=0, ex=None)
-    finally:
-        index.close()
+    if "index" not in cache:  # built once per visit: a new visit scans the files afresh
+        cache["index"] = Index(vault, Catalog.load(vault))
+    today = date.fromisoformat(local_day(datetime.now(UTC)))
+    query = query_mod.parse(text, today)
+    hits, _notice, _keep = search_hits(
+        vault, cache["index"], query, limit=RESULTS, hops=0, ex=None, lexical=lexical
+    )
     return [(h["id"], h.get("score")) for h in hits], query.topic.lower().split()
 
 
-def find(root: Path, text: str) -> Found:
+def find(root: Path, text: str, *, lexical: bool = False, cache: dict | None = None) -> Found:
     """The matches for `text`, or the recent pages when it has no words. Never logs, never
-    writes; runs in a worker."""
+    writes; runs in a worker. `lexical`: words only, no query embedding."""
     from keepfold import index_ro
 
     started = time.perf_counter()
@@ -140,7 +147,9 @@ def find(root: Path, text: str) -> Found:
         return Found([], 0, "no_index")
     if text.split():
         with _LOCK:
-            rows, words = _ranked(root, text)
+            rows, words = _ranked(
+                root, text, lexical=lexical, cache=cache if cache is not None else {}
+            )
     else:
         rows, words = [(i, None) for i, *_ in index_ro.recent(root, RECENT)], []
     hits = [h for i, score in rows if (h := _hit(root, i, score, words))]
@@ -150,12 +159,18 @@ def find(root: Path, text: str) -> Found:
 # ---------- the loop side: debounce, generations, keys ----------
 
 
-def launch(shell, text: str) -> None:
+def forget_index(shell) -> None:
+    """Drop the visit's Index (the page was left, or `/add` changed the vault)."""
+    state(shell).cache = {}
+
+
+def launch(shell, text: str, *, lexical: bool = False) -> None:
     """Start a search for `text`; the answer of an earlier one that is still out is dropped."""
     st = state(shell)
     st.generation += 1
     generation, st.asked, st.busy = st.generation, text, True
-    root = shell.root
+    st.full_asked = not lexical
+    root, cache = shell.root, st.cache
 
     def done(result: object) -> None:
         if generation != st.generation:
@@ -163,12 +178,12 @@ def launch(shell, text: str) -> None:
         st.busy = False
         if isinstance(result, Found):
             st.results, st.ms, st.problem = result.hits, result.ms, result.problem
-            st.shown_for, st.sel = text, 0
+            st.shown_for, st.sel, st.quick = text, 0, lexical
         else:
             st.results, st.shown_for = [], text
             st.problem = type(result).__name__
 
-    shell.spawner.spawn(lambda: find(root, text), done)
+    shell.spawner.spawn(lambda: find(root, text, lexical=lexical, cache=cache), done)
 
 
 def open_in_app(shell, now: float) -> None:
@@ -194,6 +209,8 @@ class Search(Page):
         st = state(shell)
         if shell.joined:
             return self.label, say("scope.hub")
+        if st.quick and st.results and not st.problem:  # shown while the full search runs
+            return self.label, say("search.head.quick", n=len(st.results), ms=st.ms)
         if st.busy:
             return self.label, f"{spinner(now)} {say('search.head.busy')}"
         if not st.shown_for.split() or st.problem:
@@ -221,6 +238,9 @@ class Search(Page):
         if shell.text != st.text:
             st.text, st.typed_at = shell.text, now
         if st.asked != st.text and now - st.typed_at >= DEBOUNCE:
+            # words only first; with no model (or no words) that is already the whole search
+            launch(shell, st.text, lexical=shell.model_ready and bool(st.text.split()))
+        elif st.quick and not st.full_asked and now - st.typed_at >= FULL_PAUSE:
             launch(shell, st.text)
 
     def keys(self, shell, key: str, now: float) -> bool:
@@ -230,6 +250,13 @@ class Search(Page):
             return True
         if key != "ENTER":
             return False
+        if (
+            not shell.joined
+            and shell.root is not None
+            and ((st.quick and not st.full_asked) or st.asked != shell.text)
+        ):
+            launch(shell, shell.text)  # Enter on quick matches asks for the full ones first
+            return True
         if shell.joined:
             # TODO(hub search): `keepfold recall <q> --json --limit 20` over remote.transport.run
             # cannot carry the query yet: its tokens allow no spaces (transport.TOKEN_RE), so a
