@@ -150,7 +150,7 @@ OpenMemory: https://mem0.ai/blog/introducing-openmemory-mcp (2025 announcement: 
   - [Development](#development)
 - [Found a problem?](#found-a-problem)
 - [Thanks](#thanks)
-- [MIT and Business](#mit-and-business)
+- [MIT and Keepfold Teams](#mit-and-keepfold-teams)
 - [License](#license)
 
 ## Made for vibe coding
@@ -234,7 +234,7 @@ Open the side panels to see what changed this week, which notes have no links, a
 
 **Setup:** six steps, one at a time. Every step can be skipped and done later.
 
-![The Status page: a This computer check card, Imports clips and chats, the Studying edition, the switch that saves new AI chats, and Updates.](docs/images/app-status.png)
+![The Status page: a This computer check card, Imports clips and chats, the Edition card, the switch that saves new AI chats, and Updates.](docs/images/app-status.png)
 
 **Status:** how each part of Keepfold is doing, and what to do when one needs you.
 
@@ -393,7 +393,7 @@ Keepfold is its own Windows app: a window and a tray icon. The window shows a pa
 - **Wrap-up** (its own place in the sidebar, once called Tonight): what was kept today, Today's 5, what each AI app saved today with one **Undo** per chat, what is due tomorrow and what the night shift did. *(0.9.0)* When an AI app saves something to your memory, a note pops up with **Undo** for an hour, and Wrap-up's **Saves** list keeps every save of the day with its own **Undo**.
 - **Agent X-ray:** what Keepfold told each AI app in its first calls. **Pin** a line to serve it in every chat, **Mute** one to never serve it, choose what each app may read, and **Dry run** a message.
 - **Local model:** pick, load, test and download models; an optional slower **Model for background work** handles browsing imports.
-- **Pages** (the app's sidebar on a computer, a tab bar on a phone; `keepfold dashboard` opens it): Home, Brain, Chat, Study (the Studying edition only), Needs you, Wrap-up and Vault & Settings. The offline **Export snapshot** holds Home, Brain and, for students, Study. **Export snapshot** saves an offline copy of your non-private pages with no network access (content security policy `default-src 'none'`).
+- **Pages** (the app's sidebar on a computer, a tab bar on a phone; `keepfold dashboard` opens it): Home, Brain, Chat, Study (Keepfold Tutor only), Needs you, Wrap-up and Vault & Settings. The offline **Export snapshot** holds Home, Brain and, for students, Study. **Export snapshot** saves an offline copy of your non-private pages with no network access (content security policy `default-src 'none'`).
 - **Study:** a test's readiness forecast stays hidden until Keepfold has 30 graded reviews to calibrate it (and they beat a plain base-rate guess). `keepfold today --minutes 30` cuts the plan to fit; `/keepfold mock paper 30` builds a timed paper from your weak spots; `/keepfold sweep` asks 10 cold questions with "how sure? 1-4"; `keepfold digest` suggests topics for imported chats (a yes is never a grade).
 
 ## Using it
@@ -851,15 +851,17 @@ Keepfold learned from other open-source projects. These are the ones an idea in 
 - [ECC](https://github.com/affaan-m/ECC) (MIT): its skill-scout vetting steps and handoff checklist became two starter playbooks, `adopt-a-skill` and `hand-off-to-another-ai`. Notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - [Agent Memory Atlas](https://github.com/neoneye/agent-memory-atlas): a code-grounded guide to over 900 memory systems. It is how we found the projects above, and one of its reviews of Keepfold led to a change in how promoted reflections need your ask.
 
-## MIT and Business
+## MIT and Keepfold Teams
+
+Keepfold is the architecture: a local vault, search, an MCP server and the apps on top. Three products sit on it: Keepfold Tutor (for studying), Keepfold Personal (your own life and work) and Keepfold Teams (a team server a group shares). Keepfold Teams comes in two plans: Teams, for small groups with shared spaces on a server that runs on a laptop or a VPS, and Enterprise, which adds single sign-on and SCIM, key management, audit export, retention rules and an admin console.
 
 Keepfold has two licenses, and the line between them is a folder.
 
-- **MIT:** everything in `src/keepfold/` and the rest of this repository. That is the app, the student and personal editions, the MCP server, search, the vault format, imports, backup, forget, `keepfold vault release` and the read gate (`seams.py`) that keeps a team's vault closed to anyone the team server has not let in. It is free, and it never needs the Business package.
-- **Keepfold Business License:** only `ee/keepfold_business/`, the separate `keepfold-business` package. It is the team server: sign-in, roles, spaces and grants, the steward queue, the audit trail, the team web pages and the license check. You may read it, try it and develop with it. Running it for a business needs a paid subscription for the active users, and it is free for 30 days and up to 5 users to try. The license text is a draft that a lawyer has not reviewed yet.
+- **MIT:** everything in `src/keepfold/` and the rest of this repository. That is the app, Keepfold Tutor and Keepfold Personal, the MCP server, search, the vault format, imports, backup, forget, `keepfold vault release` and the read gate (`seams.py`) that keeps a team's vault closed to anyone the team server has not let in. It is free, and it never needs the Keepfold Teams package.
+- **Keepfold Teams license:** only `ee/keepfold_business/`, the separate `keepfold-business` package. It is the Keepfold Teams server: sign-in, roles, spaces and grants, the steward queue, the audit trail, the team web pages and the license check. You may read it, try it and develop with it. Running it for a business needs a paid subscription for the active users, and it is free for 30 days and up to 5 users to try. The license text is a draft that a lawyer has not reviewed yet.
 
-The core never imports the Business package. A team vault opened without the team server serves nothing, and `keepfold vault release <path>` turns it back into a plain vault with no key. Your data is never held back: export always works, even when a license has lapsed. [docs/TEAM.md](docs/TEAM.md) explains how to set up and run a team server; [docs/STABILITY.md](docs/STABILITY.md) says what plugins can rely on.
+The core never imports the Keepfold Teams package. A team vault opened without the team server serves nothing, and `keepfold vault release <path>` turns it back into a plain vault with no key. Your data is never held back: export always works, even when a license has lapsed. [docs/TEAM.md](docs/TEAM.md) explains how to set up and run a team server; [docs/STABILITY.md](docs/STABILITY.md) says what plugins can rely on.
 
 ## License
 
-MIT for everything outside `ee/keepfold_business/`. See [LICENSE](LICENSE). The Business package has its own license, described [above](#mit-and-business).
+MIT for everything outside `ee/keepfold_business/`. See [LICENSE](LICENSE). The Keepfold Teams package has its own license, described [above](#mit-and-keepfold-teams).

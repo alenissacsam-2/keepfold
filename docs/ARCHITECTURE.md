@@ -20,7 +20,7 @@ The interfaces are the modules the contract forbids the core to import:
 
 An interface may import anything. Everything else under `src/keepfold/` is core. `docs/STYLE.md` splits the core into a core and a storage layer (`vault`, `events`, `index_store`, `vecstore`); that second split is a convention, and no contract checks it. The contract lists a few known breaks under `ignore_imports` (for example `keepfold.doctor.vault_checks -> keepfold.cli`). Do not add to that list; move the shared code down into the core instead.
 
-The business edition (`ee/keepfold_business`) is outside `keepfold`. The core never imports it.
+Keepfold Teams (`ee/keepfold_business`) is outside `keepfold`. The core never imports it.
 
 ## 3. The packages
 

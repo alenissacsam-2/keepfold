@@ -74,12 +74,12 @@ def test_the_edition_card_shows_for_personal_and_business_only_and_the_connects_
     ed, closed, opened, jump = out["v"][1:]
     assert ed[:3] == [
         "Edition",
-        "My team or company",  # one word for the edition, not a label and a tag
+        "Keepfold Teams",  # one word for the edition, not a label and a tag
         "Everything in Personal, plus a team server your firm’s AI apps share. Study and placement screens are off; your notes are unchanged.",
     ]
     assert ed[3] == [
         ["A", "Change in About you"],
-        ["BUTTON", "Business screen"],
+        ["BUTTON", "Open Keepfold Teams"],
     ]  # the change is a link to About you
     assert (
         closed[0] == "false"
@@ -87,7 +87,7 @@ def test_the_edition_card_shows_for_personal_and_business_only_and_the_connects_
         and opened[1] == ["GitHub: update checks", "ollama.com: the model you pick"]
         and opened[2] is True
     )
-    assert jump == ["#settings/business", "Business"]
+    assert jump == ["#settings/business", "Keepfold Teams"]
     out = page(
         tmp_path,
         url,

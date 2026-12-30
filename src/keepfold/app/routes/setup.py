@@ -235,7 +235,7 @@ class SetupRoutes(AppHost):
         if not isinstance(body, dict) or body:
             raise ValueError("send nothing.")
         if not business_package()["installed"]:
-            raise ValueError("Install the business package first (keepfold-business).")
+            raise ValueError("Install the keepfold-business package first.")
         root = team_root()
 
         def run(job):
@@ -268,7 +268,7 @@ class SetupRoutes(AppHost):
             raise ValueError("send url, code and fingerprint only.")
         pkg = business_package()
         if not pkg["installed"]:
-            raise ValueError("Install the business package first (keepfold-business).")
+            raise ValueError("Install the keepfold-business package first.")
         if not pkg["join"]:
             raise ValueError("Joining a team is coming in this release.")
         url, code, fp = body["url"], body["code"], body["fingerprint"]

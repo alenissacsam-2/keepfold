@@ -23,8 +23,8 @@ export const biz = createStore({ choice: null as string | null });
 // [id, name, what] as app.js's EDITIONS (Status's Edition card, About you's picker).
 export const EDITIONS: [string, string, string][] = [
   ['student', t('Keepfold Tutor'), t('For studying: a teacher and friend that grows with you. It knows what you know, what you don’t, and what is due.')],
-  ['personal', t('My own life and work'), t('One brain every AI app plugs into.')],
-  ['business', t('My team or company'), t('Everything in Personal, plus a team server your firm’s AI apps share.')],
+  ['personal', t('Keepfold Personal'), t('One brain every AI app plugs into.')],
+  ['business', t('Keepfold Teams'), t('Everything in Personal, plus a team server your firm’s AI apps share.')],
 ];
 
 const SPACE = 'keepfold-space';

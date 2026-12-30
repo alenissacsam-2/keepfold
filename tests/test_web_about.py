@@ -165,7 +165,7 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
             ev(
                 "[...document.querySelectorAll('#about-edition [role=radio]')].map((r) => [r.textContent, r.getAttribute('aria-checked'), r.hasAttribute('aria-pressed')])"
             ),
-            chip("My own life and work"),
+            chip("Keepfold Personal"),
             ev(LIT),
             ev("document.querySelector('#about-ed-what').textContent"),
             chip("Keepfold Tutor"),
@@ -214,8 +214,8 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
     assert load == [] and pick == [] and unpick == []  # a pick applies at once: no Save button
     assert radios == [
         ["Keepfold Tutor", "true", False],
-        ["My own life and work", "false", False],
-        ["My team or company", "false", False],
+        ["Keepfold Personal", "false", False],
+        ["Keepfold Teams", "false", False],
     ]
     assert edition == [] and what.startswith("One brain every AI app")
     assert back == [] and goal == ["Add goal"] and blank == []
@@ -242,7 +242,7 @@ def test_saving_a_new_edition_shows_and_hides_the_rail_business_item(tmp_path, u
         ),
         [
             ev(RAIL),
-            chip("My team or company"),
+            chip("Keepfold Teams"),
             wt("(" + TOASTS + ").includes('Saved. Your screens now match.')"),
             wait(500),
             ev(LIT),
@@ -256,7 +256,11 @@ def test_saving_a_new_edition_shows_and_hides_the_rail_business_item(tmp_path, u
     )
     clean(out)
     before, lit, after, posts, hidden = out["v"]
-    assert "Business" not in before and "Business" in after and "Business" not in hidden
+    assert (
+        "Keepfold Teams" not in before
+        and "Keepfold Teams" in after
+        and "Keepfold Teams" not in hidden
+    )
     assert posts == [["/api/about/edition", {"edition": "business"}]] and lit == []
 
 
@@ -755,7 +759,7 @@ def test_vault_and_settings_lists_business_only_for_the_business_edition(tmp_pat
         section="business",
     )
     clean(out)
-    assert ("Business" in out["v"][0]) == (edition == "business")
+    assert ("Keepfold Teams" in out["v"][0]) == (edition == "business")
 
 
 # ---- accessibility, motion, the source and the shots ----
@@ -807,7 +811,7 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
         url,
         init,
         [
-            chip("My team or company"),
+            chip("Keepfold Teams"),
             wait(400),
             none,
             wt("(" + TOASTS + ").includes('Saved. Your screens now match.')"),

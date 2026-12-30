@@ -2,7 +2,7 @@
 
 This is a self-assessment written in the style of the Cloud Security Alliance AI Consensus Assessment Questionnaire (AI-CAIQ). It follows the control domains of that framework, but the wording of the questions here is ours. It is not a registered CSA STAR entry, and no one has audited it. Keepfold has no SOC 2 report and no ISO 27001 certificate. See the [trust centre](README.md).
 
-Keepfold is a local-first app. Your notes sit on your own computer. The Business edition adds a team server that a firm runs on its own machine. Keepfold the project runs no cloud service that holds your data, so many cloud questions answer "not applicable". Each answer names the file where you can check it. A line marked "organisation" is the job of the person or firm that runs Keepfold.
+Keepfold is a local-first app. Your notes sit on your own computer. Keepfold Teams adds a team server that a firm runs on its own machine. Keepfold the project runs no cloud service that holds your data, so many cloud questions answer "not applicable". Each answer names the file where you can check it. A line marked "organisation" is the job of the person or firm that runs Keepfold.
 
 Answer key: **Yes** means the code or a document does it. **No** means Keepfold does not do it. **N/A** means it does not apply to a local-first app. **Organisation** means the deploying organisation does it.
 
@@ -63,7 +63,7 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 
 | Question | Answer | Evidence |
 | --- | --- | --- |
-| Where is data stored? | On the user's computer, in the vault folder and `~/.keepfold`. In the Business edition, on the firm's server | [claim: docs/PRIVACY.md::Local first; docs/PRIVACY.md::Team server (Business edition)] |
+| Where is data stored? | On the user's computer, in the vault folder and `~/.keepfold`. In Keepfold Teams, on the firm's server | [claim: docs/PRIVACY.md::Local first; docs/PRIVACY.md::Team server (Business edition)] |
 | Does Keepfold send telemetry? | No | [claim: docs/PRIVACY.md::Local first] |
 | Can a customer see every outbound connection? | Yes. One registry lists them, `keepfold doctor --privacy` prints it, and a test keeps it complete | [claim: src/keepfold/egress.py::summary; tests/test_egress.py] |
 | Can the team server be kept from the internet? | Yes. Zero egress is on by default and blocks connections outside the private network | [claim: ee/keepfold_business/src/keepfold_business/config.py::zero_egress; ee/keepfold_business/src/keepfold_business/egress.py::EgressError] |

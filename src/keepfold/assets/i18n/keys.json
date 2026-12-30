@@ -1925,24 +1925,6 @@
     ],
     "plural": false
   },
-  "Business": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/sections.ts"
-    ],
-    "plural": false
-  },
-  "Business screen": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/status.tsx"
-    ],
-    "plural": false
-  },
   "By query kind": {
     "where": [
       "app"
@@ -7958,6 +7940,29 @@
     ],
     "plural": false
   },
+  "Keepfold Personal": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/ShellStory.tsx",
+      "src/state.ts"
+    ],
+    "plural": false
+  },
+  "Keepfold Teams": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/ShellStory.tsx",
+      "src/sections.ts",
+      "src/state.ts"
+    ],
+    "plural": false
+  },
   "Keepfold Tutor": {
     "where": [
       "app",
@@ -10159,28 +10164,6 @@
     ],
     "plural": false
   },
-  "My own life and work": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/ShellStory.tsx",
-      "src/state.ts"
-    ],
-    "plural": false
-  },
-  "My team or company": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/ShellStory.tsx",
-      "src/state.ts"
-    ],
-    "plural": false
-  },
   "Name": {
     "where": [
       "app",
@@ -11014,7 +10997,7 @@
     ],
     "plural": false
   },
-  "No spaces yet. Install the business package, then set up the team server to make the first one.": {
+  "No spaces yet. Install the keepfold-business package, then set up the team server to make the first one.": {
     "where": [
       "app"
     ],
@@ -12414,6 +12397,15 @@
     ],
     "plural": false
   },
+  "Open Keepfold Teams": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Open Keepfold from the tray or Start menu.": {
     "where": [
       "app",
@@ -13415,7 +13407,7 @@
     ],
     "plural": false
   },
-  "Plus everything in My own life and work": {
+  "Plus everything in Keepfold Personal": {
     "where": [
       "app"
     ],
@@ -15863,7 +15855,7 @@
     ],
     "plural": false
   },
-  "Set up in Settings, under Business.": {
+  "Set up in Settings, under Keepfold Teams.": {
     "where": [
       "app"
     ],

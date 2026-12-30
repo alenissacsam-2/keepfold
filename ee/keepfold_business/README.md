@@ -1,16 +1,18 @@
-# Keepfold Business
+# Keepfold Teams
 
-The team server for Keepfold: one office machine runs `keepfold business serve`, and each member's
+The team server for Keepfold (this package is `keepfold-business`; the code, the commands and the config keys keep the name `business`): one office machine runs `keepfold business serve`, and each member's
 AI apps connect to it with a personal token. It adds spaces, roles, grants, a steward queue, an
 audit chain and an offline license check on top of the MIT core.
 
+Keepfold Teams has two plans. **Teams** is for small groups: shared spaces and a team server on a laptop or a VPS. **Enterprise** adds single sign-on and SCIM, key management, audit export, retention rules and an admin console.
+
 - **The boundary, in two lines:** the Keepfold core (`keepfold`, everything under `src/keepfold/`)
   is MIT and never imports this package; this package (`ee/keepfold_business/`) is source-available
-  under the Keepfold Business License. Reading, evaluation and development are free; production
+  under its own license (the Keepfold Teams license). Reading, evaluation and development are free; production
   use by a business needs a paid subscription for its active users.
 - **Licence:** see `LICENSE`. It is a draft for lawyer review and not yet in force.
 - **How it plugs in:** through the core's entry points `keepfold.business` (the access filter) and
-  `keepfold.cli` (`keepfold business ...`). A vault marked as a business vault with no working
+  `keepfold.cli` (`keepfold business ...`). A vault marked as a Keepfold Teams vault with no working
   filter serves nothing.
 
 ## Evaluation

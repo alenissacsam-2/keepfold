@@ -741,7 +741,7 @@ def main_inproc(
             raise VaultError(
                 "not_set_up",
                 "This computer joined a Keepfold team (~/.keepfold/"
-                "team.json), but the Keepfold Business package that serves it is "
+                "team.json), but the Keepfold Teams package that serves it is "
                 "not installed: install it, or serve a local vault with `keepfold "
                 "mcp --vault <path>`.",
             )

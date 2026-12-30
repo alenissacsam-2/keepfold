@@ -141,7 +141,7 @@ def service_unit(root: Path) -> str:
     if system == "Linux":
         return (
             f"# /etc/systemd/system/keepfold-business.service\n"
-            "[Unit]\nDescription=Keepfold Business team server\n"
+            "[Unit]\nDescription=Keepfold Teams server\n"
             "After=network-online.target\n\n"
             f"[Service]\nExecStart={exe} business serve {root}\nRestart=on-failure\n"
             f"User=keepfold\nUMask=0077\nNoNewPrivileges=true\nProtectHome=true\n\n"

@@ -127,8 +127,8 @@ def test_a_business_vault_with_no_business_package(tmp_path, monkeypatch):
     rows = doctor.check_business(vault, runner=fake({"powershell": (0, "0\n")}), system="Windows")
     assert rows[0][0] == "FAIL"  # strict: a business vault on an unencrypted disk
     name, status, detail, fix = rows[-1][1], rows[-1][0], rows[-1][2], rows[-1][3]
-    assert (status, name) == ("FAIL", "Business package")
-    assert "no business package" in detail and "release" in fix and "install" in fix.lower()
+    assert (status, name) == ("FAIL", "Keepfold Teams package")
+    assert "no Keepfold Teams package" in detail and "release" in fix and "install" in fix.lower()
 
     class Good:
         def load(self):
@@ -149,4 +149,4 @@ def test_a_plain_vault_gets_no_package_row(tmp_path):
     vault = tmp_path / "v"
     vault.mkdir()
     rows = doctor.check_business(vault, runner=fake({}), system="Windows")
-    assert all(r[1] != "Business package" for r in rows)
+    assert all(r[1] != "Keepfold Teams package" for r in rows)

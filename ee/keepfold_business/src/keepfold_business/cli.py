@@ -17,7 +17,7 @@ import typer
 app = typer.Typer(
     name="business",
     no_args_is_help=True,
-    help="The Keepfold Business edition: a team server for your firm's AI apps.",
+    help="Keepfold Teams: a team server for your firm's AI apps.",
 )
 PASS = {"allow_extra_args": True, "ignore_unknown_options": True, "help_option_names": []}
 

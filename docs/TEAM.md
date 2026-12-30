@@ -1,6 +1,8 @@
 # The team server
 
-This page is for the person who runs a Keepfold team server (the admin) and for the people who join it (members). It covers the Business edition, which is a separate package, `keepfold-business`. The core of Keepfold stays MIT. See [the boundary](../README.md#mit-and-business).
+This page is for the person who runs a Keepfold team server (the admin) and for the people who join it (members). It covers Keepfold Teams, which is a separate package, `keepfold-business`. The core of Keepfold stays MIT. See [the boundary](../README.md#mit-and-keepfold-teams).
+
+Keepfold Teams has two plans. **Teams** is for small groups: shared spaces and a team server that runs on a laptop or a VPS. **Enterprise** is for larger firms and adds single sign-on and SCIM, key management, audit export, retention rules and an admin console. The package, the commands and the config keys keep the name `business`, so the `keepfold business` commands serve both plans.
 
 The commands here are the ones the package has today. Where something is not built yet, the page says so.
 
@@ -1033,7 +1035,7 @@ The command lists where it found the page, asks you to type the page ref to conf
 
 ## The license
 
-Keepfold Business is source-available under its own license, not MIT. It is a draft that has not yet been reviewed by a lawyer or named a licensor, so read `ee/keepfold_business/LICENSE` and ask before relying on it.
+Keepfold Teams is source-available under its own license, not MIT. It is a draft that has not yet been reviewed by a lawyer or named a licensor, so read `ee/keepfold_business/LICENSE` and ask before relying on it.
 
 - **Evaluation:** a new team root runs free for **30 days and up to 5 active users**, with no key and no network call.
 - **After that, with no key:** shared spaces stop being served. Sign-in, the admin pages and every person's personal space keep working.
@@ -1115,7 +1117,7 @@ What the key service does:
 - It wraps the keyring files only: the backup keyring and the export keyring each get a second way in, next to the recovery key. A file of a backup is never wrapped by the service on its own, so a shred (below) stays possible.
 - The service sees a 32-byte key and a context, never a page. Its answers can refuse service. A dead service stops a backup with its reason and leaves nothing behind. The passphrase and the written recovery key still open a backup while the service is down.
 - Hosts and the zero egress rule: each adapter calls only its own service (Azure and Google also call their sign-in host). Under zero egress (the default) a public host is refused and the error names it. Reach the service through a private endpoint (a VPC endpoint, Private Link, Vault on your network), or set `zero_egress: false`.
-- Without Keepfold Business, a core restore of a backup that only the key service opens says so.
+- Without Keepfold Teams, a core restore of a backup that only the key service opens says so.
 
 **Shred a backup's key.** `keepfold business backup-shred` destroys the keys of the sealed backups made before a date (add `--before 2026-06-01`). It looks in the folder `backup_dir` names in `team.yaml`, and in any folder you add with `--dir`. Both keyring copies change. The files stay on disk, but they can no longer be opened, by Keepfold or by anyone who holds them, wherever they are. A restore of one says "This backup's key was shredded on <date>, so it can no longer be opened."
 

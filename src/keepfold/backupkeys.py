@@ -97,7 +97,7 @@ _MSG = {
     "sealed_shredded": "This backup's key was shredded on {date}, so it can no longer be opened.",
     "sealed_needs_keyring": "This backup can be opened only with its key file, keyring.age, from "
     "the backup folder. Put that file beside it and try again.",
-    "sealed_kms": "This backup needs Keepfold Business to reach its key service.",
+    "sealed_kms": "This backup needs Keepfold Teams to reach its key service.",
 }
 
 
@@ -686,8 +686,8 @@ class KeyWrapper(Protocol):
 
 def kms(provider: str) -> KeyWrapper:
     """The adapter for `provider`: the entry point `keepfold.kms` named `provider` must load to a
-    callable that returns a `KeyWrapper`. With none installed (core without Keepfold Business)
-    this raises `sealed_kms`: "This backup needs Keepfold Business to reach its key service."."""
+    callable that returns a `KeyWrapper`. With none installed (core without Keepfold Teams)
+    this raises `sealed_kms`: "This backup needs Keepfold Teams to reach its key service."."""
     for ep in entry_points(group="keepfold.kms"):
         if ep.name == provider:
             return ep.load()()

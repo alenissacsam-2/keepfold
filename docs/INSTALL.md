@@ -288,7 +288,7 @@ If `keepfold` shows as failed, read the MCP logs. On Windows they are in `%APPDA
 - **With the sample vault:** ask "what do you know about me?" Claude reads Sam's profile and goals. Then type `/keepfold` for a short study session on loops or recursion.
 - **With an empty vault:** tell Claude about yourself ("I'm on the payments team" or "I'm studying for a statistics exam in May"), or say "remember that I prefer short answers". Claude records what you tell it. What it only guesses about you waits in `inbox.md` as unconfirmed until you agree.
 
-**Night passes.** While the app is open, the night passes read your chats and file them into topics. They are on by default in the Studying and My own life and work editions, and the My team or company edition runs them only when you turn them on (`keepfold night on`, or `app.night` in `~/.keepfold/config.yaml`).
+**Night passes.** While the app is open, the night passes read your chats and file them into topics. They are on by default in Keepfold Tutor and Keepfold Personal, and Keepfold Teams runs them only when you turn them on (`keepfold night on`, or `app.night` in `~/.keepfold/config.yaml`).
 
 ## 9. Using it with Obsidian
 

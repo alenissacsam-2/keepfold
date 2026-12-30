@@ -398,7 +398,7 @@ ModelDownloadWhat = Annotated[
     str | None,
     typer.Argument(
         help="nli: instead, the optional model of the disagreement check (about 360 MB, "
-        "450 MB for the business edition). It is not used yet, so it is refused without --force."
+        "450 MB for Keepfold Teams). It is not used yet, so it is refused without --force."
     ),
 ]
 

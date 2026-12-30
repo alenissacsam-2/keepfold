@@ -180,13 +180,13 @@ def test_business_shows_only_for_business_and_needs_you_counts_with_a_badge_and_
     rows = "[...document.querySelectorAll('a.sh-link .sh-title')].map((e) => e.textContent)"
     review = "[...document.querySelectorAll('.ks-side a.ks-item')].find((a) => a.getAttribute('href') === '#review')"
     plain = run_page(tmp_path, url + "#settings", [READY, wait(500), ev(rows)], init=[STUB])
-    assert "Business" not in plain["results"][-1]
+    assert "Keepfold Teams" not in plain["results"][-1]
     out = run_page(
         tmp_path,
         url + "#settings",
         [
             READY,
-            until(f"({rows}).includes('Business')"),
+            until(f"({rows}).includes('Keepfold Teams')"),
             ev(rows),
             until(f"!!({review}).querySelector('.k-badge')"),
             ev(
@@ -202,7 +202,7 @@ def test_business_shows_only_for_business_and_needs_you_counts_with_a_badge_and_
     )
     r = out["results"]
     assert (
-        "Business" in r[2] and r[2][0] == "Dashboard and notes folder"
+        "Keepfold Teams" in r[2] and r[2][0] == "Dashboard and notes folder"
     )  # the first row of the settings list
     # the count is a badge in the row; the name is "Needs you, 3 waiting" and the row says it once
     assert r[4] == ["Needs you3, 3 waiting", "3", False]

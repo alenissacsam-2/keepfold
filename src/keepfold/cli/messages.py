@@ -135,7 +135,7 @@ I18N_KEYS = (
     "Private browsing out of git",
     "Vault git identity",
     "Vault git: no remote, push blocked",
-    "Business package",
+    "Keepfold Teams package",
     "Free disk space",
     "Local model",
     "Python and FTS5",
