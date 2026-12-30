@@ -909,3 +909,18 @@ def test_add_duplicate_matches_titles_and_aliases_not_bodies(root):
         assert dup["error"] == "duplicate_suggested" and dup["did_you_mean"] == ["bs"]
 
     run(root, body)
+
+
+def test_patch_unknown_note_id_says_it_is_no_page_id(root):
+    """MCPUX row 12: a note id that is not there is not told to be an area to create."""
+
+    async def body(call):
+        bad = await call(
+            "keepfold_patch",
+            {"id": "hashing-idea", "op": "append_to_section", "target": "Notes", "text": "x"},
+        )
+        assert bad["error"] == "unknown_id"
+        assert "not a page id" in bad["message"] and "keepfold_find" in bad["message"]
+        assert "area" not in bad["message"] and "keepfold_add" not in bad["message"]
+
+    run(root, body)
