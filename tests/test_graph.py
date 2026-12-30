@@ -32,7 +32,7 @@ pytestmark = pytest.mark.usefixtures("home")
 # flags (stale_citation) join the cascade: `names` is unchanged, no bump; a name phrase holds at
 # most RUN_WORDS words, so one long line of capitals stays linear: RULE 7; `_strong` and
 # `_run_names` linear in line length, graph reads LINE_CHARS a line and PAGE_CHARS a page: RULE 8)
-CASCADE_SHA = "30e4794f259c05f1499896c4fecb5d2cecef68304aa19f14b2520a39427aeb6d"
+CASCADE_SHA = "29e4349bd31e1f28415ad1ca0676519ac0bc97ae872a9afc8899eb877dbb2f53"
 
 
 @pytest.fixture(autouse=True)
