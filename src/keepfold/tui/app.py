@@ -28,6 +28,7 @@ from keepfold.tui.state import Shell
 
 TICK_S = 1 / 60  # the loop's poll: keys wait at most this long
 MOTIONS = ("full", "reduced", "off")
+WRITE_WAIT_S = 5.0  # quitting waits this long for a save or a grade still being written
 
 
 def _wait_enter(prompt: str) -> None:
@@ -265,6 +266,7 @@ def _run(session: Session, settings: Settings) -> None:
         shell.set_text(typed, session.now())
         if (_unfold(shell, session) if played else None) != commands.QUIT:
             _loop(shell, session)
+        shell.spawner.finish(WRITE_WAIT_S)
         _fold_out(shell, session)
     finally:
         _finish_boot(main, session)

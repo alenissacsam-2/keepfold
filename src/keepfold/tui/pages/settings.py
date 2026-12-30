@@ -60,7 +60,7 @@ def change(shell, step: int, now: float) -> None:
             apply(shell, key, old)
             shell.toast_at(say("settings.failed", name=_label(key)), now)
 
-    shell.spawner.spawn(lambda: prefs.write(key, new), done)
+    shell.spawner.spawn(lambda: prefs.write(key, new), done, keep=True)
 
 
 def load(shell) -> None:

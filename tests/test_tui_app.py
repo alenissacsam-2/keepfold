@@ -569,3 +569,34 @@ def test_the_crash_line_is_dropped_quietly_when_stderr_is_gone(monkeypatch):
 
     monkeypatch.setattr(app.sys, "stderr", Gone())
     app._report_crash(RuntimeError("x"))  # the crash log still gets it; nothing raises here
+
+
+def test_finish_waits_for_a_kept_write_but_not_for_other_work():
+    import threading
+
+    gate, wrote = threading.Event(), []
+    spawner = jobs.Spawner()
+    spawner.spawn(lambda: wrote.append(gate.wait(5)), lambda _r: None, keep=True)
+    spawner.spawn(lambda: gate.wait(5), lambda _r: None)  # a read: never waited for
+    threading.Timer(0.2, gate.set).start()
+    spawner.finish(5)
+    assert wrote == [True]
+
+
+def test_finish_gives_up_after_its_timeout():
+    import threading
+
+    stuck = threading.Event()
+    spawner = jobs.Spawner()
+    spawner.spawn(lambda: stuck.wait(5), lambda _r: None, keep=True)
+    started = time.monotonic()
+    spawner.finish(0.1)
+    assert time.monotonic() - started < 2
+    stuck.set()
+
+
+def test_leaving_the_shell_waits_for_the_writes(shown, built, monkeypatch):
+    waited = []
+    monkeypatch.setattr(jobs.Spawner, "finish", lambda self, timeout: waited.append(timeout))
+    code, _fake, _driver = run_shell(shown, built, [[]])
+    assert code == 0 and waited == [app.WRITE_WAIT_S]

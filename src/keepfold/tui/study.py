@@ -267,4 +267,4 @@ def _grade(shell, state: TodayState, study: Study, rating: int) -> None:
         if study.finished and study.grades:
             shell.refresh_home()
 
-    shell.spawner.spawn(lambda: grade_card(root, state.holder, cid, rating), done)
+    shell.spawner.spawn(lambda: grade_card(root, state.holder, cid, rating), done, keep=True)
