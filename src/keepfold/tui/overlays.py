@@ -149,8 +149,8 @@ def _palette_rows(canvas: Canvas, shell, *, x: int, y: int, w: int, h: int) -> N
 
 
 def draw_keys(canvas: Canvas) -> None:
-    box_w, box_h = min(84, canvas.w - 4), 19
-    bx, by = (canvas.w - box_w) // 2, max(1, (canvas.h - box_h) // 3)
+    box_w, box_h = min(84, canvas.w - 4), 17  # the lists end at row 15; 2 spare rows were noise
+    bx, by = (canvas.w - box_w) // 2, max(2, (canvas.h - box_h) // 3)  # never over the tab row
     canvas.box(bx, by, box_w, box_h, CREASE, fill=BAR)
     canvas.put(bx + 3, by + 1, say("keys.title"), fg=PAPER, bg=BAR, bold=True)
     canvas.put(bx + box_w - 15, by + 1, say("keys.close"), fg=DIM, bg=BAR)
