@@ -89,7 +89,7 @@ class Settings(Page):
     summary_key = "page.settings"
 
     def head(self, shell, now: float) -> tuple[str, str]:
-        return self.label, say("settings.summary", n=len(prefs.KEYS))
+        return self.title(), say("settings.summary", n=len(prefs.KEYS))
 
     def hints(self, shell) -> list[tuple[str, str]]:
         return [

@@ -245,20 +245,22 @@ class Search(Page):
     def head(self, shell, now: float) -> tuple[str, str]:
         st = state(shell)
         if st.quick and st.results and not st.problem:  # shown while the full search runs
-            return self.label, say("search.head.quick", n=len(st.results), ms=st.ms)
+            return self.title(), say("search.head.quick", n=len(st.results), ms=st.ms)
         if st.busy:
-            return self.label, f"{spinner(now)} {say('search.head.busy')}"
+            return self.title(), f"{spinner(now)} {say('search.head.busy')}"
         if shell.joined:
             if not st.results or st.problem:
-                return self.label, say("scope.hub")
+                return self.title(), say("scope.hub")
             one = len(st.results) == 1
             key = "search.hub.head.one" if one else "search.hub.head.many"
-            return self.label, say(key, n=len(st.results), ms=st.ms, scope=say("scope.hub"))
+            return self.title(), say(key, n=len(st.results), ms=st.ms, scope=say("scope.hub"))
         if not st.shown_for.split() or st.problem:
-            return self.label, say("search.head.recent")
+            return self.title(), say("search.head.recent")
         how = say("status.search.both" if shell.model_ready else "status.search.words")
         key = "search.head.one" if len(st.results) == 1 else "search.head.many"
-        return self.label, say(key, n=len(st.results), ms=st.ms, how=how, scope=say("scope.local"))
+        return self.title(), say(
+            key, n=len(st.results), ms=st.ms, how=how, scope=say("scope.local")
+        )
 
     def hints(self, shell) -> list[tuple[str, str]]:
         if shell.joined:

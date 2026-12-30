@@ -53,7 +53,7 @@ TOAST_FOR, TOAST_IN = 2.5, 0.05  # seconds shown, seconds to slide in
 
 def palette_items() -> list[tuple[str, str, Any]]:
     """(kind, label, payload): every page in F-key order, then every slash command."""
-    items: list[tuple[str, str, Any]] = [("page", PAGES[name].label, name) for name in ORDER]
+    items: list[tuple[str, str, Any]] = [("page", PAGES[name].title(), name) for name in ORDER]
     items += [("command", cmd.name, cmd) for cmd in commands.CMDS]
     return items
 

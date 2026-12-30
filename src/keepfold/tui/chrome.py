@@ -103,7 +103,7 @@ def tab_spans(shell) -> list[tuple[str, int, int, str]]:
     """[(page, label x, label width, badge text)] for the tab row, left to right."""
     spans, x = [], 2
     for name in ORDER:
-        label, badge = PAGES[name].label, shell.badge(name)
+        label, badge = PAGES[name].title(), shell.badge(name)
         spans.append((name, x, text_width(label), badge))
         x += text_width(label) + (text_width(badge) + 1 if badge else 0) + 3
     return spans
@@ -113,7 +113,7 @@ def tabs(canvas: Canvas, shell) -> None:
     canvas.put(0, 2, "\u2500" * canvas.w, fg=FAINT)
     for name, x, label_w, badge in tab_spans(shell):
         active = name == shell.page
-        canvas.put(x, 1, PAGES[name].label, fg=PAPER if active else CREASE, bold=active)
+        canvas.put(x, 1, PAGES[name].title(), fg=PAPER if active else CREASE, bold=active)
         if badge:
             canvas.put(x + label_w + 1, 1, badge, fg=shell.badge_colour(name))
         if active:

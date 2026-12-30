@@ -78,12 +78,12 @@ class Today(Page):
     def head(self, shell, now: float) -> tuple[str, str]:
         state = shell.today
         if state.study:
-            return self.label, _study_head(state.study)
+            return self.title(), _study_head(state.study)
         plan = state.plan
         if plan is None or shell.joined:
-            return self.label, say(self.summary_key)
+            return self.title(), say(self.summary_key)
         n, minutes, due = len(plan.items), plan.minutes, plan.due
-        return self.label, say("today.summary", n=n, minutes=minutes, due=due)
+        return self.title(), say("today.summary", n=n, minutes=minutes, due=due)
 
     def hints(self, shell) -> list[tuple[str, str]]:
         study_ = shell.today.study

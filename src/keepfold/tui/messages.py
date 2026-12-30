@@ -35,6 +35,13 @@ STRINGS = {
     "page.brain": "your topic map",
     "page.hub": "the joined hub",
     "page.settings": "look and feel",
+    # tab and page names
+    "tab.home": "Home",
+    "tab.today": "Today",
+    "tab.search": "Search",
+    "tab.brain": "Brain",
+    "tab.hub": "Hub",
+    "tab.settings": "Settings",
     # home
     "home.morning": "Good morning.",
     "home.afternoon": "Good afternoon.",

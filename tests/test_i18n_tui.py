@@ -143,3 +143,24 @@ def test_say_survives_the_language_being_cleared_between_its_check_and_its_read(
     language("hi")
     monkeypatch.setattr(messages, "_lang", Cleared())
     assert say("home.morning") == load("hi")["home.morning"]
+
+
+def test_page_titles_follow_the_language(language):
+    """The tabs, the palette and the title row name a page in the app language (hi/ml drafts)."""
+    from keepfold.tui.pages import PAGES
+
+    language("en")
+    assert [p.title() for p in PAGES.values()] == [
+        "Home",
+        "Today",
+        "Search",
+        "Brain",
+        "Hub",
+        "Settings",
+    ]
+    language("hi")
+    messages.reset_language()
+    assert PAGES["home"].title() == load("hi")["tab.home"] != "Home"
+    language("ml")
+    messages.reset_language()
+    assert PAGES["settings"].title() == load("ml")["tab.settings"] != "Settings"

@@ -26,8 +26,12 @@ class Page:
     fkey = ""
     summary_key = ""
 
+    def title(self) -> str:
+        """The page name in the app language (tabs, palette, title row)."""
+        return say(f"tab.{self.name}")
+
     def head(self, shell, now: float) -> tuple[str, str] | None:
-        return self.label, say(self.summary_key)
+        return self.title(), say(self.summary_key)
 
     def hints(self, shell) -> list[tuple[str, str]]:
         return []
