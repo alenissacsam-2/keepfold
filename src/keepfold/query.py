@@ -182,7 +182,7 @@ _DECIDE_ALL = re.compile(
 # December" lists the assessments dated in December (a Wipro page holds no word "test")
 _ASSESSMENT = re.compile(
     rf"\b(?:tests?|exams?|interviews?|oa|assessments?|quiz(?:zes)?)\b"
-    rf"|\b(?:mid-?terms?|finals?|pareeksha|pariksha|imtihan|imtehan)\b"
+    rf"|\b(?:mid-?terms?|finals|pareeksha|pariksha|imtihan|imtehan)\b"
     rf"|{_B}(?:परीक्षा|परीक्षाएं|इम्तिहान|इम्तेहान|इंटरव्यू|പരീക്ഷ|ഇന്റർവ്യൂ){_E}",
     re.IGNORECASE,
 )

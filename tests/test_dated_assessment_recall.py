@@ -53,3 +53,14 @@ def test_the_one_still_ahead_leads_then_the_past_ones_newest_first(vault):
 def test_a_question_that_asks_no_when_is_not_lifted(vault):
     got = Keepfold(Vault(vault)).keepfold_recall("DSA exam prep")
     assert got["hits"][0]["id"] == "dsa-exam-prep"
+
+
+def test_a_bare_final_is_not_an_exam_word():
+    """'final' is everyday English ("my final draft"); only 'finals' names the exams."""
+    from datetime import date
+
+    from keepfold import query
+
+    today = date(2026, 12, 30)
+    assert query.parse("my final draft last week", today).kind is None
+    assert query.parse("finals next week", today).kind == "assessment"
