@@ -293,6 +293,7 @@ def main(force: bool = False, no_motion: bool = False, *, seams: Seams | None = 
         return 1
     finally:
         keys.close()
+        jobs.end_children()  # a SIGTERM leaves through here too: no child outlives the shell
     print(say("quit.line"))
     return 0
 
