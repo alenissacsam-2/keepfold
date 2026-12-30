@@ -6,6 +6,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- The shell on a computer that joined a hub: Home shows the hub's numbers (one ssh call), Search asks the hub when you press Enter (the words travel on stdin, never as ssh arguments), and Brain says the topic map is on the hub. A hub that is too old says to update it.
 - Your preference lines keep their meaning vectors on this device (`.keepfold/pref-vec.json`, rebuilt as needed), so the second `keepfold_prime` of a session no longer waits seconds to embed them.
 - An answer key written as algebra, Big-O or a boolean expression also matches an equivalent answer: `2x+2` = `2(x+1)`, `O(n log n)` = `O(nlogn)`, `a and not b` = `a & ~b`. It is a small parser (nothing is evaluated), and an answer it cannot read in full never matches. A match counts like any key match.
 - Quick capture has Keep, Close and Pin buttons, a character counter from 800 characters, and prefix chips.

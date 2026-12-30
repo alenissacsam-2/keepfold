@@ -24,6 +24,8 @@ LIVE = {"hub": "connecting"}  # the word before the live seconds while a step ru
 
 DETAILS = {
     "config_unreadable": "config.yaml unreadable, defaults used",
+    "hub_down": "the hub did not answer",
+    "old_hub": "update keepfold on the hub",
     "not_joined": "this computer has not joined a hub",
     "not_set_up": "no vault yet, /setup",
     "vault_busy": "vault busy, retrying",

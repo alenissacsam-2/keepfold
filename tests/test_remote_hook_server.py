@@ -335,6 +335,87 @@ def test_ping_without_a_vault_says_so(call, monkeypatch, tmp_path):
     assert json.loads(call("ping", *PROTO)[1])["vault"] is False
 
 
+# -- home and recall (the joined shell) -------------------------------------------------------
+
+HOSTILE = "a b; $(touch PWNED) `id` \"q\" 's' | cat > x && y\nsecond line\r\n\\ \u202e ~ *"
+
+
+def test_home_answers_the_tui_data_facts_and_writes_nothing(vault, call):
+    two_projects(vault)
+    files = lambda: {  # noqa: E731  (the store's -wal/-shm are what SQLite makes for a read)
+        p: p.stat().st_mtime_ns
+        for p in vault.rglob("*")
+        if p.is_file() and not p.name.endswith(("-wal", "-shm"))
+    }
+    before = files()
+    code, out, _ = call("home", *PROTO)
+    got = json.loads(out)
+    assert code == 0 and got["pages"] >= 2 and set(got) >= {"counts", "recent", "due", "status"}
+    assert files() == before
+
+
+def test_recall_takes_the_query_from_stdin_as_data(vault, call, monkeypatch):
+    seen = []
+    from keepfold.cli import search as cli_search
+
+    monkeypatch.setattr(
+        cli_search, "recall_json", lambda v, q, *, limit: seen.append((q, limit)) or []
+    )
+    code, out, _ = call("recall", *PROTO, payload={"query": HOSTILE, "limit": 7})
+    assert (code, json.loads(out)) == (0, {"hits": []}) and seen == [(HOSTILE, 7)]  # byte for byte
+    call("recall", *PROTO, payload={"query": "x"})
+    assert seen[-1] == ("x", serve.RECALL_DEFAULT)
+    assert not (vault / "PWNED").exists() and not os.path.exists("PWNED")
+
+
+def test_recall_finds_pages_and_a_hostile_query_is_only_words(vault, call):
+    two_projects(vault)
+    code, out, _ = call(
+        "recall", *PROTO, payload={"query": "astro site; $(touch PWNED) \n", "limit": 5}
+    )
+    hits = json.loads(out)["hits"]
+    assert (
+        code == 0
+        and isinstance(hits, list)
+        and all(set(h) >= {"id", "title", "score"} for h in hits)
+    )
+    assert "portfolio" in [h["id"] for h in hits]
+    assert not os.path.exists("PWNED")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"query": 5},
+        {"query": ""},
+        {"query": "   "},
+        {"query": "x" * (serve.QUERY_MAX + 1)},
+        {"query": "x", "limit": 0},
+        {"query": "x", "limit": serve.RECALL_MAX + 1},
+        {"query": "x", "limit": True},
+        {"query": "x", "limit": "5"},
+    ],
+)
+def test_recall_refuses_a_bad_payload_with_exit_2(vault, call, payload):
+    code, out, err = call("recall", *PROTO, payload=payload)
+    assert (code, out) == (2, "") and err.count("\n") == 1
+
+
+def test_home_and_recall_refuse_an_unencrypted_disk_over_ssh(vault, call, over_ssh):
+    two_projects(vault)
+    for kind, payload in (("home", {}), ("recall", {"query": "astro"})):
+        code, out, err = call(kind, *PROTO, payload=payload, probe=plain_disk)
+        assert (code, out) == (1, "") and "refusing to start over SSH" in err
+
+
+def test_home_and_recall_without_a_vault_exit_1(call, monkeypatch, tmp_path):
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path / "none"))
+    for kind, payload in (("home", {}), ("recall", {"query": "x"})):
+        code, out, err = call(kind, *PROTO, payload=payload)
+        assert (code, out) == (1, "") and "no vault" in err
+
+
 # -- the disk guard -------------------------------------------------------------------------
 
 

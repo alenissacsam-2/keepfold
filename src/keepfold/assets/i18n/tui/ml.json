@@ -145,7 +145,6 @@
   "search.noindex.hint": "അത് പശ്ചാത്തലത്തിൽ സ്വയം നിർമ്മിക്കുന്നു; കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കൂ.",
   "search.error": "തിരയാനായില്ല ({problem}).",
   "search.hub": "ഹബിൽ തിരയാൻ: Enter അമർത്തുക",
-  "search.hub.todo": "ഹബിലെ തിരയൽ ഈ ബിൽഡിൽ ഇതുവരെ ലഭ്യമല്ല",
   "search.opened": "ആപ്പിൽ തുറന്നു",
   "search.meta": "{kind} · {when} അപ്ഡേറ്റ് ചെയ്തു · {links}",
   "search.links.one": "1 ലിങ്ക്",
@@ -284,5 +283,13 @@
   "palette.hint": "↑↓ നീങ്ങുക   enter പോകുക   esc അടയ്ക്കുക",
   "palette.none": "ഒന്നും പൊരുത്തപ്പെട്ടില്ല",
   "palette.kind.page": "പേജ്",
-  "palette.kind.command": "കമാൻഡ്"
+  "palette.kind.command": "കമാൻഡ്",
+  "status.hub.old": "ഹബ് അപ്ഡേറ്റ് ചെയ്യുക",
+  "status.hub.nofacts": "വിവരം വന്നില്ല",
+  "search.hub.old": "ഇവിടെ നിന്ന് തിരയാൻ ഹബ് വളരെ പഴയതാണ്. ഹബിലെ keepfold അപ്ഡേറ്റ് ചെയ്യുക.",
+  "search.hub.head.one": "1 ഫലം {ms} ms-ൽ · {scope}",
+  "search.hub.head.many": "{n} ഫലങ്ങൾ {ms} ms-ൽ · {scope}",
+  "search.hub.via": "{via} വഴി",
+  "brain.hub": "നിങ്ങളുടെ വിഷയ ഭൂപടം ഹബിലാണ്: അവിടെ keepfold app തുറക്കുക",
+  "search.hint.ask_hub": "ഹബിനോട് ചോദിക്കുക"
 }

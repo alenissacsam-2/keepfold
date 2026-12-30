@@ -53,6 +53,7 @@
 - `src/keepfold/tui/data.py`: the facts Home shows, as plain data (`home(root, now)`, also `keepfold tui-data --json`)
 - `src/keepfold/tui/fold.py`: the fold transition: a screen creases to its middle and unfolds, or folds out
 - `src/keepfold/tui/gate.py`: whether bare `keepfold` opens the shell or prints the help (terminal, TERM, CI, `shell.open`, screen reader)
+- `src/keepfold/tui/hubcall.py`: the shell's calls to a joined hub (`remote-hook home` and `recall` over `transport.run`, the query as JSON on stdin) and the cleaning of what comes back
 - `src/keepfold/tui/intro.py`: the opening animation, drawn over the real start-up steps
 - `src/keepfold/tui/intro_text.py`: the words the intro shows, as one English table
 - `src/keepfold/tui/jobs.py`: work handed off the draw loop: child `keepfold` runs with a timeout, the detached app, quick capture
@@ -673,7 +674,7 @@
 - `src/keepfold/remote/transport.py`, `tests/test_remote_transport.py`: how this computer talks to the server: every ssh option (BatchMode, no prompts), the ssh program lookup (Windows OpenSSH first), one command or a live stream.
 - `src/keepfold/remote/relay.py`, `tests/test_remote_relay.py`: `keepfold remote mcp`, what an AI app starts on a joined computer: relays MCP lines to the server's `keepfold mcp --remote-*`; an excluded folder sends the exclusion and no label.
 - `src/keepfold/remote/hooks.py`, `tests/test_remote_hooks_client.py`: the client's half of hook forwarding: the AI apps' hook commands send their payload to the server's `remote-hook` over ssh, with a 3 s cap.
-- `src/keepfold/remote/serve.py`, `tests/test_remote_hook_server.py`: `keepfold remote-hook prime|taint|skill|ping`, the server's half of hook forwarding; `prime` and `skill` refuse an unencrypted disk.
+- `src/keepfold/remote/serve.py`, `tests/test_remote_hook_server.py`: `keepfold remote-hook prime|taint|skill|ping|home|recall`, the server's half of hook forwarding; `prime`, `skill`, `home` and `recall` refuse an unencrypted disk (`home` and `recall` serve the joined shell; the search words come on stdin).
 - `src/keepfold/remote/status.py`, `tests/test_remote_status.py`: `remote status` and `remote test` without the terminal: one probe, the local facts, the round trips, and the exit codes (0, 3, 75, 1).
 - `src/keepfold/remote/app_link.py`, `tests/test_remote_app.py`: `keepfold remote app`: the server's app on this computer through an ssh tunnel on 127.0.0.1 only, with a free-port pick when `--port` is left out.
 - `tests/conftest_remote.py`, `tests/remote_cfg.py`, `tests/remote_fake_ssh.py`, `tests/test_remote_fake_ssh.py`, `tests/test_remote_server.py`: the remote test helpers (a fake ssh and a config builder) and the server-side tests.
