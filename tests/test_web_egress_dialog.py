@@ -213,7 +213,7 @@ def test_the_dialog_lists_each_destination_with_its_state_word_and_last_run_clos
 def test_the_dialog_reads_the_server_on_every_click_the_badge_is_busy_until_it_answers_and_a_second_click_is_ignored(
     tmp_path, url
 ):
-    slow = "(() => window.__slow ? new Promise((r) => setTimeout(() => r({rows: window.__eg.rows, apps: 5}), 900)) : window.__eg)"
+    slow = "(() => window.__slow ? new Promise((r) => setTimeout(() => r({rows: window.__eg.rows, apps: 5}), 2500)) : window.__eg)"
     init = setup(
         None,
         "window.__eg = " + json.dumps(eg_payload(registry(False))) + "; 0",
