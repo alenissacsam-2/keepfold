@@ -2817,7 +2817,7 @@
   "Not paired": "जुड़ा नहीं",
   "On your phone, send this to your bot: {cmd}": "अपने फ़ोन से यह अपने बॉट को भेजें: {cmd}",
   "Only the chat you paired is answered. Anyone else who messages the bot is ignored and counted.": "सिर्फ़ उसी चैट को जवाब मिलता है जिसे आपने जोड़ा है। बॉट को मैसेज भेजने वाला कोई और अनदेखा किया जाता है और गिना जाता है।",
-  "Only while the switch is on, Keepfold asks api.telegram.org for new messages about every 25 seconds. While it is off, nothing is sent.": "सिर्फ़ तब जब स्विच चालू हो, Keepfold लगभग हर 25 सेकंड में api.telegram.org से नए मैसेज माँगता है। बंद होने पर कुछ नहीं भेजा जाता।",
+  "Only while the switch is on, Keepfold asks api.telegram.org for new messages with one request held open up to 25 s, again and again. While it is off, nothing is sent.": "सिर्फ़ तब जब स्विच चालू हो, Keepfold एक ऐसे अनुरोध से api.telegram.org से नए मैसेज माँगता है जो 25 सेकंड तक खुला रहता है, बार-बार। बंद होने पर कुछ नहीं भेजा जाता।",
   "Open your bot in Telegram, then get a code and send it back to the bot.": "Telegram में अपना बॉट खोलें, फिर कोड लें और उसे बॉट को भेज दें।",
   "Paired.": "जुड़ गया।",
   "Paste the token BotFather gave you.": "BotFather से मिला टोकन चिपकाएँ।",

@@ -2816,7 +2816,7 @@
   "Not paired": "ബന്ധിപ്പിച്ചിട്ടില്ല",
   "On your phone, send this to your bot: {cmd}": "നിങ്ങളുടെ ഫോണിൽ നിന്ന് ഇത് ബോട്ടിലേക്ക് അയയ്ക്കുക: {cmd}",
   "Only the chat you paired is answered. Anyone else who messages the bot is ignored and counted.": "നിങ്ങൾ ബന്ധിപ്പിച്ച ചാറ്റിന് മാത്രമേ മറുപടി ലഭിക്കൂ. ബോട്ടിന് സന്ദേശം അയയ്ക്കുന്ന മറ്റാരെയും അവഗണിക്കുകയും എണ്ണുകയും ചെയ്യും.",
-  "Only while the switch is on, Keepfold asks api.telegram.org for new messages about every 25 seconds. While it is off, nothing is sent.": "സ്വിച്ച് ഓണായിരിക്കുമ്പോൾ മാത്രം, ഏകദേശം ഓരോ 25 സെക്കൻഡിലും Keepfold api.telegram.org-ൽ നിന്ന് പുതിയ സന്ദേശങ്ങൾ ചോദിക്കും. ഓഫായിരിക്കുമ്പോൾ ഒന്നും അയയ്ക്കില്ല.",
+  "Only while the switch is on, Keepfold asks api.telegram.org for new messages with one request held open up to 25 s, again and again. While it is off, nothing is sent.": "സ്വിച്ച് ഓണായിരിക്കുമ്പോൾ മാത്രം, Keepfold api.telegram.org-ൽ നിന്ന് പുതിയ സന്ദേശങ്ങൾ ചോദിക്കും: 25 സെക്കൻഡ് വരെ തുറന്നിരിക്കുന്ന ഒരു അഭ്യർത്ഥനയിലൂടെ, വീണ്ടും വീണ്ടും. ഓഫായിരിക്കുമ്പോൾ ഒന്നും അയയ്ക്കില്ല.",
   "Open your bot in Telegram, then get a code and send it back to the bot.": "Telegram-ൽ നിങ്ങളുടെ ബോട്ട് തുറക്കുക, തുടർന്ന് ഒരു കോഡ് എടുത്ത് ബോട്ടിലേക്ക് തിരികെ അയയ്ക്കുക.",
   "Paired.": "ബന്ധിപ്പിച്ചു.",
   "Paste the token BotFather gave you.": "BotFather തന്ന ടോക്കൺ ഒട്ടിക്കുക.",
