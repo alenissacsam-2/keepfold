@@ -65,8 +65,12 @@ def text_width(text: str) -> int:
 
 def clusters(text: str) -> Iterator[str]:
     """Split cleaned text into units never cut: a base with its marks, a conjunct, a ZWJ run."""
+    return _split(clean(text))
+
+
+def _split(text: str) -> Iterator[str]:
     unit = ""
-    for ch in clean(text):
+    for ch in text:
         glued = width(ch) == 0 or _is_vowel_sign(ch) or unit.endswith(ZWJ) or _ends_in_virama(unit)
         if unit and not glued:
             yield unit
@@ -74,6 +78,26 @@ def clusters(text: str) -> Iterator[str]:
         unit += ch
     if unit:
         yield unit
+
+
+def cluster_before(text: str, at: int) -> int:
+    """The offset where the cluster that ends at or before `at` starts (0 when none)."""
+    start = 0
+    for unit in _split(text):
+        if start + len(unit) >= at:
+            return start
+        start += len(unit)
+    return start
+
+
+def cluster_after(text: str, at: int) -> int:
+    """The offset where the cluster that starts at or after `at` ends (len(text) when none)."""
+    start = 0
+    for unit in _split(text):
+        start += len(unit)
+        if start > at:
+            return start
+    return len(text)
 
 
 def _is_vowel_sign(ch: str) -> bool:

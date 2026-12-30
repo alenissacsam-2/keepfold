@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from keepfold.tui import chrome, commands, jobs, overlays, study, transcript
+from keepfold.tui import cells, chrome, commands, jobs, overlays, study, transcript
 from keepfold.tui.boot import OK, Boot, Ctx
 from keepfold.tui.canvas import AMBER, FAINT, GREEN, VERM, Canvas, Style
 from keepfold.tui.cells import truncate
@@ -24,11 +24,11 @@ from keepfold.tui.transcript import Entry
 MIN_COLUMNS = 40
 HISTORY_LIMIT = 100
 INPUT_LIMIT = 1000  # characters in the input line (capture.CAPTURE_MAX, the longest thought saved)
-CURSOR_MOVES = {
-    "LEFT": lambda cur, n: max(0, cur - 1),
-    "RIGHT": lambda cur, n: min(n, cur + 1),
-    "HOME": lambda cur, n: 0,
-    "END": lambda cur, n: n,
+CURSOR_MOVES = {  # (cursor, text) -> cursor; Left and Right step a whole cluster
+    "LEFT": lambda cur, text: cells.cluster_before(text, cur) if cur > 0 else 0,
+    "RIGHT": lambda cur, text: cells.cluster_after(text, cur),
+    "HOME": lambda cur, text: 0,
+    "END": lambda cur, text: len(text),
 }
 
 
@@ -283,7 +283,7 @@ class Shell:
         elif key == "?" and not self.text and self.page != "search":
             self.overlay = overlays.KEYS
         elif key in CURSOR_MOVES:
-            self.cur = CURSOR_MOVES[key](self.cur, len(self.text))
+            self.cur = CURSOR_MOVES[key](self.cur, self.text)
         else:
             self._edit(key)
         return None
@@ -301,10 +301,12 @@ class Shell:
     def _edit(self, key: str) -> None:
         """Backspace, delete, or a printable character at the cursor."""
         if key in ("BACKSPACE", "DEL") and self.text:
-            at = self.cur - 1 if key == "BACKSPACE" else self.cur
-            if 0 <= at < len(self.text):
-                self.text = self.text[:at] + self.text[at + 1 :]
-                self.cur = at
+            lo, hi = self.cur, self.cur
+            if key == "BACKSPACE":
+                lo = cells.cluster_before(self.text, self.cur)
+            else:
+                hi = cells.cluster_after(self.text, self.cur)
+            self.text, self.cur = self.text[:lo] + self.text[hi:], lo
         elif len(key) == 1 and key.isprintable():
             self.text = self.text[: self.cur] + key + self.text[self.cur :]
             self.cur, self.sel = self.cur + 1, 0

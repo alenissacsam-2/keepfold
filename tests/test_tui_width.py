@@ -198,3 +198,113 @@ def test_the_home_status_names_line_up_in_hindi(language, monkeypatch):
                 assert row[x + 11][0][0] == firsts[name], (name, x)
                 seen += 1
     assert seen == 2  # the hub row has no host text here, so its detail starts with a space
+
+
+# ---------- the input line moves and deletes by cluster ----------
+
+KSSA = "\u0915\u094d\u0937"  # क्ष
+KKA = "\u0d15\u0d4d\u0d15"  # ക്ക
+FAMILY = "\U0001f468\u200d\U0001f469\u200d\U0001f467"
+
+
+def typing_shell(text: str, cur: int | None = None) -> Shell:
+    shell = Shell(Ctx(root=None), spawner=jobs.Spawner(threaded=False))
+    shell.set_text(text, NOW)
+    shell.cur = len(text) if cur is None else cur
+    return shell
+
+
+def test_backspace_after_a_conjunct_removes_the_whole_cluster():
+    shell = typing_shell("a" + KSSA)
+    shell.handle("BACKSPACE", NOW)
+    assert (shell.text, shell.cur) == ("a", 1)
+
+
+def test_right_over_a_malayalam_conjunct_moves_one_cluster_and_left_comes_back():
+    shell = typing_shell(KKA + "b", 0)
+    shell.handle("RIGHT", NOW)
+    assert shell.cur == len(KKA)
+    shell.handle("LEFT", NOW)
+    assert shell.cur == 0
+
+
+def test_delete_at_a_zwj_emoji_removes_it_whole():
+    shell = typing_shell(FAMILY + "z", 0)
+    shell.handle("DEL", NOW)
+    assert (shell.text, shell.cur) == ("z", 0)
+
+
+def test_a_vowel_sign_is_deleted_with_its_consonant():
+    shell = typing_shell("\u0924\u094d\u0930\u093f")  # त्रि
+    shell.handle("BACKSPACE", NOW)
+    assert shell.text == ""
+
+
+def test_plain_text_still_moves_and_deletes_one_character():
+    shell = typing_shell("abc", 1)
+    shell.handle("RIGHT", NOW)
+    shell.handle("BACKSPACE", NOW)
+    assert (shell.text, shell.cur) == ("ac", 1)
+
+
+# ---------- Hub devices and Brain kinds ----------
+
+
+def column_of(row, text: str) -> int | None:
+    """The column where `text` starts in a canvas row (one cell a column)."""
+    for x in range(len(row)):
+        if "".join(c[0] for c in row[x:]).startswith(text):
+            return x
+    return None
+
+
+@pytest.mark.parametrize("code", ["hi", "ml"])
+def test_hub_device_rows_fit_and_line_up(language, monkeypatch, code):
+    from keepfold.tui.pages import hub
+
+    language(code)
+    monkeypatch.setattr(Shell, "vault_label", property(lambda self: "~"))
+    shell = Shell(Ctx(joined=True), spawner=jobs.Spawner(threaded=False))
+    shell.page = "hub"
+    names = (HINDI, MALAYALAM, CJK * 3)
+    hub.state(shell).devices = [
+        (names[0], True, True),
+        (names[1], False, False),
+        (names[2], True, False),
+    ]
+    frame = shell.canvas(80, 24, NOW)
+    assert [y for y in range(24) if drawn_width(frame, y) > 80] == []
+    tags = [messages.say(k) for k in ("hub.device.me", "hub.device.revoked", "hub.device.active")]
+    for row in frame.cells[5:]:
+        for tag in tags:
+            x = column_of(row, tag)
+            if x is not None and row[x - 17][0] in "\u25cf\u25cb":
+                tags.remove(tag)  # the tag sits 2 + 15 columns after its dot
+                break
+    assert tags == []
+
+
+@pytest.mark.parametrize("code", ["hi", "ml"])
+def test_brain_kind_rows_fit_and_the_bars_line_up(language, monkeypatch, code):
+    language(code)
+    monkeypatch.setattr(Shell, "vault_label", property(lambda self: "~"))
+    shell = Shell(Ctx(root=None), spawner=jobs.Spawner(threaded=False))
+    shell.page = "brain"
+    kinds = [(HINDI, 9), (MALAYALAM, 4), (EMOJI, 2)]
+    shell.brain = {
+        "mapped": True,
+        "lobes": [{"title": CJK, "count": 9, "colour": (200, 120, 90)}],
+        "links": [],
+        "kinds": kinds,
+        "growth": [1, 2, 3],
+        "strong": [],
+        "weak": [],
+    }
+    frame = shell.canvas(80, 24, NOW)
+    assert [y for y in range(24) if drawn_width(frame, y) > 80] == []
+    for name, _n in kinds:
+        shown = cells.truncate(name, 9)
+        hits = [(r, column_of(r, shown)) for r in frame.cells if column_of(r, shown) is not None]
+        assert hits, name
+        row, x = hits[0]
+        assert row[x + 10][0] in "\u2501\u2500"  # the bar starts 10 columns after the name
