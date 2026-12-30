@@ -96,6 +96,9 @@ def build_keep(
     return keep
 
 
+WHEN_LEAD = 3  # assessment pages a when-question puts first
+
+
 class PageFilters(ToolHost):
     """The date, source and query filters behind find, recall and context."""
 
@@ -154,7 +157,8 @@ class PageFilters(ToolHost):
         hits = self._topped_up(q, hits, keep, cap)
         if q is not None and q.sort:
             hits = self._sorted_hits(q, hits)
-        hits = self._watched_first(q, hits, lambda h: h["id"])[:cap]
+        hits = self._watched_first(q, hits, lambda h: h["id"])
+        hits = (self._dated_first(hits, keep) if q is not None and q.when else hits)[:cap]
         if fill and q is not None and not q.bare and q.between is not None and len(hits) < cap:
             have = {h["id"] for h in hits}
             more = self._held_first(q, fill(cap + len(hits)))
@@ -199,6 +203,20 @@ class PageFilters(ToolHost):
 
         cut = 0 if q.bare else SORT_SURE * max(map(score, hits), default=0)
         return q.order(hits, day=self._hit_day(), weak=lambda h: score(h) < cut)
+
+    def _dated_first(self, hits: list[dict], keep) -> list[dict]:
+        """A when-question about a test or exam (`Query.when`): up to WHEN_LEAD assessment pages
+        before `hits`, the one soonest still ahead first, then the past ones newest first,
+        undated last. A hit already in `hits` keeps its own row."""
+        today, day = local_day(self._now()), self._hit_day()
+        rows = self._listing("assessment", keep, MAX_HITS)  # newest first, undated last
+        ahead = sorted((r for r in rows if day(r) >= today), key=day)
+        lead = (ahead + [r for r in rows if day(r) < today])[:WHEN_LEAD]
+        have = {h["id"]: h for h in hits}
+        ids = {r["id"] for r in lead}
+        return [have.get(r["id"]) or {"summary": "", **r, "match": "dated"} for r in lead] + [
+            h for h in hits if h["id"] not in ids
+        ]
 
     def _held_first(self, q, rows: list[dict]) -> list[dict]:
         """The fill's `rows` (best first) with the pages that held on the day the question asks

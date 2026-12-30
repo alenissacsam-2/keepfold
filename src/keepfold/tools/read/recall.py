@@ -233,7 +233,7 @@ class RecallTools(ToolHost):
             keep=keep,
             typed=call.query,
         )
-        if keep is not None or q is not None and q.sort:
+        if keep is not None or q is not None and (q.sort or q.when):
 
             def fill(n: int) -> list[dict]:  # the same search with the range left out
                 return search(

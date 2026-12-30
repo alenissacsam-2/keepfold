@@ -368,7 +368,11 @@ def related_ids(core, p: Pick) -> list[str]:
     # (keepfold.query), topped up past the pool by keyword within the range
     p.q = core._query(p.prompt)
     keep = core._q_keep(p.q, None)
-    ranked = core._q_hits(p.q, p.hits, keep, PRIME_POOL) if keep is not None or p.q.sort else p.hits
+    ranked = (
+        core._q_hits(p.q, p.hits, keep, PRIME_POOL)
+        if keep is not None or p.q.sort or p.q.when
+        else p.hits
+    )
     # the user's own statement above an outside page (not a me/ page: its lines are the blocks
     # above); the displayed tags stay `og`'s
     ranked = core._anchored(ranked, p.prompt, keep, p.evs, me=False, quiet=p.quiet)

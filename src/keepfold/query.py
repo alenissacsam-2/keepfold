@@ -182,7 +182,15 @@ _DECIDE_ALL = re.compile(
 # December" lists the assessments dated in December (a Wipro page holds no word "test")
 _ASSESSMENT = re.compile(
     rf"\b(?:tests?|exams?|interviews?|oa|assessments?|quiz(?:zes)?)\b"
-    rf"|{_B}(?:परीक्षा|इंटरव्यू|പരീക്ഷ|ഇന്റർവ്യൂ){_E}",
+    rf"|\b(?:mid-?terms?|finals?|pareeksha|pariksha|imtihan|imtehan)\b"
+    rf"|{_B}(?:परीक्षा|परीक्षाएं|इम्तिहान|इम्तेहान|इंटरव्यू|പരീക്ഷ|ഇന്റർവ്യൂ){_E}",
+    re.IGNORECASE,
+)
+# "when" about such a page (with `_ASSESSMENT`): the question is the date, so the dated assessments
+# lead ("exam kab hai", "my upcoming test date", "परीक्षा कब है", "pareeksha eppozha")
+_WHEN_ASK = re.compile(
+    rf"\b(?:when|upcoming|next|dates?|schedule[d]?)\b"
+    rf"|{_B}(?:kab|eppol|eppozha|epol|ennanu|कब|എപ്പോൾ|എപ്പോഴാ|എന്നാണ്){_E}",
     re.IGNORECASE,
 )
 # a roman word only Hindi or Malayalam has: "the", "main" and "se" are English words too
@@ -219,6 +227,7 @@ class Query(NamedTuple):
     span: tuple[int, int] | None = None
     end: str | None = None  # the range's last day as named, which `hi` cuts at today
     kind: str | None = None  # the kind of page a bare question names ("which test ...")
+    when: bool = False  # asks when such a page is ("exam kab hai"): the dated ones lead
 
     @property
     def between(self) -> tuple[str, str] | None:
@@ -394,4 +403,5 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
         span,
         end,
         "assessment" if cue else None,
+        bool(cue and _WHEN_ASK.search(rest)),
     )
