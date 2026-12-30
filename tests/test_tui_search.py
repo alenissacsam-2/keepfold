@@ -469,3 +469,10 @@ def test_lexical_search_embeds_nothing(built, monkeypatch):
     monkeypatch.setattr(embedder, "embedder_at", boom)
     got = search.find(built, "zebracrossing", lexical=True)
     assert "zebra" in [h.id for h in got.hits]
+
+
+def test_snippet_comes_from_the_body_line_with_the_word_not_the_page_start():
+    body = "# Journal\n" + "\n".join(f"- 09:{i:02d} note number {i}" for i in range(60))
+    body += "\n- 10:00 the zebra crossed"
+    assert search._body_snippet(body, ["zebra"]) == "10:00 the zebra crossed"
+    assert search._body_snippet(body, ["absent"]).startswith("# Journal")

@@ -141,3 +141,16 @@ def test_hub_join_hands_the_server_over_trimmed(shell):
     type_text(shell, "/hub join  me@vps ")
     press(shell, "ENTER")
     assert [a.argv for a in shell.actions] == [["remote", "join", "me@vps"]]
+
+
+def test_the_keys_overlay_never_covers_the_input_box_on_a_short_screen(shell):
+    press(shell, "?")
+    rows = picture(shell, 60, 20).split("\n")
+    assert "ctrl+c" in "\n".join(rows) and "ctrl+k" in "\n".join(rows)
+    input_top = 20 - 5
+    assert rows[input_top].strip() == "\u256d" + "\u2500" * 56 + "\u256e"  # input top edge intact
+
+
+def test_the_footer_keeps_quit_and_help_at_60_columns(shell):
+    footer = picture(shell, 60, 20).split("\n")[-1]
+    assert "ctrl+c quit" in footer and "? keys" in footer

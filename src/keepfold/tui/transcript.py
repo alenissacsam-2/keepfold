@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from keepfold.tui.canvas import AMBER, CREASE, DIM, GREEN, PAPER, VERM, Canvas
+from keepfold.tui.cells import truncate
 from keepfold.tui.widgets import spinner
 
 Segment = tuple
@@ -59,6 +60,8 @@ def draw(canvas: Canvas, entries: list[Entry], top: int, bottom: int, now: float
     first = bottom - len(shown) + 1
     for offset, line in enumerate(shown):
         is_command = bool(line) and line[0][0] == PROMPT
+        if is_command:  # a long echo ends in "..." at the edge instead of being cut
+            line = [line[0], (truncate(line[1][0], canvas.w - 2 - 2 - 2), *line[1][1:])]
         canvas.segs(2 if is_command else 4, first + offset, line)
 
 

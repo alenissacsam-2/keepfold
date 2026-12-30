@@ -348,3 +348,18 @@ def test_a_failed_older_write_does_not_undo_a_newer_choice_that_was_stored(monke
         done(result)
     assert stored()["shell"]["intro"] == "never"
     assert shell.prefs["shell.intro"] == "never"  # what the page shows is what is stored
+
+
+def test_settings_values_and_language_names_follow_the_ui_language(monkeypatch):
+    from keepfold.tui import messages
+    from keepfold.tui.pages.settings import _option
+
+    monkeypatch.setenv("KEEPFOLD_LANG", "hi")
+    messages.reset_language()
+    try:
+        assert _option("shell.intro", "never") == "कभी नहीं"
+        assert _option(prefs.LANGUAGE, "hi").startswith("हिन्दी")  # maybe "(draft)" after
+        assert _option("shell.colour", "16") == "16"
+    finally:
+        monkeypatch.delenv("KEEPFOLD_LANG")
+        messages.reset_language()

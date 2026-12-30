@@ -356,3 +356,13 @@ def test_input_box_cost_is_flat_on_a_long_line():
     for _ in range(20):
         chrome.input_box(canvas, shell, 1, "ph", 0.0)
     assert (time.process_time() - t0) / 20 < 0.02  # was 0.3 s per frame
+
+
+def test_a_long_add_echo_ends_in_an_ellipsis():
+    from keepfold.tui import transcript
+
+    canvas = Canvas(40, 6)
+    transcript.draw(canvas, [transcript.Entry("/add " + "word " * 30)], 0, 5, NOW)
+    rows = ["".join(c[0] for c in line).rstrip() for line in canvas.cells]
+    row = next(r for r in rows if r.strip().startswith("\u203a"))
+    assert row.endswith("\u2026") and cells.text_width(row) <= 40

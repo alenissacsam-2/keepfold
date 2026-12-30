@@ -92,6 +92,17 @@ def _snippet(text: str, words: list[str]) -> str:
     return truncate(pick.strip(), SNIPPET_CHARS)
 
 
+def _body_snippet(body: str, words: list[str]) -> str:
+    """The snippet from the first body line with a query word in it (a long journal page holds
+    one line per capture, so the page start says nothing); the whole body when no line has one."""
+    from keepfold.render import plain
+
+    line = next((x for x in body.splitlines() if any(w in x.lower() for w in words)), "")
+    return _snippet(
+        plain(line.lstrip("-*+ #>"), PREVIEW_CHARS) if line else plain(body, PREVIEW_CHARS), words
+    )
+
+
 def _hit(root: Path, page_id: str, score: float | None, words: list[str]) -> Hit | None:
     """One result with its page read from the store; None for a page the store does not show
     (private, hidden or not stored): it is never listed."""
@@ -111,7 +122,7 @@ def _hit(root: Path, page_id: str, score: float | None, words: list[str]) -> Hit
         row["mtime_ns"],
         row["links"],
         text,
-        _snippet(text, words),
+        _body_snippet(row["body"], words),
     )
 
 

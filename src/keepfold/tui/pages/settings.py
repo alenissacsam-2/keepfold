@@ -26,10 +26,13 @@ def _label(key: str) -> str:
 
 
 def _option(key: str, option: str) -> str:
-    """A language the `@meta` marks as a draft reads "hi (draft)"; every other option is as is."""
+    """An option as shown: translated where the table has a word for it (a value, or a language
+    named in the UI language); a language the `@meta` marks as a draft reads "hi (draft)"."""
+    word = f"settings.lang.{option}" if key == prefs.LANGUAGE else f"settings.value.{option}"
+    shown = say(word) if word in STRINGS else option
     if key == prefs.LANGUAGE and option in prefs.DRAFT_CODES:  # read off the draw loop, by `read`
-        return f"{option} ({say('settings.draft')})"
-    return option
+        return f"{shown} ({say('settings.draft')})"
+    return shown
 
 
 def _about(key: str, value: str) -> str:

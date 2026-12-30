@@ -492,6 +492,8 @@ def _draw_running(
 
 def _draw_done(c: Canvas, lay: Layout, y: int, row: Row, *, t: float, animated: bool) -> None:
     mark, mark_col, detail_col = MARK.get(row.state, MARK[boot_mod.OK])
+    if row.detail == "not_downloaded":  # a hint, not a problem: search works on words
+        mark, mark_col, detail_col = "\u00b7", DIM, DIM
     text = text_cols.truncate(
         intro_text.detail(row.label, row.state, row.detail), WM_W - LABEL_W - 12
     )
