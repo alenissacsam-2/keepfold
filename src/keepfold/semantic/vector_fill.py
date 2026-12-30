@@ -68,6 +68,10 @@ TAIL_BATCH = 8  # chunks per embed call under a budget, so it overshoots by abou
 # the budgets above, as before.
 FILL_LATER = True
 FILL_SAVE_S = 5.0  # seconds between the background fill's saves, so a search sees its rows soon
+# Rows saved at once: a pass saves as it goes whenever this many are unsaved, and one save writes
+# at most this many. A first fill of 1,000,000 pages saved every row in one call (a path map of
+# the whole vault and one dict of every row's manifest) and ran out of memory.
+SAVE_SLICE = 20_000
 QUERY_LRU = 64  # query vectors kept (`query_vector`): recall, visits and the topic hub share one
 
 BATCH = 16  # EMBEDPERF A2: 0.34x the peak memory, 1.27x chunks/s of 64
@@ -406,16 +410,30 @@ def _missing_heads(fill_pass: _Pass) -> list[str]:
 
 
 def _save(fill_pass: _Pass, changes: _Changes) -> None:
-    """Store the changed rows, but not those of a page whose file went while it was embedding
-    (a forget in the meantime): the stat is taken as the batch commits, no epoch kept."""
-    path_of = {i: p for p, i in fill_pass.index._ids.items() if i in changes.changed}
+    """Store the changed rows, `SAVE_SLICE` at a time, but not those of a page whose file went
+    while it was embedding (a forget in the meantime): the stat is taken as the batch commits,
+    no epoch kept."""
+    ids = sorted(changes.changed)  # id order inside a slice, as `vector_cache._save` keeps it
+    for start in range(0, max(len(ids), 1), SAVE_SLICE):  # no rows: one pass for the gone ones
+        gone = changes.gone if start == 0 else []
+        _save_slice(fill_pass, set(ids[start : start + SAVE_SLICE]), gone)
+
+
+def _save_slice(fill_pass: _Pass, part: set[str], gone: list[str]) -> None:
+    """One store write: the rows of `part` (their paths only are looked up) and the `gone` ids."""
+    path_of = {i: p for p, i in fill_pass.index._ids.items() if i in part}
     vector_cache._save(
         fill_pass.conn,
         fill_pass.cache,
-        changes.changed,
-        changes.gone,
+        part,
+        gone,
         lambda i: i not in path_of or os.path.exists(path_of[i]),
     )
+
+
+def _slice_full(fill_pass: _Pass, changes: _Changes) -> bool:
+    """Whether this pass saves and `SAVE_SLICE` rows are unsaved."""
+    return fill_pass.save and len(changes.changed) >= SAVE_SLICE
 
 
 def _due_for_save(fill_pass: _Pass, changes: _Changes) -> bool:
@@ -469,7 +487,9 @@ def _embed_heads(fill_pass: _Pass, todo: list[str], changes: _Changes) -> None:
             done += len(batch)
             if len(todo) >= INDEXING_MIN:
                 _INDEXING[root] = (done, len(todo))
-            if fill_pass.newest and _due_for_save(fill_pass, changes):
+            if _slice_full(fill_pass, changes) or (
+                fill_pass.newest and _due_for_save(fill_pass, changes)
+            ):
                 _save_now(fill_pass, changes)
     finally:
         _INDEXING.pop(root, None)
@@ -536,7 +556,7 @@ def _embed_page_tail(fill_pass: _Pass, changes: _Changes, run: _TailRun, page_id
         changes.changed.add(page_id)
         if fill_pass.progress:
             fill_pass.progress(run.done, run.total)
-        if _due_for_save(fill_pass, changes):
+        if _slice_full(fill_pass, changes) or _due_for_save(fill_pass, changes):
             _save_now(fill_pass, changes)
 
 
