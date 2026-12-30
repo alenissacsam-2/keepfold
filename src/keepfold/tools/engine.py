@@ -333,7 +333,8 @@ class Engine:
         store's gen, so an unchanged vault costs a compare. The pages stay on disk, in the log."""
         key = (id(idx._store), idx._store.gen)
         if self._receipt_memo is None or self._receipt_memo[0] != key:
-            ids = frozenset(i for i in idx._ids.values() if session_model.is_receipt_id(i))
+            rows = idx._store.rows() if idx._ok() else {}  # no Path maps (cold1m)
+            ids = frozenset(i for i in rows if session_model.is_receipt_id(i))
             self._receipt_memo = (key, ids)
         return self._receipt_memo[1]
 
