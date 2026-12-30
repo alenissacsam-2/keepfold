@@ -7343,6 +7343,15 @@
     ],
     "plural": false
   },
+  "It is in Needs you.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "It is removed everywhere Keepfold keeps it. This cannot be undone.": {
     "where": [
       "app"
@@ -17211,6 +17220,16 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Study paths": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/store.ts"
     ],
     "plural": false
   },

@@ -66,7 +66,7 @@ let polling = false;
 
 // The server names the routine lobes in English (dashboard.GROUP_TITLES): worded here, once, as the home comes in.
 const GROUP_WORD: Record<string, string> = {
-  Journal: t('Journal'), 'About you': t('About you'), 'Study sessions': t('Study sessions'), 'Tests and applications': t('Tests and applications'),
+  Journal: t('Journal'), 'About you': t('About you'), 'Study sessions': t('Study sessions'), 'Tests and applications': t('Tests and applications'), 'Study paths': t('Study paths'),
   'Projects, decisions and loops': t('Projects, decisions and loops'), People: t('People'), 'YouTube and NotebookLM': t('YouTube and NotebookLM'),
   'Unsorted chats': t('Unsorted chats'), Browsing: t('Browsing'), Unfiled: t('Unfiled'),
 };

@@ -18,7 +18,8 @@ const filled = (v: any) => ([] as any[]).concat(v).some((x) => x != null && Stri
 type PropRows = { rows: [string, string][]; own: [string, any][]; details: [string, any][] };
 
 export function propRows(p: Page): PropRows {
-  const all = Object.entries((p.props ?? {}) as Record<string, any>).filter(([k, v]) => filled(v) && !SHOWN.test(k));
+  // a path's own slug (`path: photosynthesis-basics`) is an internal key: the sheet heading already names it
+  const all = Object.entries((p.props ?? {}) as Record<string, any>).filter(([k, v]) => filled(v) && !SHOWN.test(k) && !(k === 'path' && p.kind === 'track'));
   const get = (k: string) => all.find(([x]) => x === k)?.[1];
   const status = String(get('status') ?? ''), date = String(get('date') ?? '');
   const rows: [string, string][] = [];

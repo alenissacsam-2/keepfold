@@ -564,9 +564,8 @@ def test_clusters_are_top_hubs_domains_and_unfiled(root):
     assert pages["lc-secret"]["cluster"] == "unfiled"  # its only concept is private
     assert pages["2026-11-12"]["cluster"] == "journal" and pages["profile"]["cluster"] == "you"
     assert pages["s-1"]["cluster"] == "sessions"
-    assert {pages[i]["cluster"] for i in ("acme-oa-2026", "acme-2026", "sprint-test")} == {
-        "placements"
-    }
+    assert {pages[i]["cluster"] for i in ("acme-oa-2026", "acme-2026")} == {"placements"}
+    assert pages["sprint-test"]["cluster"] == "tracks"  # a study path has its own lobe
     assert pages["loose"]["cluster"] == "unfiled" and pages["in-secret"]["cluster"] == "unfiled"
     assert {pages[i]["cluster"] for i in ("keepfold", "call-bob")} == {"projects"}
     assert pages["use-sql"]["cluster"] == "sql"  # a hub wins over the group
@@ -582,6 +581,7 @@ def test_clusters_are_top_hubs_domains_and_unfiled(root):
     assert lobes["unfiled"]["title"] == "Unfiled" and lobes["unfiled"]["kind"] == "unfiled"
     assert lobes["you"] == {"id": "you", "title": "About you", "kind": "group", "count": 1}
     assert lobes["placements"]["title"] == "Tests and applications"
+    assert lobes["tracks"]["title"] == "Study paths"
     assert "my-topic-map" not in lobes
     assert lobes["people"]["kind"] == "topic"
     assert lobes["people-group"] == {

@@ -1451,6 +1451,7 @@
   "Test the newest backup": "ഏറ്റവും പുതിയ ബാക്കപ്പ് പരീക്ഷിക്കുക",
   "Test: {name}": "ടെസ്റ്റ്: {name}",
   "Tests and applications": "ടെസ്റ്റുകളും അപേക്ഷകളും",
+  "Study paths": "പഠന പാതകൾ",
   "That did not work": "അത് ശരിയായില്ല",
   "That folder is inside Windows' temporary folder, which Windows can empty at any time. Pick a folder outside it, such as one in Documents.": "ആ ഫോൾഡർ Windows-ന്റെ താൽക്കാലിക ഫോൾഡറിനുള്ളിലാണ്, Windows-ന് അത് എപ്പോൾ വേണമെങ്കിലും ഒഴിവാക്കാം. അതിന് പുറത്തുള്ള ഒരു ഫോൾഡർ തിരഞ്ഞെടുക്കുക, ഉദാഹരണത്തിന് Documents-ൽ.",
   "That folder is inside the system's temporary folder, which can be emptied at any time. Pick a folder in your home folder instead.": "ആ ഫോൾഡർ സിസ്റ്റത്തിന്റെ താൽക്കാലിക ഫോൾഡറിനുള്ളിലാണ്, അത് എപ്പോൾ വേണമെങ്കിലും ഒഴിവാക്കാം. പകരം നിങ്ങളുടെ ഹോം ഫോൾഡറിലെ ഒരു ഫോൾഡർ തിരഞ്ഞെടുക്കുക.",

@@ -38,6 +38,7 @@ GROUP_TITLES = {
     "you": "About you",
     "sessions": "Study sessions",
     "placements": "Tests and applications",
+    "tracks": "Study paths",
     "projects": "Projects, decisions and loops",
     "people": "People",
     "media": "YouTube and NotebookLM",
@@ -50,7 +51,8 @@ GROUPS = {
     "session": "sessions",  # page kind -> group lobe
     "browse": "browsing",  # private browse pages are never read
     "rollup": "journal",  # generated week, month and year pages: time, like the journal
-    **dict.fromkeys(("assessment", "application", "track"), "placements"),
+    **dict.fromkeys(("assessment", "application"), "placements"),
+    "track": "tracks",
 }
 NO_HUB = {"project": "projects", "decision": "projects", "loop": "projects", "person": "people"}
 MEDIA = {"youtube", "notebooklm"}
