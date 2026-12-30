@@ -25,14 +25,9 @@ def _label(key: str) -> str:
 
 def _option(key: str, option: str) -> str:
     """A language the `@meta` marks as a draft reads "hi (draft)"; every other option is as is."""
-    if key != prefs.LANGUAGE:
-        return option
-    from keepfold import i18n
-
-    draft = any(
-        m["code"] == option and "draft" in (m.get("status") or "") for m in i18n.languages()
-    )
-    return f"{option} ({say('settings.draft')})" if draft else option
+    if key == prefs.LANGUAGE and option in prefs.DRAFT_CODES:  # read off the draw loop, by `read`
+        return f"{option} ({say('settings.draft')})"
+    return option
 
 
 def _about(key: str, value: str) -> str:

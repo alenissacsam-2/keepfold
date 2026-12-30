@@ -282,8 +282,23 @@ def test_reduced_motion_still_works_with_a_daily_intro():
 def test_hindi_and_malayalam_show_as_drafts_in_the_language_options():
     from keepfold.tui.pages.settings import _option
 
+    prefs.read()  # the page's worker: it is what finds the drafts
     assert (
         _option(prefs.LANGUAGE, "hi") == "hi (draft)"
         and _option(prefs.LANGUAGE, "ml") == "ml (draft)"
     )
     assert _option(prefs.LANGUAGE, "en") == "en" and _option("edition", "hi") == "hi"
+
+
+def test_drawing_the_page_never_lists_the_language_files(monkeypatch):
+    """The draw loop touches no disk: the draft marks come from the worker's read."""
+    shell = settings_shell()
+    shell.pref_sel = prefs.KEYS.index(prefs.LANGUAGE)
+
+    def boom():
+        raise AssertionError("the draw loop listed the language files")
+
+    monkeypatch.setattr(i18n, "languages", boom)
+    assert "hi (draft)" in "\n".join(
+        "".join(cell[0] for cell in row) for row in shell.canvas(120, 34, NOW).cells
+    )
