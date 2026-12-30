@@ -18,6 +18,12 @@ from pathlib import Path
 import anyio
 import numpy as np
 import pytest
+from hypothesis import settings
+
+# property tests check results, not speed (the perf marks time things): Hypothesis's 200 ms
+# per-example deadline failed a stopword-phrase test on a box at 99 % CPU
+settings.register_profile("keepfold", deadline=None)
+settings.load_profile("keepfold")
 
 # typer forces colour (ANSI codes inside --help text) under these, GitHub Actions sets the first;
 # tests read plain help, as a terminal user does. Before any test module imports typer
