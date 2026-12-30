@@ -128,7 +128,12 @@ def page(
 LAB = "#shell-story"
 
 
-OPEN = [click("#local-badge"), until("!!document.querySelector('#egress')"), wait(400)]
+OPEN = [
+    click("#local-badge"),
+    until("!!document.querySelector('#egress')"),
+    until("document.activeElement.id === 'egress-close'"),  # Base UI moves focus a frame or more after mount; a loaded machine takes longer than a fixed wait
+    wait(400),
+]
 
 
 ESC = [key("Escape", "Escape", 27), wait(500)]
