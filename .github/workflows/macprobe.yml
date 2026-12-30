@@ -17,5 +17,4 @@ jobs:
       - run: uv sync --locked --extra ann
       - run: |
           for i in 1 2 3; do (yes > /dev/null &) ; done
-          uv run pytest -p no:cacheprovider -q -ra tests/test_macdiag_tmp.py tests/test_web_dash_review.py tests/test_web_egress_dialog.py tests/test_web_ui_regressions_26dec.py || true
-          pkill yes || true
+          uv run pytest -p no:cacheprovider -q -ra tests/test_web_dash_review.py tests/test_web_egress_dialog.py tests/test_web_egress_llm.py tests/test_web_ui_regressions_26dec.py
