@@ -346,9 +346,11 @@ def say(key: str, **values: object) -> str:
     exactly the English `{name}` slots (a translation must not drop or add one).
     """
     text = STRINGS[key]
-    if not _lang:
-        _lang.append(i18n.current())
-    code = _lang[0]
+    try:
+        code = _lang[0]
+    except IndexError:  # first call, or Settings' worker cleared it a moment ago
+        code = i18n.current()
+        _lang.append(code)
     if code != "en":
         got = _table(i18n.DIR / "tui" / f"{code}.json").get(key)
         if got is not None and set(_SLOT.findall(got)) == set(_SLOT.findall(text)):

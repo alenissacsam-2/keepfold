@@ -128,3 +128,18 @@ def test_a_broken_catalogue_falls_back_to_english(language, lang_dir):
 
 def test_english_strings_still_format_with_values():
     assert say("cmd.unknown", name="/x") == "Unknown command /x"
+
+
+def test_say_survives_the_language_being_cleared_between_its_check_and_its_read(
+    language, monkeypatch
+):
+    """Settings clears the cached language on a worker thread while the draw loop calls say():
+    a list that claims to be filled and then is empty must read the language again, not raise."""
+
+    class Cleared(list):
+        def __bool__(self):
+            return True  # what an `if not _lang` check saw just before the clear
+
+    language("hi")
+    monkeypatch.setattr(messages, "_lang", Cleared())
+    assert say("home.morning") == load("hi")["home.morning"]
