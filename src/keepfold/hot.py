@@ -50,6 +50,8 @@ LOG_FALLBACK = 10 * RECENT_MAX  # more than this many changed rows and a query t
 HOT_IDLE_S = 30.0  # the store untouched this long: the scan thread folds a smaller log too
 CAP_BYTES = 300 << 20  # the entries' size on disk; the least recently used go first
 CACHE_BYTES = 256 << 20  # decoded entries kept in memory (they are views of the blobs)
+SEED_WORDS = 512  # the most frequent words an idle store builds entries for before a query asks ...
+SEED_BYTES = CAP_BYTES * 2 // 3  # ... as far as their entries (6 bytes a page) fit this
 F_MAX = 65535  # a weighted count above this does not fit an entry: that word takes FTS5
 MAX_TERMS = 16
 EST_MEMO_MAX = 4096  # words whose page-count estimate `Hot._est_memo` keeps
@@ -459,6 +461,8 @@ class Hot:
         # key -> (its count, gen) when a build found it below the threshold
         self._skip: dict[str, tuple[int, int]] = {}
         self._never: set[str] = set()  # words that cannot be an entry (a count over uint16)
+        self._seeds: list[str] = []  # keys `_plan_seeds` chose, built when no query waits
+        self._seeded = False
         # key -> (df estimate, store gen, epoch it was taken at): a word seen small stays small
         # while its count cannot have grown to the threshold, so no snapshot or vocabulary walk
         self._est_memo: dict[str, tuple[int, int, str]] = {}
@@ -749,6 +753,7 @@ class Hot:
         self._want.clear()
         self._skip.clear()
         self._never.clear()
+        self._seeds, self._seeded = [], False
 
     def _ro(self) -> sqlite3.Connection:
         from keepfold.index_ro import _uri
@@ -1036,10 +1041,39 @@ class Hot:
 
     # ---- the scan thread's step -----------------------------------------------------------------
 
-    def step(self, stop: threading.Event) -> bool:
+    def _plan_seeds(self) -> list[str]:
+        """The keys to build before a query asks, most pages first: the words (as prefixes, as
+        every query's words are) with `hot_df` pages or more and no entry, SEED_WORDS of them
+        at most and as many as SEED_BYTES holds. A first query of a hot word otherwise walks every
+        posting in FTS5 (the IDF) while its entry waits for the thread: ~0.3 s at 200,000 pages,
+        and more with the pages. One walk of the vocabulary, on a connection of its own."""
+        rows = self.store._rows
+        limit = hot_df(len(rows)) if rows is not None else 0
+        if rows is None or len(rows) < limit:
+            return []
+        con = self._ro()
+        try:
+            con.execute("BEGIN")
+            con.execute("CREATE VIRTUAL TABLE temp.seedvocab USING fts5vocab(main, fts, row)")
+            have = {r[0] for r in con.execute("SELECT word FROM hot")}
+            top = con.execute(
+                "SELECT term, doc FROM temp.seedvocab WHERE doc >= ? ORDER BY doc DESC LIMIT ?",
+                (limit, SEED_WORDS),
+            ).fetchall()
+        finally:
+            con.close()
+        keys, room = [], SEED_BYTES
+        for term, doc in top:
+            if (room := room - 6 * doc) < 0:
+                break
+            if (key := key_of(term, True)) not in have and key not in self._never:
+                keys.append(key)
+        return keys
+
+    def step(self, stop: threading.Event, seed: bool = False) -> bool:
         """One unit of background work, between two scans: fold the log in when it is due, else
-        build the entry of one word a query asked for, else note which entries were used. True
-        while more is waiting."""
+        build the entry of one word a query asked for, else (`seed`) of the next most frequent
+        word, else note which entries were used. True while more is waiting."""
         store = self.store
         if (
             store.path is None
@@ -1057,6 +1091,12 @@ class Hot:
             key = next(iter(self._want))
             if self.build(key, stop) != "dl":
                 self._want.pop(key, None)
+            return True
+        if seed and not self._seeded:
+            self._seeds, self._seeded = self._plan_seeds(), True
+        if seed and self._seeds:
+            if self.build(self._seeds[0], stop) != "dl":
+                self._seeds.pop(0)
             return True
         if self._used:
             self.housekeeping()

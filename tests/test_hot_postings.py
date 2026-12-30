@@ -991,3 +991,64 @@ def test_a_word_that_cannot_be_an_entry_asks_for_no_snapshot(env, monkeypatch, c
     n = dict(counted)
     same_as_fts5(e, "word", False)
     assert counted == n
+
+
+# ---- seeds: the frequent words are built before a query asks --------------------------------
+
+
+def built(e: Env) -> set[str]:
+    with e.store.lock:
+        return {r[0] for r in e.store.db.execute("SELECT word FROM hot")}
+
+
+@NUMPY_PATH
+def test_the_idle_step_builds_the_frequent_words_before_a_query_asks(env, monkeypatch, used):
+    monkeypatch.setattr(hot, "settings", lambda: (True, 20))
+    e = env(synthetic())
+    stop = threading.Event()
+    assert not e.hot.step(stop) and built(e) == set()  # a step takes no seed unless it is asked to
+    while e.hot.step(stop, seed=True):
+        pass
+    have = built(e)
+    assert {"common*", "alpha*", "beta*"} <= have
+    assert not any(k.startswith("unique") for k in have)  # under the threshold: no entry
+    assert e.hot._want == {}  # nothing was queued by a query
+    same_as_fts5(e, "common alpha", False)
+    assert used["hit"] and not used["none"]  # the first query already took the numpy path
+    assert e.hot._want == {}
+
+
+@NUMPY_PATH
+def test_a_seed_pass_runs_once_and_skips_the_words_that_have_an_entry(env, monkeypatch):
+    monkeypatch.setattr(hot, "settings", lambda: (True, 20))
+    e = env(synthetic())
+    e.warm("common*")
+    stop = threading.Event()
+    e.hot.step(stop, seed=True)
+    assert "common*" not in e.hot._seeds and e.hot._seeded
+    while e.hot.step(stop, seed=True):
+        pass
+    before = built(e)
+    assert not e.hot.step(stop, seed=True) and built(e) == before and e.hot._seeds == []
+
+
+@NUMPY_PATH
+def test_the_seed_words_and_bytes_are_bounded(env, monkeypatch):
+    monkeypatch.setattr(hot, "settings", lambda: (True, 20))
+    e = env(synthetic())
+    monkeypatch.setattr(hot, "SEED_WORDS", 1)
+    assert len(e.hot._plan_seeds()) == 1
+    monkeypatch.setattr(hot, "SEED_WORDS", 512)
+    monkeypatch.setattr(hot, "SEED_BYTES", 6 * 60 * 2)  # room for two words of 60 pages
+    assert len(e.hot._plan_seeds()) == 2
+
+
+@NUMPY_PATH
+def test_a_cleared_store_plans_its_seeds_again(env, monkeypatch):
+    monkeypatch.setattr(hot, "settings", lambda: (True, 20))
+    e = env(synthetic())
+    e.hot.step(threading.Event(), seed=True)
+    assert e.hot._seeded
+    with e.store.lock, e.store._tx():
+        e.hot.clear()
+    assert not e.hot._seeded and e.hot._seeds == []

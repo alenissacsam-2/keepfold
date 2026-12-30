@@ -261,6 +261,16 @@ def _settle_graph(core) -> float:
     return time.perf_counter() - t
 
 
+def _settle_hot(core, limit_s: float = 1800.0) -> float:
+    """Seconds until the scan thread has built the hot-posting entries of the most frequent words
+    (`Hot.step(seed=True)`: it plans them on its first idle step, then builds one a step), so a
+    find's first hot word is not timed against FTS5's own walk of its postings."""
+    t, hot = time.perf_counter(), core.index._store.hot
+    while time.perf_counter() - t < limit_s and (not hot._seeded or hot._seeds or hot._want):
+        time.sleep(0.5)
+    return time.perf_counter() - t
+
+
 def baseline_run(root: Path, n: int) -> dict:
     """A fresh process, as an MCP server's start on a built vault: the cold start (import +
     open + first find; numpy is already imported by this script), then warm find, prime (no
@@ -275,6 +285,7 @@ def baseline_run(root: Path, n: int) -> dict:
     core.keepfold_find(qs[0])
     out: dict = {"cold_start_s": time.perf_counter() - t}
     out["graph_fill_s"] = _settle_graph(core)
+    out["hot_seed_s"] = _settle_hot(core)
     assert core.keepfold_find(qs[1]).get("hits"), "a mid-frequency query finds pages"
     from keepfold import logwriter
 

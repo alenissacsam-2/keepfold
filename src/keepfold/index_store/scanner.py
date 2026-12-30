@@ -109,7 +109,7 @@ class _ScannerMixin(ScannerHost):
             try:  # the hot postings' step: one build or fold at a time, between scans
                 end, hot_more = time.monotonic() + max(1.0, consts.SCAN_IDLE_X * spent), False
                 callgate.yield_now()
-                while self.hot.step(stop):
+                while self.hot.step(stop, seed=True):
                     callgate.yield_now()  # no lock is held here
                     if hot_more := time.monotonic() >= end:
                         break
