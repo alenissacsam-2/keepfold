@@ -172,6 +172,7 @@ STRINGS = {
     "settings.hint.next": "next value",
     "settings.app.language": "Language",
     "settings.app.language.about": "The language the screens use. Auto follows this computer.",
+    "settings.draft": "draft",
     "settings.app.language.auto": "Follow this computer's language.",
     "settings.edition": "Edition",
     "settings.edition.about": "Which Keepfold you use. It decides which parts are shown.",

@@ -23,6 +23,18 @@ def _label(key: str) -> str:
     return say(f"settings.{key}")
 
 
+def _option(key: str, option: str) -> str:
+    """A language the `@meta` marks as a draft reads "hi (draft)"; every other option is as is."""
+    if key != prefs.LANGUAGE:
+        return option
+    from keepfold import i18n
+
+    draft = any(
+        m["code"] == option and "draft" in (m.get("status") or "") for m in i18n.languages()
+    )
+    return f"{option} ({say('settings.draft')})" if draft else option
+
+
 def _about(key: str, value: str) -> str:
     """What a choice does; '' for one the table has no sentence for (a language code)."""
     text = f"settings.{key}.{value}"
@@ -117,7 +129,7 @@ def _draw_list(canvas: Canvas, shell, grid, width: int) -> None:
         if on:
             canvas.put(grid.x, row, "\u258c", fg=VERM, bg=bg)
         canvas.put(grid.x + 2, row, _label(key), fg=PAPER if on else CREASE, bg=bg, bold=on)
-        value = truncate(shell.prefs[key], width - LABEL_W - 3)
+        value = truncate(_option(key, shell.prefs[key]), width - LABEL_W - 3)
         canvas.put(grid.x + 2 + LABEL_W, row, value, fg=PAPER if on else DIM, bg=bg)
 
 
@@ -132,6 +144,6 @@ def _draw_detail(canvas: Canvas, shell, x: int, grid, width: int) -> None:
         if row > grid.bot:
             break
         canvas.put(x, row, "\u25cf" if on else "\u25cb", fg=VERM if on else DIM, bold=on)
-        canvas.put(x + 2, row, option, fg=PAPER if on else CREASE, bold=on)
+        canvas.put(x + 2, row, _option(key, option), fg=PAPER if on else CREASE, bold=on)
         if step == 2:
             canvas.put(x + 2, row + 1, truncate(_about(key, option), width - 2), fg=DIM)

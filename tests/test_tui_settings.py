@@ -277,3 +277,13 @@ def test_reduced_motion_still_works_with_a_daily_intro():
     assert (
         app.read_settings({"KEEPFOLD_NO_MOTION": "1"}, no_motion=False, today=DAY).motion == "off"
     )
+
+
+def test_hindi_and_malayalam_show_as_drafts_in_the_language_options():
+    from keepfold.tui.pages.settings import _option
+
+    assert (
+        _option(prefs.LANGUAGE, "hi") == "hi (draft)"
+        and _option(prefs.LANGUAGE, "ml") == "ml (draft)"
+    )
+    assert _option(prefs.LANGUAGE, "en") == "en" and _option("edition", "hi") == "hi"

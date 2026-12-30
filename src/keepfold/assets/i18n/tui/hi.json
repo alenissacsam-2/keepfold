@@ -159,6 +159,7 @@
   "settings.hint.next": "अगला विकल्प",
   "settings.app.language": "भाषा",
   "settings.app.language.about": "स्क्रीन की भाषा। ऑटो इस कंप्यूटर की भाषा लेता है।",
+  "settings.draft": "मसौदा",
   "settings.app.language.auto": "इस कंप्यूटर की भाषा लें।",
   "settings.edition": "संस्करण",
   "settings.edition.about": "आप कौन सा Keepfold इस्तेमाल करते हैं। इससे तय होता है कि कौन से हिस्से दिखेंगे।",
