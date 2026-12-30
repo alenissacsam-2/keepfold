@@ -625,6 +625,11 @@ _PRIME_IMPORTS = (
     "keepfold.planner",
     "keepfold.prime_specs",
     "keepfold.prime.matching",
+    "keepfold.query",
+    "keepfold.browse.items",  # its numpy import is the slowest of them
+    "keepfold.ai_apps",  # the toolkit block
+    "keepfold.planner.evsi",
+    "keepfold.semantic.familiarity",
 )
 
 

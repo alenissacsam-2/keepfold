@@ -172,7 +172,12 @@ def index_fields() -> dict[str, dict[str, Any]]:
 
 
 def latin_codes() -> frozenset[str]:
-    """The codes of the packs whose only script is Latin."""
+    """The codes of the packs whose only script is Latin. Cached per folder."""
+    return _latin_codes(DIR)
+
+
+@functools.cache  # the first prime asked 33 times, and each ask read every pack's mtime
+def _latin_codes(folder: Path) -> frozenset[str]:
     return frozenset(c for c in codes() if load(c)["@meta"]["scripts"] == ["Latn"])
 
 
@@ -357,6 +362,11 @@ def _script(code: str, word: str) -> str:
     "beng" for a Bengali-script word of a pack gated in it."""
     if code in beng_codes() and _BENGALI.search(word):
         return "beng"
+    return _main_script(DIR, code)
+
+
+@functools.cache  # one ask per marker word (about 1,000): each `load` is a stat of the pack file
+def _main_script(folder: Path, code: str) -> str:
     return load(code)["@meta"]["scripts"][0].lower()
 
 

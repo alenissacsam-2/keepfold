@@ -43,6 +43,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 - The app opens faster on big notes folders: the home sends each note's opening line, not its whole text, and a note's text comes when you open it.
 - Building search vectors uses about two-thirds less memory and is about a fifth faster.
+- The first `keepfold_prime` after the server starts does about half the work: date rules compile only for a text that holds one of their words, the language packs' Latin list is read once, and the update check's TLS setup waits for its first request. The start-up warm-up also loads the browse, toolkit and query code a prime imports.
 - `keepfold backup --no-private` also drops lines in your own pages that name a private subject.
 - `keepfold forget` counts the files it could not read and reports them, instead of passing over them quietly.
 - A new backup is written, synced and checked before an older one is pruned.

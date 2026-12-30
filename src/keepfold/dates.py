@@ -869,7 +869,7 @@ def _pack(code: str = "") -> tuple[frozenset, tuple]:
     rules, needles = [], set()
 
     def add(pattern: str, f, ws) -> None:
-        rules.append((re.compile(pattern, re.IGNORECASE), f))
+        rules.append((pattern, f))  # compiled by `_pack_rules`, for a text that holds a needle
         needles.update(_needles(ws))
 
     src = PackWords(code)
@@ -890,7 +890,13 @@ def _pack_rules(text: str, pack=None) -> tuple:
     if codes := langpack.engaged(words):
         for code in sorted(codes):
             out += pack(code)[1]
-    return out
+    return tuple((rx(p), f) for p, f in out)  # an English text compiles none of the 200 patterns
+
+
+@functools.cache
+def rx(pattern: str) -> re.Pattern:
+    """A pack rule's pattern, compiled on its first use."""
+    return re.compile(pattern, re.IGNORECASE)
 
 
 # ---- Thai, Burmese, Khmer, Arabic: a month with its year, or in last year ----------------------
