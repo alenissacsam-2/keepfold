@@ -8,6 +8,8 @@
     "Dash You, Ideas, Timeline, Mind Mirror (E8b): the pasted prompt /keepfold about <id> is a command, not shown text; dot dot-{} and mm-bar mm-{} are class names.",
     "Review cards (G19 e6): class and id strings built from a template (board r3-card{}, board rc{}, u{}, p{}, pick-{}-{}) and the button variant secondary are not shown text; reason: class/id.",
     "Dash shell, Home and Library (E7): class names and ids (view-, tab-, h-, num-roll, hrow, hfoot, rdot, library, step-ttl), the tabpanel role, aria-current true, the shell commands /keepfold about and /keepfold mock (commands are never translated), the settings routes, and the mascot states recall and wake are codes, not shown text.",
+    "Element ids built from a template (not shown text): dv-found-{}, dv-found-row-{}, dv-found-e-{} (Devices join rows, their row and error line ids), wg-scope-{} (a setup scope tick id) and pages-{} (a status page row id).",
+    "Job name the server sends that job.ts compares (OWN_ERROR): the Devices page shows that job's error under its own row, so the name is never shown; translating it would break the comparison.",
     "Brand and file names as a prop label (Q1: Ollama, LM Studio, LM Studio server, Keepfold, keepfold-skill.zip) stay as written in every language.",
     "Sentences outside JSX that are not shown text (Q1, --prose): SVG path data, key name lists, the pasted prompts for AI apps (English is the contract), job names the server sends and the page compares, the server's own brain legend (compared, then worded), the palette verb Go to and Switch space (group keys), and the brand names Google Gemini and LM Studio.",
     "Logo (G19): the brand name Keepfold as the mark's label stays as written in every language, and the SVG transform string translate({} {}) scale({}) is geometry, not shown text.",
@@ -51,6 +53,9 @@
   ],
   "src/HistoryRows.tsx": [
     "h-{}-{}"
+  ],
+  "src/job.ts": [
+    "Joining a computer"
   ],
   "src/JobLine.tsx": [
     "idle"
@@ -111,6 +116,7 @@
   ],
   "src/setup/welcome.tsx": [
     "wg-a-{}",
+    "wg-scope-{}",
     "wg-connect-pin",
     "wg-cb-{}",
     "primary",
@@ -130,6 +136,11 @@
     "Syncing your computers",
     "Google Drive",
     "keepfold sync git setup <remote>"
+  ],
+  "src/screens/devices-join.tsx": [
+    "dv-found-{}",
+    "dv-found-row-{}",
+    "dv-found-e-{}"
   ],
   "src/screens/phone.tsx": [
     "off",
@@ -237,7 +248,8 @@
   ],
   "src/screens/status.tsx": [
     "row-{}",
-    "work-{}"
+    "work-{}",
+    "pages-{}"
   ],
   "src/cards.tsx": [
     "secondary"
