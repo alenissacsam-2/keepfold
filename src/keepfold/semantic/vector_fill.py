@@ -426,10 +426,21 @@ def _save(fill_pass: _Pass, changes: _Changes) -> None:
         _save_slice(fill_pass, set(ids[start : start + SAVE_SLICE]), gone)
 
 
+def _stamp(conn: sqlite3.Connection | None) -> tuple | None:
+    """The store's stamp; None with no store or a failing one (`_save` only warns then), so the
+    read-back reads as it did before."""
+    if conn is None:
+        return None
+    try:
+        return vecstore.stamp(conn)
+    except sqlite3.Error:
+        return None
+
+
 def _save_slice(fill_pass: _Pass, part: set[str], gone: list[str]) -> None:
     """One store write: the rows of `part` (their paths only are looked up) and the `gone` ids."""
     path_of = {i: p for p, i in fill_pass.index._ids.items() if i in part}
-    before = vecstore.stamp(fill_pass.conn)
+    before = _stamp(fill_pass.conn)
     vector_cache._save(
         fill_pass.conn,
         fill_pass.cache,
@@ -437,12 +448,14 @@ def _save_slice(fill_pass: _Pass, part: set[str], gone: list[str]) -> None:
         gone,
         lambda i: i not in path_of or os.path.exists(path_of[i]),
     )
-    after = vecstore.stamp(fill_pass.conn)
+    after = _stamp(fill_pass.conn)
     # Only this save moved the store (one put, no delete): the rows it wrote are the ones the
     # copy already holds, so the read-back has nothing to read for them. A second writer in the
     # gap makes the gen jump by two, and the read-back reads every row saved since, as before.
     if (
-        before == fill_pass.store_stamp
+        before is not None
+        and after is not None
+        and before == fill_pass.store_stamp
         and after[0] == before[0]
         and after[2] == before[2]
         and after[1] - before[1] <= 1
