@@ -649,3 +649,26 @@ def test_typed_keys_and_ctrl_c_still_work_around_a_paste():
         shell.handle(key, NOW)
     assert shell.text == "ab cd"
     assert shell.handle("C-C", NOW) == "quit"
+
+
+def test_the_keys_overlay_leaves_the_tab_row_and_the_input_box_whole_at_80_by_24(shown, built):
+    _code, _fake, driver = run_shell(shown, built, [["?"], []], cols=80, rows=24)
+    lines = driver.frames[1].split("\n")
+    assert "esc to close" in driver.frames[1]
+    assert "Home" in lines[1] and "Settings" in lines[1]  # the tab row is not drawn over
+    assert lines[19].startswith(" \u256d\u2500") and lines[19].count("\u256d") == 1  # input top
+
+
+def test_a_page_summary_too_long_for_the_row_ends_in_an_ellipsis():
+    from keepfold.tui import chrome
+
+    c = canvas.Canvas(40, 6)
+    chrome.page_head(
+        c,
+        chrome.Grid(2, 36, 4, 5),
+        "Settings",
+        "7 settings \u00b7 saved in ~/.keepfold/config.yaml",
+        [],
+    )
+    row = screen_text(c).split("\n")[4]
+    assert row.endswith("\u2026") and len(row) <= 38

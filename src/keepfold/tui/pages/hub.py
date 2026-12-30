@@ -161,17 +161,17 @@ class Hub(Page):
 
     def head(self, shell, now: float) -> tuple[str, str]:
         if not shell.joined:
-            return self.label, say("page.hub.none")
+            return self.title(), say("page.hub.none")
         st = state(shell)
         if st.problem:
-            return self.label, say("hub.state.down")
+            return self.title(), say("hub.state.down")
         if not st.samples:
-            return self.label, say(
+            return self.title(), say(
                 "hub.page.joined", who=shell.host, state=say("hub.state.checking")
             )
         last = st.samples[-1]
         word = say("hub.state.down") if last is None else say("hub.state.ok", ms=last)
-        return self.label, say("hub.page.joined", who=shell.host, state=word)
+        return self.title(), say("hub.page.joined", who=shell.host, state=word)
 
     def hints(self, shell) -> list[tuple[str, str]]:
         return [("/hub test", say("hub.hint.test"))] if shell.joined else []

@@ -42,10 +42,10 @@ class Brain(Page):
 
     def head(self, shell, now: float) -> tuple[str, str]:
         if shell.joined:
-            return self.label, say("scope.hub")
+            return self.title(), say("scope.hub")
         facts = shell.brain or {}
         topics = len(facts.get("lobes") or [])
-        return self.label, say("brain.summary", topics=topics, pages=f"{facts.get('pages', 0):,}")
+        return self.title(), say("brain.summary", topics=topics, pages=f"{facts.get('pages', 0):,}")
 
     def hints(self, shell) -> list[tuple[str, str]]:
         return [("\u2190\u2192", say("brain.hint.select")), ("/search", say("brain.hint.find"))]
