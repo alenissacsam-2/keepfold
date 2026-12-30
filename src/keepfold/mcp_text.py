@@ -164,6 +164,7 @@ DESCRIPTIONS = {
     + "|".join(chats.SOURCES)
     + ", chat_id, title, pages[], again?}; touch {ids[]}; chat_turn {chat "
     "(prime's), user (their message, verbatim), gist (your last answer)}; "
+    "skill_use {task, used[] of skill:x|mcp:x|agent:x|slash:x}; "
     "void {event_id, reason} cancels an event. Others: mode "
     "files.",
     "keepfold_patch": "Edit a note (or me/*): append under a heading, set a field "

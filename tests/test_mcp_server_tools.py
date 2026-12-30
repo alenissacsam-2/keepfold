@@ -944,3 +944,10 @@ def test_patch_description_says_what_check_item_takes():
     from keepfold.mcp_text import DESCRIPTIONS
 
     assert "target = the section heading" in DESCRIPTIONS["keepfold_patch"]
+
+
+def test_log_description_teaches_skill_use():
+    """MCPUX row 14: the payload shape is in the description, not only in the error."""
+    from keepfold.mcp_text import DESCRIPTIONS
+
+    assert "skill_use {task, used[]" in DESCRIPTIONS["keepfold_log"]
