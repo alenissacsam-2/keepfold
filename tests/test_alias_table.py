@@ -48,7 +48,7 @@ def test_expanded_appends_the_titles_and_leaves_other_queries_alone(table):
 def test_common_abbreviations_are_expanded_unless_switched_off(table, monkeypatch):
     _, idx = table
     assert "operating system" in alias_table.expanded(idx, "os paging notes")
-    assert "ऑपरेटिंग सिस्टम" in alias_table.expanded(idx, "OS paging")
+    assert "ऑपरेटिंग सिस्टम" in alias_table.expanded(idx, "OS पेजिंग")
     assert alias_table.expanded(idx, "cost of osmosis") == "cost of osmosis"  # whole words only
     monkeypatch.setattr(alias_table, "ABBREVIATIONS_ON", False)
     assert alias_table.expanded(idx, "os paging notes") == "os paging notes"
@@ -194,3 +194,18 @@ def test_a_page_change_works_out_only_that_pages_keys(tmp_path):
     assert alias_table._keys_of.cache_info().misses == built + 1
     assert alias_table.table_of(idx) is t2  # the same generation is not built again
     idx.close()
+
+
+def test_an_indic_expansion_follows_the_language_the_query_is_in(table):
+    _, idx = table
+    en, hi, ml = "operating system", "ऑपरेटिंग सिस्टम", "ഓപ്പറേറ്റിംഗ് സിസ്റ്റം"
+    english = alias_table.expanded(idx, "how does the OS translate a virtual address")
+    assert en in english and hi not in english and ml not in english
+    swahili = alias_table.expanded(idx, "nitaandikaje CV bila uzoefu wa kazi")
+    assert "curriculum vitae resume" in swahili and "रिज्यूमे" not in swahili
+    assert hi in alias_table.expanded(idx, "OS के paging notes")  # Devanagari word
+    assert ml not in alias_table.expanded(idx, "OS के paging notes")
+    assert ml in alias_table.expanded(idx, "OS എന്താണ്")  # Malayalam script
+    assert hi not in alias_table.expanded(idx, "OS എന്താണ്")
+    assert hi in alias_table.expanded(idx, "OS ka paging kya hai")  # two Roman Hindi words
+    assert ml not in alias_table.expanded(idx, "OS ka paging kya hai")

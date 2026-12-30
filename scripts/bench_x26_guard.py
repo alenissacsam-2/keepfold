@@ -34,7 +34,7 @@ ABBR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "loanword" /
 
 
 def expanded(q: str) -> str:
-    extra = [AL[w] for w in re.findall(r"\w+", q.lower()) if w in AL]
+    extra = [alias_table._expansion(w, q) for w in re.findall(r"\w+", q.lower()) if w in AL]
     return " ".join([q, *extra])
 
 

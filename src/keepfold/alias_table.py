@@ -59,6 +59,8 @@ ABBREVIATIONS = {
     "cnn": "convolutional neural network",
     "hr": "human resources",
 }  # students' shorthand and its expansions in English, Hindi and Malayalam (machine-written)
+_DEVANAGARI = re.compile("[\u0900-\u097f]")
+_MALAYALAM = re.compile("[\u0d00-\u0d7f]")
 
 
 def _words(text: str) -> list[str]:
@@ -68,6 +70,27 @@ def _words(text: str) -> list[str]:
 def _script(text: str) -> bool:
     """Does the text hold a letter outside ASCII (Devanagari, Malayalam...)?"""
     return not text.isascii()
+
+
+def _roman_hindi(query: str) -> bool:
+    """Is the query Roman Hindi (two Hindustani function words, `keyword_arm._is_roman`)? Imported
+    at the call: the semantic package imports this file."""
+    from keepfold.semantic.keyword_arm import _is_roman
+
+    return _is_roman(query)
+
+
+def _expansion(abbreviation: str, query: str) -> str:
+    """The English words of `abbreviation`'s expansion, and its Hindi ones only for a query that is
+    in Hindi (Devanagari, or Roman Hindi), its Malayalam ones only for one in Malayalam script:
+    Indic words appended to an English or Swahili query pulled unrelated pages above the gold."""
+    hindi = bool(_DEVANAGARI.search(query)) or _roman_hindi(query)
+    malayalam = bool(_MALAYALAM.search(query))
+    return " ".join(
+        w
+        for w in ABBREVIATIONS[abbreviation].split()
+        if w.isascii() or (hindi and _DEVANAGARI.match(w)) or (malayalam and _MALAYALAM.match(w))
+    )
 
 
 def _key(phrase: str) -> str | None:
@@ -292,8 +315,8 @@ def table_of(index) -> AliasTable:
 
 def expanded(index, query: str) -> str:
     """`query` with the titles its shorthand names appended, then the expansions of the common
-    abbreviations it holds (unchanged when it names none)."""
+    abbreviations it holds, in the languages the query is in (unchanged when it names none)."""
     extra = list(table_of(index).titles_for(query))
     if ABBREVIATIONS_ON:
-        extra += [ABBREVIATIONS[w] for w in dict.fromkeys(_words(query)) if w in ABBREVIATIONS]
+        extra += [_expansion(w, query) for w in dict.fromkeys(_words(query)) if w in ABBREVIATIONS]
     return f"{query} {' '.join(extra)}" if extra else query

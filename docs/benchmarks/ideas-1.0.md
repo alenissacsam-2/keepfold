@@ -537,6 +537,51 @@ expansions, machine-written, not native-checked) appended by `alias_table.expand
 differently, so FOLDS does not move (`alias_table.py` is not in the FOLDS hash). Test:
 `tests/test_alias_table.py`.
 
+**Follow-up, 30 Dec 2026: Indic expansions only for a query in that language.** The "costs nothing on
+the bench" line above was wrong. A paired `bench_search.py --models bge-small --paths` run, v0.22.0
+(`a11ffd410`) against main with the arm on, lost rank on three held-out questions: `h-01` "how does the OS
+translate a virtual address to a physical frame", `h-02` "token bucket to stop users from flooding an API"
+and `h-sw-03` "nitaandikaje CV bila uzoefu wa kazi". The cause was the Hindi and Malayalam words appended to
+English and Swahili queries (and generic words in the expansions such as "programming" and "system"):
+they pulled unrelated pages above the gold. Held-out (217) on main: MRR@10 LB -0.007 and nDCG@10 LB -0.006,
+under the 1.0 gate (no slice LB below -0.005, `SEARCH-SOTA-27DEC.md` section 12). The 10-question slice
+above could not show it: it is a separate set of 10 English questions, and the held-out questions were not read for it.
+
+Change (`alias_table._expansion`): the English words of an expansion are appended for every query; the
+Hindi words only when the query has a Devanagari letter or is Roman Hindi (two Hindustani function words,
+the existing `keyword_arm._is_roman`); the Malayalam words only when it has a Malayalam letter. No new
+detector: the romanised Indian packs of `query_words._roman_engaged` hold no Hindi or Malayalam pack, so
+Roman Malayalam has no detector and gets no Malayalam words (script only). Tests:
+`tests/test_alias_table.py` (English, Swahili, Devanagari, Malayalam script and Roman Hindi queries).
+
+Prereg slice again (`scripts/bench_x26_guard.py`, which now calls the shipped `_expansion`; 10 English
+questions, paired bootstrap 10,000 draws, seed 0):
+
+| Model | nDCG@10 base to AL | 95% bounds | wins / losses / ties | worst English-bearing slice (LB) |
+| --- | --- | --- | --- | --- |
+| bm25 | 0.7985 to 0.9161 (+0.1176) | [-0.033, +0.291] | 3 / 2 / 5 | held-out odd ids, -0.0010 [-0.0031, +0.0000] |
+| bge-small | 0.7085 to 0.9228 (+0.2143) | [+0.014, +0.454] | 4 / 2 / 4 | fit even ids, +0.0003 [-0.0003, +0.0012] |
+
+Both still clear the +0.05 point bar, and 0 of 17 English-bearing slices fall below -0.005. (The English
+questions now get the English words only, so the gain is larger than the +0.060 and +0.180 above.)
+
+Paired bench, v0.22.0 (`a11ffd410`) against this change, `bench_search.py --models bge-small --paths`,
+`bench_compare.py` (paired bootstrap 10,000 draws, seed 0), `keepfold_recall` surface, 95% interval of the
+difference:
+
+| Split (n) | MRR@10 | nDCG@10 | R@5 | R@10 |
+| --- | --- | --- | --- | --- |
+| pooled (687) | 0.695 to 0.696, +0.001 [+0.000, +0.003] | 0.683 to 0.685, +0.001 [-0.000, +0.003] | +0.000 [+0.000, +0.001] | +0.002 [+0.000, +0.005] |
+| held-out (217) | 0.826 to 0.829, +0.002 [+0.000, +0.007] | 0.820 to 0.821, +0.001 [-0.001, +0.005] | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] |
+
+Every lower bound is at or above -0.001, so the -0.005 gate holds (the chat and prime surfaces: held-out
+nDCG@10 +0.002 [+0.000, +0.005] on both). Of the three questions, `h-sw-03` no longer goes down. `h-01`
+(nDCG@10 1.000 to 0.920, MRR@10 unchanged) and `h-02` (0.924 to 0.913) still lose a little: their English
+expansions ("operating system", "application programming interface") add "system" and "programming" to the
+query, and no further rule was tried. The corrected claim: the abbreviation arm gains on abbreviation
+questions and, with the Indic words gated by language, moves no bench slice below the gate. `q-as-10`
+(chat and prime) also goes down against v0.22.0 but holds no abbreviation, so it is not this change.
+
 **Arm Z, Chinese common-word list: vacuous, not shipped.** Z1, Z2 and Z3 give identical nDCG@10 on every
 one of the 177 slices (0.0000 change, bounds [0, 0]), also on `lang zh`. The bar's lines pass literally
 (zh point >= 0, no slice LB under -0.005), but the bench holds no Chinese question where a listed word
