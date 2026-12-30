@@ -299,6 +299,7 @@ def _item(st: Store, r: dict) -> dict:
         "args": r["args"],
         "looks_like": r.get("looks_like", []),
         **({"conflicts": r["conflicts"]} if "conflicts" in r else {}),
+        **({"decisions": r["decisions"]} if "decisions" in r else {}),
     }  # a steward's rows only
 
 

@@ -62,7 +62,7 @@ from keepfold import forget as core_forget
 from keepfold import idmask, receipts, review, seams, taint, undo
 from keepfold.events import EventLog
 from keepfold.vault import Vault, VaultError, scan_secrets
-from keepfold_business import audit, exports, policy, spaces
+from keepfold_business import audit, bearing, exports, policy, spaces
 from keepfold_business import config as cfgmod
 from keepfold_business.policy import Caller, Denied, Principal
 
@@ -347,6 +347,17 @@ def _like(root, view, sid: str, tool: str, args: dict) -> list[str]:
 # ---- the entry points ------------------------------------------------------------------------
 
 
+def _bearing(root, view, sid: str, rec: dict) -> dict:
+    """`{"decisions": [...]}` for a proposal that edits a page, when the team's switch is on (see
+    bearing.py); {} for an add or a team that turned it off, so those replies keep today's shape."""
+    page = _page_of(rec)
+    if page is None or not bearing.enabled(root):
+        return {}
+    if root not in _indexes:
+        _indexes[root] = spaces.Indexes(root)
+    return {"decisions": bearing.for_page(_indexes[root], view, sid, page)}
+
+
 def _file_proposal(vault: Vault, rec: dict, open_: list[dict]) -> None:
     """Write the new proposal `rec` (with its conflict refs) and link the open proposals `open_`
     it clashes with, one write each. Runs under the vault lock."""
@@ -381,6 +392,7 @@ def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
     with seams.acting_as(_caller(view)):
         vault = Vault(path)
         like = _like(root, view, sid, tool, clean)  # an index read, outside the vault lock
+        shown = _bearing(root, view, sid, {"tool": tool, "args": clean})
         target = clean.get("id", "") if tool == "keepfold_patch" else ""
         kind = clean.get("kind", "")
         with vault.lock():  # the snapshot of the open proposals and the refs written from it
@@ -413,7 +425,7 @@ def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
         space=sid,
         meta={"tool": tool, **_meta(found)},
     )
-    return {"id": ev["id"], "status": "queued", "looks_like": like, **_said(found)}
+    return {"id": ev["id"], "status": "queued", "looks_like": like, **shown, **_said(found)}
 
 
 def pending(root, view, sid: str) -> list[dict]:
@@ -426,7 +438,11 @@ def pending(root, view, sid: str) -> list[dict]:
         vault = Vault(path)
         rows = copy.deepcopy(_rows(sid, vault))  # the caller gets these: not the cache's own
         return [
-            {**r, "conflicts": conflicts_for(vault, r, rows) if r.get("conflicts") else []}
+            {
+                **r,
+                "conflicts": conflicts_for(vault, r, rows) if r.get("conflicts") else [],
+                **_bearing(Path(root).resolve(), view, sid, r),
+            }
             for r in rows
         ]
 
