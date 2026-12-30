@@ -46,8 +46,8 @@ results go to stdout and .bench/results/.
 `--dump FILE` also writes the rank dump that guards search ranking: one JSON line per
 question, mode and model, {mode, model, question, ids[:50], scores[:50]}, ids best first (a
 tie by page id), scores unrounded. The search runs go through semantic.recall at limit 50
-(it clamps to 20; hops 1, near, as `run`, so alias and abbreviation expansion applies), each --paths surface through its own list (at most 10; prime has no
-scores).
+(it clamps to 20; hops 1, near, as `run`, so alias and abbreviation expansion applies), each
+--paths surface through its own list (at most 10; prime has no scores).
 `--models fake` is a deterministic hash embedder (no model download), so a rank dump of it can
 be committed: docs/benchmarks/ranks/."""
 
