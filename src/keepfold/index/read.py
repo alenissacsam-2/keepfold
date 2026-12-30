@@ -27,8 +27,6 @@ class _ReadMixin(ReadHost):
         """`id` itself, or the catalog's match for it; `unknown_id` with suggestions when none."""
         if id in self._notes:
             return id
-        if id.startswith("me/") and id[3:] in self._notes:  # prime and keepfold_patch say me/<page>
-            return id[3:]
         kinds = ("domain", "area", "concept")
         try:
             r = self.catalog.resolve(id, kinds)
