@@ -1041,15 +1041,19 @@ class Hot:
 
     # ---- the scan thread's step -----------------------------------------------------------------
 
-    def _plan_seeds(self) -> list[str]:
+    def _plan_seeds(self) -> list[str] | None:
         """The keys to build before a query asks, most pages first: the words (as prefixes, as
         every query's words are) with `hot_df` pages or more and no entry, SEED_WORDS of them
         at most and as many as SEED_BYTES holds. A first query of a hot word otherwise walks every
         posting in FTS5 (the IDF) while its entry waits for the thread: ~0.3 s at 200,000 pages,
-        and more with the pages. One walk of the vocabulary, on a connection of its own."""
+        and more with the pages. One walk of the vocabulary, on a connection of its own. None while
+        the store's rows are not loaded yet (right after a first build): nothing to plan from, so
+        `step` asks again."""
         rows = self.store._rows
-        limit = hot_df(len(rows)) if rows is not None else 0
-        if rows is None or len(rows) < limit:
+        if rows is None:
+            return None
+        limit = hot_df(len(rows))
+        if len(rows) < limit:
             return []
         con = self._ro()
         try:
@@ -1092,8 +1096,8 @@ class Hot:
             if self.build(key, stop) != "dl":
                 self._want.pop(key, None)
             return True
-        if seed and not self._seeded:
-            self._seeds, self._seeded = self._plan_seeds(), True
+        if seed and not self._seeded and (plan := self._plan_seeds()) is not None:
+            self._seeds, self._seeded = plan, True
         if seed and self._seeds:
             if self.build(self._seeds[0], stop) != "dl":
                 self._seeds.pop(0)
