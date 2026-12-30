@@ -12105,7 +12105,7 @@
     ],
     "plural": false
   },
-  "Only while the switch is on, Keepfold asks api.telegram.org for new messages about every 25 seconds. While it is off, nothing is sent.": {
+  "Only while the switch is on, Keepfold asks api.telegram.org for new messages with one request held open up to 25 s, again and again. While it is off, nothing is sent.": {
     "where": [
       "app"
     ],

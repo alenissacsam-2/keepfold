@@ -137,8 +137,8 @@ REGISTRY: tuple[Egress, ...] = (
         "lines you ask for with /ask, the due list, the questions and answers of a review, the "
         "title of a due reminder; the bot's token is in every address, as Telegram requires",
         "only while the phone bot is on (Settings → Phone, or `keepfold bot on`), which it is "
-        "not until you set it up; it asks again about every 25 seconds, and when it is off "
-        "nothing is sent",
+        "not until you set it up; it asks with one request held open up to 25 s, again and "
+        "again, while the bot is on, and when it is off nothing is sent",
         switch="bot.enabled",
     ),
     Egress(

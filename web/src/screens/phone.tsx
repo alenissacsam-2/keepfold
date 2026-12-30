@@ -138,7 +138,7 @@ function Leaves() {
   return (
     <Panel title={t('What leaves your computer')} id="ph-leaves">
       <ul className="pad ph-list">
-        <li>{t('Only while the switch is on, Keepfold asks api.telegram.org for new messages about every 25 seconds. While it is off, nothing is sent.')}</li>
+        <li>{t('Only while the switch is on, Keepfold asks api.telegram.org for new messages with one request held open up to 25 s, again and again. While it is off, nothing is sent.')}</li>
         <li>{t('What you send your bot, and its replies, pass through Telegram: the due list, the questions and answers of a review, the title of a reminder, and the title and first line of each note /ask finds. Telegram can read them; bot chats are not end-to-end encrypted.')}</li>
         <li>{t('Private notes and your browsing are never in a reply. Nothing else in your notes leaves unless you ask for it with /ask.')}</li>
         <li>{t('Only the chat you paired is answered. Anyone else who messages the bot is ignored and counted.')}</li>
