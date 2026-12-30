@@ -408,6 +408,20 @@ def goal_lines(rows: list[dict], hidden: set[str] = frozenset()) -> set[str]:
     }
 
 
+class _Status(dict):
+    """id -> a page's `status`, read from its fields on the first ask: a lazy store decodes a
+    page's fields only then, and a fold asks for a few pages (plans, the ends of an edge), not
+    every one (1M pages: a decode each took ~25 s of a first find)."""
+
+    def __init__(self, notes: Mapping[str, dict]):
+        super().__init__()
+        self._notes = notes
+
+    def __missing__(self, i: str) -> str:
+        got = self[i] = str(self._notes[i]["fields"].get("status") or "")
+        return got
+
+
 class _View(NamedTuple):
     """The pages one `pages` call reads, indexed once: `notes` as the index serves them, each
     page's `kind` and `status`, and `born` (`_days`)."""
@@ -454,9 +468,8 @@ def pages(
     withheld one), `edges`: its (src, dst) links, `rows`: claims.rows, `events`: the log (when
     each page was made, `_days`), `held`: premises', `cites`: the (decision, page) links."""
     out: dict[str, tuple[str, str]] = {}
-    status = {i: str(n["fields"].get("status") or "") for i, n in notes.items()}
     born, stale_on = _days(events)
-    view = _View(notes, {i: n["kind"] for i, n in notes.items()}, status, born)
+    view = _View(notes, {i: n["kind"] for i, n in notes.items()}, _Status(notes), born)
     tests = _flag_stale_decisions(view, edges, stale_on, out)
     _flag_finished_plans(view, tests, out)
     _flag_edited_citations(view, cites, touched(events), out)

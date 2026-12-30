@@ -249,3 +249,21 @@ def test_a_write_between_the_scans_own_steps_is_not_lost(vault, big, monkeypatch
         pass
     core._refresh_index()
     assert [h["id"] for h in core.index.find("quokkaword")] == ["inside"]
+
+
+def test_a_scan_finds_the_edits_without_building_the_path_maps(vault, big):
+    """The first scan of a 1M store held the lock for `files()` (three maps of every page's Path,
+    8 s at 200,000 pages): the scan reads the table's stat by rel instead."""
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    store = core.index._store
+    store.stop_scanner(join=True)  # this test scans by hand
+    page = note(vault.root, "notes/outside.md", "title: Outside\n", "# Outside\n\nzebraword")
+    assert store.scan_outside() == 1
+    page.write_text("---\ntitle: Outside\n---\n# Outside\n\nokapiword and more\n", encoding="utf-8")
+    assert store.scan_outside() == 1
+    page.unlink()
+    assert store.scan_outside() == 1 and store.scan_outside() == 0
+    assert store._id_of_path is None  # nothing above asked for the maps
+    assert core.index._ids  # a reader that does ask still gets them, level with the table
+    assert "outside" not in core.index._notes
