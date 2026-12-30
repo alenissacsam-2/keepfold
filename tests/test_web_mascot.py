@@ -849,7 +849,12 @@ def test_night_rests_a_keep_folds_and_typing_listens(tmp_path, live):
 
     gx = f"[...document.querySelectorAll('{IDLE_FULL}')].map((m) => parseFloat(m.style.getPropertyValue('--gx')))"
     ear = f"getComputedStyle(document.querySelector('{PET} .mascot .lidg')).transform"
-    twitch = f"[...document.querySelectorAll('{IDLE_FULL}')].filter((m) => m.hasAttribute('data-twitch')).length"
+    # data-twitch lasts 240 ms, so a read 60 ms after the space can land after it is gone on a slow runner: count the times it was set instead
+    watch = (
+        "window.__tw = 0; new MutationObserver((rs) => rs.forEach((r) => { if (r.oldValue === null) window.__tw++; })).observe("
+        "document.body, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-twitch'] }); 0"
+    )
+    twitch = "window.__tw"
     out = _story(
         tmp_path,
         _page(live),
@@ -859,7 +864,7 @@ def test_night_rests_a_keep_folds_and_typing_listens(tmp_path, live):
             {"ev": rest},
             {"ev": "document.documentElement.dataset.sky = 'day'; 0"},
             {"ev": KEEP_BUTTON},
-            {"ev": dock},
+            {"ev": dock + "; " + watch},
             {"ev": press},
             {"wait": 100},
             {"ev": MOODS},
@@ -873,7 +878,7 @@ def test_night_rests_a_keep_folds_and_typing_listens(tmp_path, live):
             {"ev": MOODS},
             {"ev": gx},
             {"ev": ear},
-            typed("ab cd", " "),
+            {"ev": "window.__tw = 0; " + typed("ab cd", " ")["ev"]},
             {"wait": 60},
             {"ev": twitch},
             typed("x" * 60, "x"),
