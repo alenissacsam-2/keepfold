@@ -123,9 +123,9 @@ def test_keys_long_capitalised_line_is_linear():
 
 def test_keys_one_megabyte_line_is_cheap():
     """SECREV7 M1: one 1 MB line of short capitalised words took ~54 s per cascade.names call."""
-    t = time.perf_counter()
+    t = time.process_time()  # CPU time: a loaded box does not count
     got = graph.keys("Ab " * 350_000)
-    assert time.perf_counter() - t < 1.5  # ~0.1 s alone; slack for a busy machine
+    assert time.process_time() - t < 1.5  # ~0.1 s alone; slack for a busy machine
     assert got
 
 

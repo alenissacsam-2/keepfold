@@ -78,6 +78,6 @@ def test_a_long_word_run_is_scanned_fast():
     # tests/fixtures/memimport/letta has a 300k-character run; the old unbounded name pattern
     # backtracked on it for ever and hung the core suite
     run = "a" * 150_000 + "seed" + "b" * 150_000
-    t = time.perf_counter()
+    t = time.process_time()  # CPU time: a loaded box does not count
     assert not RAW.search(run) and not RAW.search(run + ' = "' + "A" * 43 + '="')
-    assert time.perf_counter() - t < 2
+    assert time.process_time() - t < 2

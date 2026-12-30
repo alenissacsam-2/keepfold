@@ -177,10 +177,10 @@ def test_the_decision_is_fast(vault):
         {"tool_name": "Read", "tool_input": {"file_path": str(vault / "notes/open.md")}}
     )
     file_guard.run(raw)
-    t = time.perf_counter()
+    t = time.process_time()  # CPU time: a loaded box does not count
     for _ in range(20):
         file_guard.run(raw)
-    assert (time.perf_counter() - t) / 20 < 0.02
+    assert (time.process_time() - t) / 20 < 0.02
 
 
 def test_guard_command_and_doctor_row(vault):

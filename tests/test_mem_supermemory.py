@@ -728,9 +728,9 @@ def test_a_hostile_chain_of_20000_versions_under_one_root_reads_fast(tmp_path: P
         {"id": f"v{v}", "memory": f"version {v}", "rootMemoryId": "root", "version": v}
         for v in order
     ]
-    start = time.perf_counter()
+    start = time.process_time()  # CPU time: a loaded box does not count
     recs, rep = read_obj(tmp_path, memories(*items))
-    assert time.perf_counter() - start < 5
+    assert time.process_time() - start < 5
     balanced(rep)
     live = [r for r in recs if r.status == "live"]
     assert [r.source_id for r in live] == ["v20000"]

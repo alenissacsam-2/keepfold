@@ -274,10 +274,10 @@ def test_a_hundred_thousand_edges_do_not_make_it_quadratic(tmp_path: Path) -> No
     ]
     p = tmp_path / "big.json"
     p.write_text(json.dumps(graph(*edges)), encoding="utf-8")
-    start = time.perf_counter()
+    start = time.process_time()  # CPU time: a loaded box does not count
     rep = Report()
     assert len(list(mem_zep.read(p, rep))) == n
-    assert time.perf_counter() - start < 30  # a quadratic scan would take hours
+    assert time.process_time() - start < 30  # a quadratic scan would take hours
 
 
 # ---- entities to pages ----

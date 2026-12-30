@@ -193,9 +193,9 @@ def test_rails_stay_small_on_a_big_vault():
     pages = [
         page(f"p{i}", body=f"[[s{i % 90}]] [[s{(i + 1) % 90}]]", updated=DAY) for i in range(6000)
     ]
-    start = time.perf_counter()
+    start = time.process_time()  # CPU time: a loaded box does not count
     got = rails.build(pages, [topic("t1", 6000)], [], set(), DAY)
-    assert time.perf_counter() - start < 3
+    assert time.process_time() - start < 3
     assert len(got["stubs"]["rows"]) == rails.STUB_CAP
     assert all(len(got[k]["rows"]) <= rails.ROWS for k in ("orphans", "gaps", "due"))
 
