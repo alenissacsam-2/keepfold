@@ -148,14 +148,17 @@ def test_first_write_opens_ambient_session(root):
     assert list((root / "sessions").glob("*-ambient-*.md"))
 
 
-def test_start_closes_ambient_session(root):
+def test_start_continues_the_ambient_session(root):
+    """ENDSUM: keepfold_start mid-chat adopts the chat's ambient session, it does not close it."""
+
     async def body(call):
         await call("keepfold_log", {"kind": "taught", "payload": {"concept": "two-pointers"}})
         await call("keepfold_start")
 
     run(root, body)
-    ambient = [e for e in events(root) if e["mode"] == "ambient"]
-    assert [e["kind"] for e in ambient] == ["open", "taught", "close"]
+    evs = events(root)
+    assert [e["kind"] for e in evs][:3] == ["open", "taught", "open"]
+    assert len({e["session"] for e in evs}) == 1
 
 
 def test_server_instructions(root):
@@ -907,5 +910,41 @@ def test_add_duplicate_matches_titles_and_aliases_not_bodies(root):
         assert ok["id"] == "binary-search"  # the body mention in talk is no duplicate
         dup = await call("keepfold_add", {"kind": "note", "title": "bisection IDEA"})
         assert dup["error"] == "duplicate_suggested" and dup["did_you_mean"] == ["bs"]
+
+    run(root, body)
+
+
+def test_start_mid_chat_end_counts_the_chats_earlier_work(root):
+    """ENDSUM: writes before keepfold_start belong to the same chat; its end receipt counts them."""
+
+    async def body(call):
+        await call(
+            "keepfold_grade",
+            {
+                "concept": "two-pointers",
+                "question": "q",
+                "learner_answer": "a",
+                "verdict": "correct",
+            },
+        )
+        await call("keepfold_log", {"kind": "taught", "payload": {"concept": "two-pointers"}})
+        started = await call("keepfold_start", {"mode": "learn", "topic": "two pointers"})
+        out = await call("keepfold_end", {"summary": "Studied."})
+        assert out["counts"]["graded"] == 1 and out["counts"]["logged"] == 1
+        assert "nothing changed" not in out["display"] and "1 answers" in out["display"]
+        assert started["session"]
+
+    run(root, body)
+    evs = events(root)
+    assert len({e["session"] for e in evs}) == 1  # one session, one close, one receipt
+    assert [e["kind"] for e in evs].count("close") == 1
+
+
+def test_end_says_nothing_changed_only_when_nothing_was_written(root):
+    async def body(call):
+        await call("keepfold_find", {"query": "pointers"})  # a read opens no session
+        await call("keepfold_start", {"mode": "learn"})
+        out = await call("keepfold_end")
+        assert "nothing changed" in out["display"]
 
     run(root, body)

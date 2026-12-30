@@ -146,9 +146,10 @@ def test_full_prime_closes_only_an_ambient_session(vault, monkeypatch):
     run(vault, body)
     evs = events(vault)
     sids = [e["session"] for e in evs if e["kind"] == "log"]
-    assert sids[0] == sids[1] != sids[2] != sids[3]
+    # keepfold_start mid-chat continues that chat's ambient session (ENDSUM), so sids[2] == sids[3]
+    assert sids[0] == sids[1] != sids[2] == sids[3]
     closes = [e for e in evs if e["kind"] == "close"]
-    assert [e["session"] for e in closes] == [sids[0], sids[2], sids[3]]
+    assert [e["session"] for e in closes] == [sids[0], sids[2]]
     assert closes[0]["summary"] == "auto-closed: new chat"
     assert git(vault, "status", "--porcelain") == ""  # each close committed
 
