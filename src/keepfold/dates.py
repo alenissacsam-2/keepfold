@@ -194,14 +194,21 @@ def _on_day(m, t: date) -> tuple[date, date]:
 # word characters and both scripts' blocks
 _IN = r"\wऀ-ॿഀ-ൿ"
 _B, _E = rf"(?<![{_IN}])", rf"(?![{_IN}])"
-# Hindi "kal" and "parson" name a day back or ahead: ahead only with a future verb or a
-# deadline word in the question, else back (a question about the past is the common one)
+# Hindi/Urdu "kal" and "parson" name a day back or ahead; the tense decides: a future or
+# present marker is ahead, a past marker is back, neither (or both) searches both sides
 _FUTURE = re.compile(
     r"\b(?:hoga|hogi|honge|hoge|karega|karegi|karenge|karunga|karungi|jayega|jaayega|jayegi"
-    r"|jaenge|milega|milegi|milenge|aayega|aayegi|ayega|aaega|dekhunga|dekhenge|padhunga"
+    r"|jaenge|aaunga|aaoge|aaogi|milega|milegi|milenge|aayega|aayegi|ayega|aaega|dekhunga|dekhenge|padhunga"
     r"|padhenge|tomorrow|due|deadline)\b"
     r"|(?<![ऀ-ॿ])(?:होगा|होगी|होंगे|करेगा|करेगी|करेंगे|करूंगा|करूँगा|जाएगा|मिलेगा|मिलेगी"
-    r"|आएगा|देखूंगा|देखेंगे|पढ़ूंगा)(?![ऀ-ॿ])",
+    r"|आएगा|आऊँगा|आऊंगा|आओगे|आओगी|देखूंगा|देखेंगे|पढ़ूंगा)(?![ऀ-ॿ])"
+    r"|(?<![ء-ۿ])(?:ہوگا|ہوگی|ہوں گے|کروں گا|کروں گی)(?![ء-ۿ])",
+    re.IGNORECASE,
+)
+_AHEAD = re.compile(rf"{_B}(?:hai|hain|है|हैं|ہے|ہیں){_E}", re.IGNORECASE)
+_BACK = re.compile(
+    rf"{_B}(?:tha|thi|thin|hua|hui|kiya|gaya|gayi|gaye|dekha|dekhi|padha|padhi|seekha|likha"
+    rf"|था|थी|थीं|हुआ|हुई|किया|गया|गई|गए|देखा|देखी|पढ़ा|पढ़ी|सीखा|लिखा|تھا|تھی|تھے|گیا|گئی|گئے){_E}",
     re.IGNORECASE,
 )
 _IWORDS = {
@@ -347,8 +354,16 @@ def _inum(s: str) -> int:
 
 
 def _kal(n: int):
-    """Hindi "kal" (n=1) and "parson" (n=2): `n` days back, or ahead with a future cue."""
-    return lambda m, t: (t + n * _D,) * 2 if _FUTURE.search(m.string) else (t - n * _D,) * 2
+    """Hindi/Urdu "kal" (n=1) and "parson" (n=2): `n` days ahead, back, or the span of both."""
+
+    def span(m, t: date) -> tuple[date, date]:
+        ahead = bool(_FUTURE.search(m.string) or _AHEAD.search(m.string))
+        back = bool(_BACK.search(m.string))
+        if ahead and not back:
+            return (t + n * _D,) * 2
+        return (t - n * _D,) * 2 if back and not ahead else (t - n * _D, t + n * _D)
+
+    return span
 
 
 def _last_month(m, t: date) -> tuple[date, date]:
@@ -433,10 +448,16 @@ _INDIC = [
     (rf"{_B}({_ANYM})\s+(\d{{1,2}})(?:\s+(\d{{4}}))?{_E}", _imday),
     (rf"{_B}({_PREV}\s+)?({_IWD}){_E}", _iweekday),
     (rf"{_B}(\d{{4}})\s+({_IMON}){_E}", lambda m, t: _month(_MONTHS[_mon(m[2]) - 1], m[1], t)),
-    (rf"{_B}(?:parson|parso|परसों|परसो){_E}", _kal(2)),
+    (rf"{_B}(?:parson|parso|परसों|परसो|پرسوں){_E}", _kal(2)),
     (rf"{_B}(?:mininjaannu|mininjannu|മിനിഞ്ഞാന്ന്){_E}", lambda m, t: (t - 2 * _D,) * 2),
     (rf"{_B}(?:innale|ഇന്നലെ|ഇന്നലത്തെ){_E}", lambda m, t: (t - _D,) * 2),
-    (rf"{_B}(?:kal|कल){_E}", _kal(1)),
+    (
+        # "guzishta kal", "जंदा कल" and the like are the language packs' own words
+        rf"{_B}(?<!گزشتہ )(?<!گذشتہ )(?<!آنے والا )(?<!آئندہ )(?<!guzishta )(?<!aainda )"
+        rf"(?<!जंदा )(?<!औंदे )"
+        rf"(?:kal|कल|کل){_E}",
+        _kal(1),
+    ),
     (rf"{_B}(?:aaj|आज|innu|ഇന്ന്|ഇന്നത്തെ){_E}", lambda m, t: (t, t)),
     (
         rf"{_B}(?:pichh?l[ea]|पिछले|पिछला)\s+(?:{_WEEK}){_E}",
