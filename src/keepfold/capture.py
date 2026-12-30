@@ -15,8 +15,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from keepfold import chats, dates, tags
-from keepfold.i18n import t
 from keepfold.events import local_day
+from keepfold.i18n import t
 
 CAPTURE_MAX = 1000  # quick capture: a line's characters
 URL_ONLY = re.compile(r"https?://\S+", re.IGNORECASE)  # a quick-capture line that is one link
