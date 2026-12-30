@@ -159,6 +159,98 @@
    "vault_mb": 311.882216,
    "machine": "Windows 11 AMD64, AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD, 16 logical CPUs, 24 GB RAM, Python 3.14.0",
    "date": "2026-12-06"
+  },
+  "200,000, 8 GB cap": {
+   "pages": 200000,
+   "cap_gb": 8.0,
+   "write_s": 131.50143460000982,
+   "build": {
+    "index_build_s": 168.02319050001097,
+    "ws_mb": 190.88671875,
+    "private_mb": 660.62890625,
+    "peak_ws_mb": 593.515625,
+    "peak_private_mb": 1067.0625
+   },
+   "run": {
+    "cold_start_s": 11.931715799990343,
+    "graph_fill_s": 555.5630338999908,
+    "find": {
+     "p50_ms": 27.621900007943623,
+     "p95_ms": 148.61094499647152,
+     "n": 30
+    },
+    "prime": {
+     "p50_ms": 288.30780000134837,
+     "p95_ms": 924.583250003343,
+     "n": 30
+    },
+    "prime_back_to_back": {
+     "p50_ms": 318.65954998647794,
+     "p95_ms": 889.4855599966832,
+     "n": 30
+    },
+    "vector_build_s": 107.94890909999958,
+    "chunks": 400011,
+    "recall_vectors": {
+     "p50_ms": 43.85099999490194,
+     "p95_ms": 58.66265000659041,
+     "n": 30
+    },
+    "ws_mb": 2079.0,
+    "private_mb": 1707.73828125,
+    "peak_ws_mb": 2086.14453125,
+    "peak_private_mb": 2330.2734375
+   },
+   "md_mb": 326.969008,
+   "vault_mb": 2126.067861,
+   "machine": "Windows 11 AMD64, AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD, 16 logical CPUs, 24 GB RAM, Python 3.14.11",
+   "date": "2026-12-30"
+  },
+  "1,000,000, 16 GB cap": {
+   "pages": 1000000,
+   "cap_gb": 16.0,
+   "write_s": 551.3636707999976,
+   "build": {
+    "index_build_s": 764.1182306999981,
+    "ws_mb": 230.41796875,
+    "private_mb": 701.74609375,
+    "peak_ws_mb": 2756.09375,
+    "peak_private_mb": 3249.23046875
+   },
+   "run": {
+    "cold_start_s": 56.64970219999668,
+    "graph_fill_s": 2396.3746733000153,
+    "find": {
+     "p50_ms": 151.27234999090433,
+     "p95_ms": 615.6460299913306,
+     "n": 30
+    },
+    "prime": {
+     "p50_ms": 1555.2575000037905,
+     "p95_ms": 4738.043774985999,
+     "n": 30
+    },
+    "prime_back_to_back": {
+     "p50_ms": 1605.8690999925602,
+     "p95_ms": 4683.604975003982,
+     "n": 30
+    },
+    "vector_build_s": 862.1176596999867,
+    "chunks": 2000011,
+    "recall_vectors": {
+     "p50_ms": 241.7979000019841,
+     "p95_ms": 327.56104500149377,
+     "n": 30
+    },
+    "ws_mb": 8724.5546875,
+    "private_mb": 5627.91796875,
+    "peak_ws_mb": 9331.65625,
+    "peak_private_mb": 9201.53515625
+   },
+   "md_mb": 1636.569008,
+   "vault_mb": 10622.893218,
+   "machine": "Windows 11 AMD64, AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD, 16 logical CPUs, 24 GB RAM, Python 3.14.11",
+   "date": "2026-12-30"
   }
  }
 }
