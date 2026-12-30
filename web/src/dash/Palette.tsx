@@ -80,7 +80,7 @@ function build(home: Home, q: string, sections: Section[], theme: { day: boolean
         const p = x.h.p, lobe = p.cluster ? lobes.get(p.cluster) : undefined;
         return {
           value: 'page:' + p.id, page: true, title: String(p.title ?? p.id), sub: String(p.summary || snippet(x)), words: x.words, icon: FileText, run: () => readerBus.open(p.id, palette.get().from),
-          right: (<><span className="pal-kind">{kindWord(String(p.kind))}</span>{lobe && <Pill className="pal-chip">{lobe}</Pill>}</>),
+          right: (<><span className="pal-kind">{kindWord(String(p.kind))}</span>{lobe && lobe !== kindWord(String(p.kind)) && <Pill className="pal-chip">{lobe}</Pill>}</>),
         };
       }),
     });

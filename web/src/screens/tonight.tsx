@@ -308,7 +308,7 @@ function Tonight({ d }: { d: any }) {
       <Tile as="section" className="wu-wait" aria-labelledby="wu-five-h">
         <div className="wu-head"><h2 id="wu-five-h" className="t-title">{t('Today’s 5')}</h2></div>
         <QueueView items={items} compact heading={t('Waiting for you')} empty={about > 0
-          ? <p className="wu-clear">{tn(about, 'One thing needs you.', '{n} things need you.')} {t('They are in Needs you.')}</p>
+          ? <p className="wu-clear">{tn(about, 'One thing needs you.', '{n} things need you.')} {about === 1 ? t('It is in Needs you.') : t('They are in Needs you.')}</p>
           : tidy > 0
             ? <p className="wu-clear"><span className="wu-em">{t('Nothing about you needs you today.')}</span> {tn(tidy, 'One tidy-up suggestion is waiting in Needs you.', '{n} tidy-up suggestions are waiting in Needs you.')}</p>
             : <p className="wu-clear"><span className="wu-em">{t('Done for today')}.</span> {t('Nothing else needs you. Keepfold saves and tidies the rest itself.')}</p>} />
