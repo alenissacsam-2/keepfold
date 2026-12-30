@@ -9,7 +9,7 @@ import pytest
 from conftest import FakeEmbed
 from mcp import Client
 
-from keepfold import dates, events, implicit, mcp_server, semantic
+from keepfold import dates, events, implicit, langpack, mcp_server, reldates, semantic
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -56,3 +56,83 @@ def test_the_handshake_starts_the_warm_up_once_behind_the_same_switch(root, monk
 
     anyio.run(main)
     assert sorted(started) == (["model", "prime"] if warm else [])
+
+
+def test_the_warm_up_imports_what_the_first_prime_imports():
+    """A module the first prime imports and this tuple lacks costs that prime its import (numpy
+    through browse.items is 0.3-0.7 s);."""
+    for name in ("keepfold.query", "keepfold.browse.items", "keepfold.ai_apps"):
+        assert name in mcp_server._PRIME_IMPORTS
+
+
+def test_an_english_text_compiles_none_of_the_pack_rules():
+    dates.rx.cache_clear()
+    assert dates._pack_rules("what do i know about binary search") == ()
+    assert dates.rx.cache_info().misses == 0
+    assert dates._pack_rules(
+        min(dates._pack()[0])
+    )  # a word of a script pack: its rules compile now
+    assert dates.rx.cache_info().misses > 0
+
+
+def test_every_shipped_pack_rule_still_compiles():
+    """The rules compile on first use now, so a bad pattern in a pack shows here, not in a prime."""
+    for code in ("", *langpack.latin_codes()):
+        for pattern, _ in (*dates._pack(code)[1], *reldates._pack(code)[1]):
+            dates.rx(pattern)
+
+
+def test_latin_codes_reads_the_packs_once(monkeypatch):
+    reads = []
+    real = langpack.load
+    monkeypatch.setattr(langpack, "load", lambda code: reads.append(code) or real(code))
+    langpack._latin_codes.cache_clear()
+    for _ in range(3):
+        langpack.latin_codes()
+    assert len(reads) == len(langpack.codes())
+
+
+_FIRST_PRIME = """
+import sys, time, anyio
+from pathlib import Path
+from mcp import Client
+from keepfold import mcp_server
+from keepfold.vault import Vault
+mcp_server.WARM_EMBEDDER = False  # the whole first-call cost, none of it hidden by the warm-up
+server = mcp_server.build_server(Vault(Path(sys.argv[1])))
+async def main():
+    async with Client(server) as c:
+        await c.list_tools()
+        t = time.process_time()
+        prompt = "Hi, I'm starting exam prep. Test on 2027-01-20."
+        await c.call_tool("keepfold_prime", {"prompt": prompt})
+        print(time.process_time() - t)
+anyio.run(main)
+"""
+
+
+@pytest.mark.perf
+def test_the_first_prime_of_a_fresh_process_in_cpu_seconds(root, home, capsys):
+    """CPU, not wall: wall doubles with the other workers on the PC. In-memory server, warm-up off,
+    a tiny vault, every import compiled, 30 Dec: 1.0-1.5 s before the lazy pack rules, the cached
+    Latin-pack lists and the lazy update opener, 0.7-0.95 s after."""
+    import os
+    import subprocess
+
+    env = {**os.environ, "KEEPFOLD_NO_BRAIN": "1"}
+    runs = sorted(
+        float(
+            subprocess.run(
+                [sys.executable, "-c", _FIRST_PRIME, str(root)],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=120,
+            ).stdout.split()[-1]
+        )
+        for _ in range(3)
+    )
+    with capsys.disabled():
+        print(f"\nfirst prime of a fresh process, CPU s: {runs}")
+    assert runs[1] < 1.0

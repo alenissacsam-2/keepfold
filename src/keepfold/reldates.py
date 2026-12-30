@@ -123,7 +123,7 @@ def _pack(code: str = "") -> tuple[frozenset, tuple]:
     rules, needles = [], set()
 
     def add(pattern: str, f, ws) -> None:
-        rules.append((re.compile(pattern, re.IGNORECASE), f))
+        rules.append((pattern, f))  # compiled by `dates._pack_rules`
         needles.update(dates._needles(ws))
 
     for key, n in (

@@ -16,6 +16,7 @@ The frozen Mac and Linux app downloads only on the Update now click (`download_a
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import json
 import os
@@ -82,7 +83,13 @@ def _https_opener():
     return o.open
 
 
-_opener = _https_opener()
+@functools.cache  # built on the first request: the TLS context reads the OS cert store (0.1-0.4 s)
+def _default_opener():
+    return _https_opener()
+
+
+def _opener(*args, **kwargs):
+    return _default_opener()(*args, **kwargs)
 
 
 def parse_version(tag) -> tuple[int, ...]:
