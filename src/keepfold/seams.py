@@ -32,7 +32,7 @@ GROUP = "keepfold.business"
 MARKER = ".keepfold/business.json"
 RESTAT_S = 5.0  # how long a vault's marked or unmarked state is trusted before a new stat
 DENIED = (
-    "This vault belongs to a Keepfold Business team and is not open to this caller. "
+    "This vault belongs to a Keepfold Teams server and is not open to this caller. "
     "Open it through the team server, or run `keepfold vault release <path>` to make it "
     "a plain vault again."
 )

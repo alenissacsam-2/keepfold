@@ -258,7 +258,7 @@ def test_sealed_errors(root, tmp_path, monkeypatch):
     only_kms.write_bytes(seal.seal_bytes(b"x", [_KmsRecipient()]))
     monkeypatch.setattr(bk, "entry_points", lambda group: [])  # core alone: no Business adapters
     e = _code(backup.restore, only_kms, tmp_path / "d")
-    assert e.code == "sealed_kms" and "Keepfold Business" in str(e)
+    assert e.code == "sealed_kms" and "Keepfold Teams" in str(e)
     texts.append(str(e))
 
     _device(monkeypatch, tmp_path / "other")

@@ -1,6 +1,6 @@
 # Run the team server on Kubernetes (Helm)
 
-This chart runs one Keepfold Business team server. Read [TEAM.md](TEAM.md) first for what the server is. The chart lives in `deploy/helm/keepfold-business/`. The image is built from `deploy/docker/Dockerfile`.
+This chart runs one Keepfold Teams server. Read [TEAM.md](TEAM.md) first for what the server is. The chart lives in `deploy/helm/keepfold-business/`. The image is built from `deploy/docker/Dockerfile`.
 
 ## What the chart makes
 

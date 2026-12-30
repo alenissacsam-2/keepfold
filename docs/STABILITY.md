@@ -41,7 +41,7 @@ Keepfold finds its block by those lines when it updates or removes it. To remove
 
 ## What plugins can rely on: the seams
 
-An add-on such as the Business edition (`keepfold-business`, a separate package) plugs into Keepfold through one small module, `src/keepfold/seams.py`. The core never imports an add-on. This is the one part of the Python code that is promised, and only the parts named here. Every other import stays not promised.
+An add-on such as Keepfold Teams (`keepfold-business`, a separate package) plugs into Keepfold through one small module, `src/keepfold/seams.py`. The core never imports an add-on. This is the one part of the Python code that is promised, and only the parts named here. Every other import stays not promised.
 
 **The version.** `seams.API` is the number of this interface, today 1. A filter built for another number is refused, and a team vault that has no working filter serves nothing, so a mismatch denies; it never serves a vault unfiltered. Within 1.x, API 1 only adds, as the rest of this page does. A change that breaks it needs a new number and follows the deprecation rule below.
 

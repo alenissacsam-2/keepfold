@@ -28,7 +28,7 @@ export const META: Record<SectionId, Meta> = {
   routines: { title: t('Routines'), icon: CalendarClock, lede: t('Jobs Keepfold does for you on a schedule. Switch one off, or run it once to see it work.') },
   devices: { title: t('Devices'), icon: Laptop, lede: t('Computers that share your notes through a sync folder. A short code adds a new one.') },
   phone: { title: t('Phone'), icon: Smartphone, lede: t('Capture, check what is due and do your daily review from Telegram on your phone. Off until you switch it on.') },
-  business: { title: t('Business'), icon: Building2, lede: t('Run a team server, join one, or stay on your own for now.') },
+  business: { title: t('Keepfold Teams'), icon: Building2, lede: t('Run a team server, join one, or stay on your own for now.') },
 };
 
 // A page of the app is a section body, or the Vault & Settings index. Sub-pages live at #settings/<id>; the bare ids

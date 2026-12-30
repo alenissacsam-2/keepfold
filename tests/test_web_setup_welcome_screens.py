@@ -229,7 +229,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
             ev(eds),
             ev("document.querySelector('#wg-ed-help').textContent"),
             act(
-                "[...document.querySelectorAll('#wg-ed [role=radio]')].find((r) => r.querySelector('.wg-ed-name').textContent === 'My own life and work').click(); 0"
+                "[...document.querySelectorAll('#wg-ed [role=radio]')].find((r) => r.querySelector('.wg-ed-name').textContent === 'Keepfold Personal').click(); 0"
             ),
             wait(200),
             ev(eds),
@@ -255,7 +255,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
     )
     clean(out)
     v = out["v"]
-    editions = ["Keepfold Tutor", "My own life and work", "My team or company"]
+    editions = ["Keepfold Tutor", "Keepfold Personal", "Keepfold Teams"]
     picks = [
         "I’m a student",
         "Learning something new",
@@ -291,14 +291,14 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
     ) == sorted(["I’m a student", "Working on something", "I have goals to reach"])
     assert v[8] == [
         ["Keepfold Tutor", "true"],
-        ["My own life and work", "false"],
-        ["My team or company", "false"],
+        ["Keepfold Personal", "false"],
+        ["Keepfold Teams", "false"],
     ]  # studying picks map to Studying
     assert v[9] == "You can switch any time in About you."
     assert v[10] == [
         ["Keepfold Tutor", "false"],
-        ["My own life and work", "true"],
-        ["My team or company", "false"],
+        ["Keepfold Personal", "true"],
+        ["Keepfold Teams", "false"],
     ]  # the user's own answer wins
     assert (
         v[11]

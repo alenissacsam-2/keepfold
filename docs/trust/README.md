@@ -19,7 +19,7 @@ Keepfold has no SOC 2 report and no ISO 27001 certificate. No auditor has assess
 
 - Keepfold keeps your notes in plain Markdown and JSONL files in a folder on your own computer. It has no account and no telemetry. [claim: docs/PRIVACY.md::Local first]
 - Every place the code can reach the network is listed in one registry, and a test fails when a module reaches the network without an entry. [claim: src/keepfold/egress.py::REGISTRY; tests/test_egress.py]
-- The team server of the Business edition blocks connections outside the private network by default. [claim: ee/keepfold_business/src/keepfold_business/config.py::zero_egress]
+- The team server of Keepfold Teams blocks connections outside the private network by default. [claim: ee/keepfold_business/src/keepfold_business/config.py::zero_egress]
 - Keepfold does not encrypt the live vault or the live team root. It relies on the disk encryption of your operating system, and the team server refuses to start on a disk it cannot show is encrypted. [claim: docs/TEAM.md::Disk encryption by Keepfold itself; ee/keepfold_business/src/keepfold_business/root.py::disk_problem]
 - Backups and exports are sealed with the age format once you have set up a recovery key (`keepfold backup setup`, or `keepfold business backup-setup` on the team server). Before that (or with `--plain` on the team server), a backup is a plain zip. Downloads of a team export, and the `--out` copy, are plain zips. The team keyring can also be wrapped by a key service you run. [claim: src/keepfold/backup/sealed_files.py::_sealing; docs/TEAM.md::Backups of the team root are sealed once you set up a recovery key; docs/TEAM.md::The downloads are plain; ee/keepfold_business/src/keepfold_business/kms.py::Azure]
 - A backup can be restored (`keepfold restore`, `keepfold business restore`). Restoring a team root on a new machine does not put the recovery key into that machine's credential store, and no command does that yet. [claim: ee/keepfold_business/src/keepfold_business/rootbackup.py::restore_root; docs/TEAM.md::Restoring on a new machine]
@@ -29,7 +29,7 @@ Keepfold has no SOC 2 report and no ISO 27001 certificate. No auditor has assess
 
 ## Licence boundary
 
-The core is MIT licensed. The Business edition under `ee/` has its own licence file. [claim: LICENSE; ee/keepfold_business/LICENSE]
+The core is MIT licensed. Keepfold Teams under `ee/` has its own licence file. [claim: LICENSE; ee/keepfold_business/LICENSE]
 
 ## Related documents
 

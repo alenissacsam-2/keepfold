@@ -183,7 +183,7 @@ function Edition() {
   return (
     <Panel title={t('Edition')} id="edition">
       <SettingsRow label={e[1]} detail={sub}
-        actions={<><PageLink to="about" variant="quiet">{t('Change in About you')}</PageLink>{ed === 'business' && <Button onClick={() => show('business', true)}>{t('Business screen')}</Button>}</>} />
+        actions={<><PageLink to="about" variant="quiet">{t('Change in About you')}</PageLink>{ed === 'business' && <Button onClick={() => show('business', true)}>{t('Open Keepfold Teams')}</Button>}</>} />
     </Panel>
   );
 }

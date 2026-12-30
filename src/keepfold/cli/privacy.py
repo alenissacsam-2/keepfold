@@ -312,9 +312,9 @@ vault_app = typer.Typer(no_args_is_help=True, help="A vault as a whole (a team v
 @vault_app.command("release")
 @cli_command
 def vault_release(path: Path) -> None:
-    """Turn a Keepfold Business team vault back into a plain vault.
+    """Turn a Keepfold Teams vault back into a plain vault.
 
-    Needs no business package or key. You type the path again to confirm."""
+    Needs no Keepfold Teams package or key. You type the path again to confirm."""
     from keepfold import seams
     from keepfold.vault import VaultError
 

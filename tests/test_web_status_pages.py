@@ -325,7 +325,7 @@ SPACES = [
     [
         (
             {"installed": False},
-            "No spaces yet. Install the business package, then set up the team server to make the first one.",
+            "No spaces yet. Install the keepfold-business package, then set up the team server to make the first one.",
         ),
         (
             {"choice": "server"},

@@ -206,7 +206,7 @@ def check_business(
             check_fde(backup.folder(root), "backups", strict=strict, runner=runner, system=system)
         )
     if strict:
-        name = "Business package"
+        name = "Keepfold Teams package"
         found = entry_points(group="keepfold.business", name="filter")
         loads = False
         for ep in found:
@@ -221,7 +221,8 @@ def check_business(
             else (
                 "FAIL",
                 name,
-                f"{root} is a business vault with no business package: nothing in it can be read",
+                f"{root} is a Keepfold Teams vault with no Keepfold Teams package: "
+                "nothing in it can be read",
                 "Install keepfold-business, or release the vault with "
                 "`keepfold vault release <path>`",
             )

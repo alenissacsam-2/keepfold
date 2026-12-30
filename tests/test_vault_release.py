@@ -97,4 +97,4 @@ def test_doctor_shows_the_business_rows(marked, monkeypatch):
     monkeypatch.setattr("importlib.metadata.entry_points", lambda **kw: [])  # no business package
     r = CliRunner().invoke(app, ["doctor", "--vault", str(marked)])
     assert "PASS  Disk encryption (vault): Test: test disk" in r.output
-    assert "FAIL  Business package:" in r.output and "keepfold vault release" in r.output
+    assert "FAIL  Keepfold Teams package:" in r.output and "keepfold vault release" in r.output

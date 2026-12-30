@@ -54,7 +54,7 @@ function Parts() {
     <div className="story" id="parts">
       <Steps id="st-bar" name={t('Story progress')} done={done} total={5} label={t('{n} of 5 done', { n: done })} />
       <Button id="st-step" onClick={() => setDone((d) => Math.min(5, d + 1))}>{t('One more step')}</Button>
-      <Choices id="st-ed" kind="one" label={t('Edition')} value={ed} onChange={setEd} options={[{ value: 'student', label: t('Keepfold Tutor') }, { value: 'personal', label: t('My own life and work') }, { value: 'business', label: t('My team or company') }]} />
+      <Choices id="st-ed" kind="one" label={t('Edition')} value={ed} onChange={setEd} options={[{ value: 'student', label: t('Keepfold Tutor') }, { value: 'personal', label: t('Keepfold Personal') }, { value: 'business', label: t('Keepfold Teams') }]} />
       <Choices id="st-picks" kind="many" label={t('Picks')} value={picks} onToggle={(v, on) => setPicks((p) => (on ? [...p, v] : p.filter((x) => x !== v)))} options={[{ value: 'Exams', label: t('Exams') }, { value: 'Coding', label: t('Coding') }, { value: 'Writing', label: t('Writing') }]} />
       <Pre text={'uv tool run keepfold mcp --vault C:\\Users\\x\\Notes <img src=x onerror=alert(1)>'} />
       <Button id="st-sheet" onClick={() => setOpen(true)}>{t('Open a sheet')}</Button>

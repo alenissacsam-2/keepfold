@@ -1,4 +1,4 @@
-# Keepfold Business team server. Build from the repository root:
+# Keepfold Teams server. Build from the repository root:
 #   docker build -f deploy/docker/Dockerfile -t keepfold-business:0.22.0 .
 # No secret is baked in. The KMS credential and all data arrive at run time (see docs/HELM.md).
 #

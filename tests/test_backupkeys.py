@@ -517,7 +517,7 @@ def test_kms_needs_business():
     with mock.patch.object(bk, "entry_points", return_value=[]):
         e = code(bk.kms, "aws")
     assert e.code == "sealed_kms"
-    assert str(e) == "This backup needs Keepfold Business to reach its key service."
+    assert str(e) == "This backup needs Keepfold Teams to reach its key service."
 
 
 def test_kms_fake_adapter_round_trip(made):

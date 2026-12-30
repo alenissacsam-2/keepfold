@@ -100,6 +100,16 @@
   "note": "never translated: the student edition's name"
  },
  {
+  "en": "Keepfold Personal",
+  "keep": true,
+  "note": "never translated: the personal edition's name"
+ },
+ {
+  "en": "Keepfold Teams",
+  "keep": true,
+  "note": "never translated: the team edition's name (Teams and Enterprise plans)"
+ },
+ {
   "en": "keepfold app",
   "keep": true,
   "note": "never translated"

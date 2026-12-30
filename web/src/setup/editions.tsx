@@ -10,7 +10,7 @@ const LINES: Record<string, string[]> = {
     t('Every AI app you connect can teach: ask it to teach you or to clarify, or just talk'),
     t('Picks your next question from what is due'),
     t('Reviews, quizzes and study plans that follow your exams'),
-    t('Plus everything in My own life and work'),
+    t('Plus everything in Keepfold Personal'),
   ],
   personal: [
     t('One memory that every AI app reads and adds to'),
@@ -25,7 +25,7 @@ const LINES: Record<string, string[]> = {
   ],
 };
 // the card shows one short line; its whole description (the lead and the bullets) is read out with the card (a hidden span: aria-describedby still reads it)
-const SHORT: Record<string, string> = { student: t('Quizzes, reviews and study plans'), personal: t('One brain every AI app plugs into.'), business: t('Set up in Settings, under Business.') };
+const SHORT: Record<string, string> = { student: t('Quizzes, reviews and study plans'), personal: t('One brain every AI app plugs into.'), business: t('Set up in Settings, under Keepfold Teams.') };
 const LEAD: Record<string, string> = Object.fromEntries(EDITIONS.map(([id,, what]) => [id, what]));
 // one hidden span per sentence (no joined string, so no language's full stop is hard-coded); aria-describedby lists their ids
 const LINES_OF = (id: string) => [LEAD[id], ...LINES[id]];

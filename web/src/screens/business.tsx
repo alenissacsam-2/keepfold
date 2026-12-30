@@ -19,7 +19,7 @@ const ACCESS = { owner: [KeyRound, t('Owner')], write: [Pencil, t('Can edit')], 
 // the spaces of the team: a badge for the access you have and the counts; an empty row says what to do next
 function Spaces({ d }: { d: Data }) {
   const list = d.spaces ?? [];
-  const none = !d.installed ? t('No spaces yet. Install the business package, then set up the team server to make the first one.')
+  const none = !d.installed ? t('No spaces yet. Install the keepfold-business package, then set up the team server to make the first one.')
     : d.choice === 'joined' ? t('No spaces are shared with you yet. Ask the team’s admin to add you to one.')
       : d.choice === 'server' ? t('No spaces yet. Open the team page with the admin link the setup showed, and create the first space there.')
         : t('No spaces yet. Set up the team server or join a team, and its spaces show here.');

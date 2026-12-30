@@ -619,8 +619,8 @@ def test_chips_one_is_a_radio_group_many_are_pressed_buttons_and_the_two_never_m
         "radiogroup",
         [
             ["Keepfold Tutor", "true"],
-            ["My own life and work", "false"],
-            ["My team or company", "false"],
+            ["Keepfold Personal", "false"],
+            ["Keepfold Teams", "false"],
         ],
         "group",
         [["Exams", "false"], ["Coding", "false"], ["Writing", "false"]],
@@ -629,8 +629,8 @@ def test_chips_one_is_a_radio_group_many_are_pressed_buttons_and_the_two_never_m
         "radiogroup",
         [
             ["Keepfold Tutor", "false"],
-            ["My own life and work", "true"],
-            ["My team or company", "false"],
+            ["Keepfold Personal", "true"],
+            ["Keepfold Teams", "false"],
         ],
         "group",
         [["Exams", "true"], ["Coding", "false"], ["Writing", "true"]],

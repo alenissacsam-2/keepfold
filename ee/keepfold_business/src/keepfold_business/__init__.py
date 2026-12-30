@@ -1,4 +1,4 @@
-"""Keepfold Business: the team server (Keepfold Business License). The MIT core never imports it."""
+"""Keepfold Teams (package keepfold-business): the team server. The MIT core never imports it."""
 
 from importlib.metadata import PackageNotFoundError, version
 
