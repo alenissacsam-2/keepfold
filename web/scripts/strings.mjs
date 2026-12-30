@@ -6,7 +6,7 @@
 //   npm run strings -- --strict          the same list; exit 1 when it is not empty
 //   npm run strings -- --rename "old" "new"   rename a key in every language file (a typo fix that keeps the meaning)
 // Test hooks: --src DIR (default web/src), --out FILE, --lang-dir DIR, --allow FILE (default strings-allow.json).
-// Allowed literals (strings-allow.json): { "src/file.tsx": ["exact text", ...], "*": [...] }.
+// Allowed literals (strings-allow.json): { "src/file.tsx": ["exact text", ...], "*": [...], "_not_shown": [...] }.
 // Key rules (plan 2.2): the first text argument is a string literal; ' | ' is reserved for plurals, '::' for
 // context keys; a placeholder is {letters}, a literal brace is {{ or }}.
 // shortcut: a call counts when its name was imported from an i18n module; a local variable that shadows it is not seen.
@@ -139,7 +139,7 @@ function lint() {
   const allow = existsSync(ALLOW) ? JSON.parse(readFileSync(ALLOW, 'utf8')) : {};
   const found = [], inAttr = new Set(); // an attribute's own {...} is read with the attribute
   for (const [f, { ast, code }] of parsed) {
-    const ok = new Set([...(allow['*'] ?? []), ...(allow['src/' + rel(f)] ?? [])]);
+    const ok = new Set([...(allow['*'] ?? []), ...(allow._not_shown ?? []), ...(allow['src/' + rel(f)] ?? [])]);
     if (PROSE) for (const l of prose(f, ast, code, ok)) found.push(l);
     const add = (n, kind, text) => {
       const t = text.replace(/\s+/g, ' ').trim();

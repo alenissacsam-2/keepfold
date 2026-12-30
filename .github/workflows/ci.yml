@@ -86,6 +86,9 @@ jobs:
         working-directory: web
       - run: npm run check
         working-directory: web
+      # the same call as tests/test_web_i18n.py: no unwrapped text literal in web/src (the pytest copy skips in CI, no web/node_modules there)
+      - run: npm run strings -- --strict
+        working-directory: web
       - run: npm test
         working-directory: web
       # the TypeScript client has no dependencies to install: node strips the types itself

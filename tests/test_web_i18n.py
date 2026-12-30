@@ -344,7 +344,7 @@ def test_no_text_literal_is_left_in_the_web_source():
     shown = [
         s
         for k, v in allow.items()
-        if k not in ("_why", "src/cities.ts")  # city names are place-name data, not copy
+        if k not in ("_why", "_not_shown", "src/cities.ts")  # not shown text (prompts, group keys), city names are place-name data
         for s in v
         if re.search(r"[A-Za-z]{3}", s) and not re.fullmatch(r"[a-z{}][\w{} .:/-]*", s)
     ]

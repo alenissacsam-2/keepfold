@@ -23,6 +23,11 @@
     "Prop values that pick a mode, not shown text: the Dock hint mode copies (Study) and the EditionCards fallback value student (welcome guide).",
     "Remove page (dash/remove.tsx): the code paths and commands inside the cannot-remove lines (in code tags) stay as written in every language; the crash report line (ErrorBoundary.tsx) is the copy-able bug report (type and file:line), not shown prose."
   ],
+  "_not_shown": [
+    "Let's work on the open loop [[{}]] from Keepfold.",
+    "File the chat [[{}]] under the topic [[{}]] in Keepfold.",
+    "Switch space"
+  ],
   "*": [
     "page",
     "step",
@@ -82,8 +87,7 @@
     "uv tool run keepfold mcp --vault C:\\Users\\x\\Notes <img src=x onerror=alert(1)>"
   ],
   "src/SpaceSlot.tsx": [
-    "space-slot",
-    "Switch space"
+    "space-slot"
   ],
   "src/feedback.tsx": [
     "sheet",
@@ -174,8 +178,7 @@
     "n",
     "off",
     "ok",
-    "{}-help",
-    "Google Gemini"
+    "{}-help"
   ],
   "src/screens/connect.tsx": [
     "cn-need",
@@ -186,8 +189,7 @@
     "primary",
     "secondary",
     "sp-{}-{}",
-    "tr-{}",
-    "Work"
+    "tr-{}"
   ],
   "src/screens/llm.tsx": [
     "llm-need",
@@ -227,8 +229,7 @@
   ],
   "src/dash/brain/Legend.tsx": [
     "ring",
-    "lg-shape lg-{}",
-    "A colour separates the topics that touch, and the names tell them apart (eight colours serve every topic, so two far apart may share one); position = similar meaning (nearby points are related, distances are approximate); volume grows slower than the page count; counts are exact in text; bright fibres = your links; faint fibres = similar meaning; warm white fibres = bridges, the closest pages of two topics."
+    "lg-shape lg-{}"
   ],
   "src/dash/brain/List.tsx": [
     "ascending",
@@ -275,12 +276,6 @@
   ],
   "src/dash/MdStory.tsx": [
     "B C"
-  ],
-  "src/dash/home/model.ts": [
-    "Let's work on the open loop [[{}]] from Keepfold."
-  ],
-  "src/dash/reader/model.ts": [
-    "File the chat [[{}]] under the topic [[{}]] in Keepfold."
   ],
   "src/palette.ts": [
     "Go to"
