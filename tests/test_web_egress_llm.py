@@ -264,12 +264,13 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
             click(
                 "#llm-model .lm-card:nth-child(1) [role=radio]"
             ),  # the picked one again: nothing new is sent
-            wait(800),  # the pick saves ~500 ms after the last change
+            # the pick saves ~500 ms after the last change: wait for the post, not for 800 ms (a late timer on a loaded runner)
+            until_skip("window.__posts.length >= 1"),
             ev("window.__posts.length"),
             ev(
                 "window.__hold = false; window.__resolve(); 0"
             ),  # the answer is held until both clicks are in
-            wait(600),
+            until_skip(TOASTS + ".includes('Saved.')"),
             ev(
                 "[window.__posts, document.querySelector('#llm-model .lm-card:nth-child(1) [role=radio]').getAttribute('aria-checked'), "
                 + TOASTS
@@ -279,7 +280,12 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
             click(
                 "#llm-model .lm-card:nth-child(3) [role=radio]"
             ),  # the LM Studio model: Load and Test come on
-            wait(600),
+            # its save posts ~500 ms after the pick and says Saved.: Load must follow it, so wait for both, not for 600 ms
+            until_skip(
+                "window.__posts.some((p) => p[0] === '/api/llm/settings') && "
+                + TOASTS
+                + ".includes('Saved.')"
+            ),
             ev(
                 "[...document.querySelectorAll('#llm-model .lm-on .lm-acts button')].find((b) => b.textContent === 'Load').click(); 0"
             ),
@@ -348,11 +354,15 @@ def test_llm_a_failing_answer_is_an_error_toast_for_every_control(tmp_path, url)
             click(
                 "#llm-model .lm-card:nth-child(2) [role=radio]"
             ),  # a refused pick goes back to the chosen model
-            wait(900),  # the pick saves ~500 ms after the last change
+            # the pick saves ~500 ms after the last change: wait for the refusal's toast, not for 900 ms
+            until_skip(TOASTS + ".includes('boom /api/llm')"),
             ev(TOASTS),
             ev("!!document.querySelector('.toast-ic')"),
             click("#llm-on [role=switch]"),
-            wait(400),
+            until_skip(
+                TOASTS
+                + ".length >= 2 && document.querySelector('#llm-on [role=switch]').getAttribute('aria-checked') === 'false'"
+            ),
             ev(
                 "["
                 + TOASTS
