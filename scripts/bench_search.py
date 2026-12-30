@@ -45,8 +45,9 @@ results go to stdout and .bench/results/.
 
 `--dump FILE` also writes the rank dump that guards search ranking: one JSON line per
 question, mode and model, {mode, model, question, ids[:50], scores[:50]}, ids best first (a
-tie by page id), scores unrounded. The search runs go through semantic._rank at limit 50 (hops
-1, near, as `run`), each --paths surface through its own list (at most 10; prime has no scores).
+tie by page id), scores unrounded. The search runs go through semantic.recall at limit 50
+(it clamps to 20; hops 1, near, as `run`, so alias and abbreviation expansion applies), each --paths surface through its own list (at most 10; prime has no
+scores).
 `--models fake` is a deterministic hash embedder (no model download), so a rank dump of it can
 be committed: docs/benchmarks/ranks/."""
 
@@ -405,7 +406,7 @@ def run(
 ) -> list[dict]:
     """Each question through `semantic.recall` as keepfold_recall ranks an unfiltered question
     (`near`): {id, got (ranked ids), ms}. With `dump` (a file), each also goes through
-    `semantic._rank` at limit 50 (untimed) into the rank dump."""
+    `semantic.recall` at limit 50 (clamped to its MAX_LIMIT of 20; untimed) into the rank dump."""
     out = []
     with patched(name, floor):
         semantic.recall(idx, "warm up", embed, LIMIT, fuse=fuse, chats=chats)
@@ -420,8 +421,10 @@ def run(
                 }
             )
             if dump is not None:
-                ex: dict = {}
-                deep = semantic._rank(idx, q["q"], embed, 50, 1, fuse, chats, explain=ex, near=True)
+                ex: dict = {}  # same call as the scored row, so query expansion is covered
+                deep = semantic.recall(
+                    idx, q["q"], embed, 50, fuse=fuse, chats=chats, explain=ex, near=True
+                )
                 dump_line(dump, key, mode, q, deep, explain=ex)
     return out
 

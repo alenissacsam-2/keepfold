@@ -285,3 +285,25 @@ def test_bench_dump_pins_blas_and_is_byte_stable_across_processes(tmp_path):
         assert r.returncode == 0, r.stderr
         outs.append(p.read_bytes())
     assert outs[0] == outs[1] and outs[0]
+
+
+def test_bench_dump_goes_through_recall_query_expansion(tmp_path):
+    """--dump rows come from `semantic.recall`, so the abbreviation "OS" reaches the page about
+    an operating system (a bare `_rank` on the raw query finds nothing for it)."""
+    b = _bench()
+    docs = [
+        {
+            "id": "d-os",
+            "kind": "note",
+            "day": "2026-01-01",
+            "title": "Operating system notes",
+            "text": "Kernel scheduling and memory.",
+        },
+        {"id": "d-x", "kind": "note", "day": "2026-01-02", "title": "Gardening", "text": "Roses."},
+    ]
+    idx = b.make_vault(tmp_path / "vault", docs)
+    p = tmp_path / "d.jsonl"
+    with p.open("w", encoding="utf-8", newline="\n") as f:
+        b.run(idx, [{"id": "q1", "q": "OS"}], None, dump=f, key="bm25", mode="weighted")
+    row = json.loads(p.read_text("utf-8").splitlines()[0])
+    assert row["ids"] and "d-os" in row["ids"][0]
