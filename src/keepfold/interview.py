@@ -24,6 +24,15 @@ QUESTIONS = (
     ("never", "What should AI apps never do with or for you?", "pref", "AI apps should never: "),
 )
 IDS = tuple(q[0] for q in QUESTIONS)
+# the leads worded when a line is saved (t(lead.rstrip())); the i18n check reads this list
+I18N_KEYS = (
+    "Studies or works on:",
+    "Aiming for:",
+    "Learns best by:",
+    "Uses:",
+    "Schedule:",
+    "AI apps should never:",
+)
 
 
 def _state(vault: Vault) -> dict[str, list[str]]:

@@ -5,10 +5,12 @@ Each one goes through `t` with the request's language; hi and ml (machine drafts
 import json
 
 import pytest
+from conftest import tiers
 
-from keepfold import doctor, i18n
+from keepfold import cli, doctor, i18n
 from keepfold.app.status import facts
 from keepfold.semantic import languages
+from keepfold.vault import Vault
 
 LANGS = ("hi", "ml")
 
@@ -57,3 +59,17 @@ def test_language_chips_and_sizes_are_worded(lang):
     assert {c["code"]: c["name"] for c in languages.offered()}["hi"] == t["Hindi"]
     assert languages.pick(["hi", "as", "or"], 16)["unmeasured"] == [t["Assamese"], t["Odia"]]
     assert wizard._plan(None, "x", wizard.GIT_SIZE, "p")["size"] == t[wizard.GIT_SIZE]
+
+
+# ---- row 14: Wrap-up, the interview's saved line ----
+
+
+def test_interview_saved_line_is_worded(lang, tmp_path, home):
+    from keepfold import interview
+
+    root = tmp_path / "Keepfold"
+    cli._init(root, default=True, layout="legacy")
+    interview.record(Vault(root), "work", "B.Tech biotech", "2026-12-30")
+    english = "Studies or works on:"
+    assert english in _table(lang)
+    assert f"{_table(lang)[english]} B.Tech biotech" in tiers(root)
