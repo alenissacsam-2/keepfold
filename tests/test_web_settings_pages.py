@@ -450,6 +450,9 @@ def test_each_screen_loads_as_cards_shaped_like_its_final_layout(tmp_path, url, 
         url + "#" + hash_,
         [
             READY,
+            until(  # the skeleton is drawn (it can lag the first paint on a loaded runner)
+                "!!document.querySelector('#s-" + hash_ + " .body " + SK[0] + "')"
+            ),
             wait(600),
             ev(
                 "(() => { const b = document.querySelector('#s-"
