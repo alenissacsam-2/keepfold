@@ -11276,6 +11276,15 @@
     ],
     "plural": false
   },
+  "Not counted": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
   "Not counted yet: Scan reads the counts only.": {
     "where": [
       "app"
