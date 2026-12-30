@@ -114,10 +114,10 @@ def test_keys_max_keys_caps_multiword_first(monkeypatch):
 
 def test_keys_long_capitalised_line_is_linear():
     """SECREV6 H1: runs of capitals and numbers were cubic (400 words took 15 s)."""
-    t = time.perf_counter()
+    t = time.process_time()  # CPU time of this process: other jobs on a busy box do not count
     words = graph.keys(" ".join(f"Wordy{i:04d}" for i in range(2000)))
     nums = graph.keys(" ".join(map(str, range(2000))))
-    assert time.perf_counter() - t < 0.5
+    assert time.process_time() - t < 0.5
     assert words and all(k.count(" ") < cascade.RUN_WORDS for k in words | nums)
 
 
