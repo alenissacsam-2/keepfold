@@ -753,14 +753,27 @@ def test_a_version_tie_under_one_root_takes_the_highest_index_among_the_highest_
 
 
 def test_3000_links_from_one_claim_are_capped_and_fast(tmp_path: Path) -> None:
-    nodes = [{"id": "claim", "memory": "the claim"}]
-    nodes += [{"id": f"t{i}", "memory": f"target {i}"} for i in range(3000)]
-    edges = [{"source": "claim", "target": f"t{i}", "type": "extends"} for i in range(3000)]
-    p = tmp_path / "graph.json"
-    p.write_text(json.dumps({"nodes": nodes, "edges": edges}), encoding="utf-8")
-    start = time.perf_counter()
-    recs = list(mem_supermemory.read(p, Report()))
-    assert time.perf_counter() - start < 5
+    def best_read(n: int) -> tuple[float, list[Record]]:
+        """The least of three reads of a claim with `n` links: a loaded runner slows a read by
+        some factor, never below its real cost, and the fastest read is the least slowed."""
+        nodes = [{"id": "claim", "memory": "the claim"}]
+        nodes += [{"id": f"t{i}", "memory": f"target {i}"} for i in range(n)]
+        edges = [{"source": "claim", "target": f"t{i}", "type": "extends"} for i in range(n)]
+        p = tmp_path / f"graph{n}.json"
+        p.write_text(json.dumps({"nodes": nodes, "edges": edges}), encoding="utf-8")
+        best, recs = float("inf"), []
+        for _ in range(3):
+            start = time.perf_counter()
+            recs = list(mem_supermemory.read(p, Report()))
+            best = min(best, time.perf_counter() - start)
+        return best, recs
+
+    small, _ = best_read(1000)
+    big, recs = best_read(3000)
+    # "fast" is a rate, not seconds (a shared CI box is 10x slower than a laptop): 3x the links
+    # cost 3x, and a quadratic walk of them would cost 9x
+    assert big < 6 * small + 0.05
+    assert big < 60  # and a hang still fails whatever the box
     claim = by_id(recs)["claim"]
     assert 0 < len(claim.links) <= memrec.MAX_LINKS
     assert len(claim.links) == memrec.MAX_LINKS
