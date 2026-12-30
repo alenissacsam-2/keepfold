@@ -308,3 +308,51 @@ def test_brain_kind_rows_fit_and_the_bars_line_up(language, monkeypatch, code):
         assert hits, name
         row, x = hits[0]
         assert row[x + 10][0] in "\u2501\u2500"  # the bar starts 10 columns after the name
+
+
+# ---------- input caret scroll: same window as the old per-character scan, in O(visible) ----------
+
+_PIECES = [
+    "a",
+    "b",
+    " ",
+    "\u4e2d",
+    "\u6587",
+    "e\u0301",
+    "\u2764\ufe0f",
+    "\U0001f468\u200d\U0001f469",
+    HINDI,
+    MALAYALAM,
+    "\ufe0f",
+    "\u0301",
+]
+
+
+def _old_scroll_start(text: str, cur: int, room: int) -> int:
+    start = max(0, cur - 4 * room)
+    while start < cur and cells.text_width(text[start:cur]) > room - 1:
+        start += 1
+    return start
+
+
+@settings(max_examples=400, deadline=None)
+@given(
+    st.lists(st.sampled_from(_PIECES), max_size=120).map("".join),
+    st.integers(min_value=2, max_value=60),
+    st.data(),
+)
+def test_scroll_start_matches_old_scan(text, room, data):
+    cur = data.draw(st.integers(min_value=0, max_value=len(text)))
+    assert chrome.scroll_start(text, cur, room) == _old_scroll_start(text, cur, room)
+
+
+def test_input_box_cost_is_flat_on_a_long_line():
+    import time
+    from types import SimpleNamespace
+
+    canvas = Canvas(300, 6)
+    shell = SimpleNamespace(text="x" * 1000, cur=1000, sel=0)
+    t0 = time.process_time()
+    for _ in range(20):
+        chrome.input_box(canvas, shell, 1, "ph", 0.0)
+    assert (time.process_time() - t0) / 20 < 0.02  # was 0.3 s per frame

@@ -127,6 +127,32 @@ def caret_on(now: float) -> bool:
     return int(now * CARET_HZ) % 2 == 0
 
 
+def scroll_start(text: str, cur: int, room: int) -> int:
+    """First index to draw from so the caret at `cur` stays inside the box.
+
+    The smallest start in the last 4 * room chars (a mark takes no column) whose
+    text[start:cur] fits room - 1 columns. Width only grows as start moves left, so gallop
+    out from the caret, then bisect: O(visible) per frame, not O(len(text))."""
+    floor, fits = max(0, cur - 4 * room), room - 1
+    good, step = cur, 1  # `good` always fits
+    while True:
+        cand = max(floor, cur - step)
+        if text_width(text[cand:cur]) > fits:
+            break
+        good = cand
+        if cand == floor:
+            return good
+        step *= 2
+    bad = cand
+    while good - bad > 1:
+        mid = (good + bad) // 2
+        if text_width(text[mid:cur]) <= fits:
+            good = mid
+        else:
+            bad = mid
+    return good
+
+
 def input_box(canvas: Canvas, shell, top: int, placeholder: str, now: float) -> None:
     canvas.box(1, top, canvas.w - 2, 3, CREASE if shell.text else FAINT)
     canvas.put(3, top + 1, "\u203a", fg=VERM, bold=True)
@@ -136,9 +162,7 @@ def input_box(canvas: Canvas, shell, top: int, placeholder: str, now: float) -> 
         if caret_on(now):
             canvas.put(x0, top + 1, " ", fg=INK, bg=PAPER)
         return
-    start = max(0, shell.cur - 4 * room)  # a mark takes no column, so allow a few chars a column
-    while start < shell.cur and text_width(shell.text[start : shell.cur]) > room - 1:
-        start += 1  # scroll by columns so the caret stays inside the box
+    start = scroll_start(shell.text, shell.cur, room)
     while start < shell.cur and cells.width(shell.text[start]) == 0:
         start += 1  # never begin on a mark whose consonant has scrolled away
     canvas.put(x0, top + 1, cells.fit(shell.text[start:], room), fg=PAPER)
