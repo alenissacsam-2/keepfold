@@ -419,8 +419,8 @@ def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_u
     tmp_path, url, base
 ):
     none = ev(
-        "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
-    )  # the scroll-edge fades (edge-t, edge-b) are driven by the scroll and only fade a mask: allowed
+        "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).flatMap((a) => a.transitionProperty ? [a.transitionProperty] : a.effect ? a.effect.getKeyframes().flatMap((k) => Object.keys(k)).filter((n) => !['offset', 'computedOffset', 'easing', 'composite'].includes(n)) : [a.constructor.name])"
+    )  # the scroll-edge fades (edge-t, edge-b) are driven by the scroll and only fade a mask: allowed. It reads the properties animated, not the names: a 120 ms k-fade-in (opacity) is the reduced-motion form of [data-in], and one that began just before a read on a slow runner is no motion; a transform would be
     p = wg_variant(base, vault=1)
     plan = {"rows": [{"change": "add", "label": "X", "file": "C:\\x"}]}
     done = wg_variant(base, vault=1, connect=1)
@@ -459,8 +459,12 @@ def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_u
     )
     clean(out)
     nones = out["v"][:-1]
-    # the confirm dialog fades in and the focus ring colour fades (120 ms); nothing moves
-    assert len(nones) == 6 and all(set(x) <= {"opacity", "outline-color"} for x in nones), nones
+    # the confirm dialog and the step fade in and the focus ring colour fades (120 ms, tokens.css); nothing moves
+    fades = {"opacity", "background-color", "color", "outline-color", "fill", "stroke"}
+    fades |= {
+        f"border-{side}-color" for side in ("top", "right", "bottom", "left")
+    }  # border-color reports its longhands
+    assert len(nones) == 6 and all(set(x) <= fades for x in nones), nones
     assert out["v"][-1] == [
         True,
         False,
