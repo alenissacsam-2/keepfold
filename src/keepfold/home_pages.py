@@ -82,8 +82,8 @@ def search_text(body: str) -> str:
 
 
 def sentence_around(text: str, words: list[str], limit: int = SNIPPET_MAX) -> str:
-    """The sentence of `text` around the first match of `words` (lower case), cut at a word to
-    `limit` characters; "" when none matches."""
+    """The sentence of `text` around the first match of `words` (lower case; `text` keeps its own
+    case), cut at a word to `limit` characters; "" when none matches."""
     low = text.lower()
     found = [at for w in words if (at := low.find(w)) >= 0]
     if not found:
@@ -195,14 +195,17 @@ def _near(row: dict, today: date) -> bool:
 class _Derived:
     """What one page's text gives, for the `body` string it was made from."""
 
-    __slots__ = ("body", "excerpt", "said", "text")
+    __slots__ = ("body", "excerpt", "said", "text", "low")
 
     def __init__(self, row: dict):
         self.body = body = row.get("body") or ""
         self.excerpt = plain(search_text(body[:EXCERPT_SCAN])[: 2 * EXCERPT_MAX], EXCERPT_MAX)
         title = str(row.get("title") or "")
         self.said = first_said(body) if _GENERIC_TITLE.fullmatch(title) else ""
-        self.text: str | None = None  # the lower-case search text, made at the first search
+        self.text: str | None = (
+            None  # the search text as the page wrote it, made at the first search
+        )
+        self.low = ""  # `text` in lower case: what a search matches and scores
 
 
 class PageViews:
@@ -276,8 +279,9 @@ class PageViews:
             for p in pages:
                 got = self._of(p)
                 if got.text is None:
-                    got.text = search_text(got.body).lower()
-                score = _score(p, got.text, words)
+                    got.text = search_text(got.body)
+                    got.low = got.text.lower()
+                score = _score(p, got.low, words)
                 if score >= 0:
                     hits.append((score, str(p.get("title") or ""), p, got.text))
         hits.sort(key=lambda h: (-h[0], h[1].casefold()))

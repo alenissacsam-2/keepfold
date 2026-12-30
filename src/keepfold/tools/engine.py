@@ -41,6 +41,7 @@ from keepfold.index_store import IndexStore
 from keepfold.log_owed import LogOwed
 from keepfold.planner.bisect import Bisect
 from keepfold.prime import PRIME_PROMPT
+from keepfold.session import session_model
 from keepfold.tools.client import MCP_CALL, client_name
 from keepfold.tools.framing import served_title
 from keepfold.tools.hints import CORE_ONLY_NEXT, ERROR_NEXT, KILLED_NEXT, MORE_NEXT
@@ -128,11 +129,12 @@ class Engine:
         self.private = False  # build_server(): `keepfold mcp --private` (local models only)
         # set only by the Keepfold app (app/server.py), whose every write is the user's own
         # click (Approve, Dismiss, Still true, Retire); never set from tool input
-        self.app_clicks = False
+        self._app_clicks = False
         self.tagged = False  # set by keepfold.tags while it writes a //tag the owner typed
         self.over_mcp = False  # a tool call came over MCP: the client's profile applies
         self._uid = next(_UIDS)  # keeps this core's K memo of the index-bound cascade its own
         self._lesson_memo: tuple | None = None  # _withheld_lessons: (store gen, log token), ids
+        self._receipt_memo: tuple | None = None  # _receipt_ids: (store gen), ids
         # `cwd`: the folder of the client this core serves (a brain client's, from its preamble);
         # None is this process's own. The taint markers of the client's chats match against it,
         # and against `remote_key` (a `keepfold remote` client's folder key) when it has one.
@@ -245,6 +247,8 @@ class Engine:
         lesson lesson_health.withheld names. `index`: the one asking."""
         out = self._withheld()
         idx = index or self._index
+        if idx is not None:
+            out |= self._receipt_ids(idx)  # a view of the log, not a memory: never found or primed
         if self.over_mcp and not self.app_clicks and idx is not None:
             out |= self._withheld_lessons(idx)
             out |= trust.pages(self.vault, self.log.view())  # pages an untrusted app wrote
@@ -323,6 +327,16 @@ class Engine:
         self._lesson_memo = (key, got)
         return got
 
+    def _receipt_ids(self, idx: Index) -> frozenset[str]:
+        """The session receipts the store holds (`session_model.is_receipt_id`): "Session s_..." and
+        the pages the session changed, which add nothing to the pages they list. Memoized on the
+        store's gen, so an unchanged vault costs a compare. The pages stay on disk, in the log."""
+        key = (id(idx._store), idx._store.gen)
+        if self._receipt_memo is None or self._receipt_memo[0] != key:
+            ids = frozenset(i for i in idx._ids.values() if session_model.is_receipt_id(i))
+            self._receipt_memo = (key, ids)
+        return self._receipt_memo[1]
+
     def _core_only(self) -> bool:
         """This client's profile holds no scope but `core` (an app no profile names)."""
         scopes = self._scopes()
@@ -349,6 +363,15 @@ class Engine:
         if self._index is None:
             raise self._index_error or RuntimeError("the index build failed")
         return self._index
+
+    @property
+    def app_clicks(self) -> bool:
+        return self._app_clicks
+
+    @app_clicks.setter
+    def app_clicks(self, on: bool) -> None:
+        self._app_clicks = on
+        self.sessions.receipts = not on  # the owner's own click is no chat: no session receipt
 
     def _reset(self) -> None:
         self.pending: set[str] = set()  # ask ids of this session not graded yet

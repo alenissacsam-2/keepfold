@@ -310,3 +310,18 @@ def test_the_live_home_counts_a_person_named_deep_in_a_recent_note(root):
         }
     )
     assert delta["sections"]["mentions"] == {"deep": ["rohan"]}
+
+
+def test_seek_snippet_keeps_the_pages_own_case_and_ranking_stays_case_blind():
+    rows = [
+        {"id": "c", "title": "Gas", "body": "Plants take in CO2 and make sugar. F = ma is a law."},
+        {"id": "z", "title": "Zed", "body": "co2 in lower case"},
+    ]
+    hits = home_pages.PageViews().seek(rows, "CO2")
+    assert [h["id"] for h in hits] == ["c", "z"]  # same order as with a lower-case query
+    assert hits[0]["snippet"] == "Plants take in CO2 and make sugar."
+    assert hits[1]["snippet"] == "co2 in lower case"
+    law = [{"id": "l", "title": "Law", "body": "Motion obeys F = ma, always."}]
+    assert (
+        home_pages.PageViews().seek(law, "F = ma")[0]["snippet"] == "Motion obeys F = ma, always."
+    )

@@ -394,7 +394,8 @@ class FindTools(ToolHost):
             "kinds": list(kinds) or "all",
             "by": by,
             "excluded": ["private pages", "private browsing"]
-            + ["pages this app's profile withholds"] * bool(self._index_withheld()),
+            + ["pages this app's profile withholds"]
+            * bool(self._index_withheld() - self._receipt_ids(self.index)),
         }
         if chats is False:
             out["ranked_lower"] = "imported chats (chats=true lifts them)"
