@@ -76,7 +76,9 @@ class Term:
             cols, rows = os.get_terminal_size(self.out.fileno())
         except OSError, ValueError, AttributeError:
             return 80, 24
-        return cols, rows
+        # a pty nobody sized reports 0 x 0: "unknown" (as shutil.get_terminal_size reads it), and a
+        # canvas with no rows breaks the fold
+        return (cols, rows) if cols > 0 and rows > 0 else (80, 24)
 
     def write(self, data: str) -> None:
         self.out.write(data)

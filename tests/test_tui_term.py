@@ -1,6 +1,7 @@
 """Terminal modes: every way out of the shell puts the terminal back."""
 
 import io
+import os
 import signal
 import sys
 import types
@@ -198,3 +199,15 @@ def test_a_terminal_that_is_gone_does_not_hide_the_exit_or_skip_the_cleanup():
         raise SystemExit(129)
     assert term._active is False and term._old_handlers == {}
     assert undone == [True]
+
+
+@pytest.mark.parametrize("reported", [(0, 0), (0, 24), (80, 0)])
+def test_a_terminal_nobody_sized_reads_as_the_default_size_not_as_an_empty_screen(
+    monkeypatch, reported
+):
+    class Out:
+        def fileno(self):
+            return 1
+
+    monkeypatch.setattr(term_mod.os, "get_terminal_size", lambda fd: os.terminal_size(reported))
+    assert Term(out=Out()).size() == (80, 24)  # ty: ignore[invalid-argument-type]
