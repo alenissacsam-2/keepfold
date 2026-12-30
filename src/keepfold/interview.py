@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 
 from keepfold import tags
+from keepfold.i18n import t
 from keepfold.vault import Vault
 
 FILE = ".keepfold/interview.json"
@@ -80,7 +81,7 @@ def record(vault: Vault, qid: str, answer: str | None, today: str) -> dict:
         if len(text) > tags.MAX_CHARS:
             raise ValueError(f"Keep each answer to {tags.MAX_CHARS} characters.")
         refused: list[str] = []
-        tags.apply_in(vault, [(tag, lead + text, today)], refused=refused)
+        tags.apply_in(vault, [(tag, t(lead.rstrip()) + " " + text, today)], refused=refused)
         if refused:
             raise ValueError(refused[0])
     _mark(vault, "done" if answer is not None else "skipped", qid)

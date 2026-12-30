@@ -3,6 +3,8 @@ Setup recommends. Nothing here downloads or loads a model; Setup starts the down
 
 from __future__ import annotations
 
+from keepfold.i18n import t
+
 from . import presets
 
 __all__ = ["NAMES", "BENCHED", "WARN_MB", "offered", "valid", "pick"]
@@ -23,7 +25,7 @@ WARN_MB = 300  # a download over this gets the hostel-and-hotspot warning
 
 def offered() -> list[dict]:
     """Every language the picker lists, with whether search has been measured on it."""
-    return [{"code": c, "name": n, "measured": c in BENCHED} for c, n in NAMES.items()]
+    return [{"code": c, "name": t(n), "measured": c in BENCHED} for c, n in NAMES.items()]
 
 
 def valid(codes) -> list[str]:
@@ -51,5 +53,5 @@ def pick(codes: list[str], ram_gb: float | None) -> dict:
         "why": why,
         "mb": mb,
         "warn": mb > WARN_MB,
-        "unmeasured": [NAMES[c] for c in codes if c not in BENCHED],
+        "unmeasured": [t(NAMES[c]) for c in codes if c not in BENCHED],
     }
