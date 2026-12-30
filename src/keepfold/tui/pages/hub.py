@@ -32,7 +32,7 @@ from keepfold.tui.canvas import (
     Canvas,
     mix,
 )
-from keepfold.tui.cells import text_width, truncate
+from keepfold.tui.cells import pad, text_width, truncate
 from keepfold.tui.messages import say
 from keepfold.tui.pages.base import Page
 from keepfold.tui.pages.search import wrap
@@ -224,7 +224,7 @@ class Hub(Page):
 
 def _row(canvas: Canvas, at: tuple, key: str, value: str) -> None:
     x, y, width = at
-    canvas.put(x, y, f"{say(key):<11}", fg=DIM)
+    canvas.put(x, y, pad(say(key), 11), fg=DIM)
     canvas.put(x + 11, y, truncate(value, max(0, width - 11)), fg=PAPER)
 
 
@@ -257,7 +257,7 @@ def _facts(canvas: Canvas, shell, st: State, box: tuple) -> None:
         if dot is None:
             _row(canvas, (x, y, width), key, value)
         else:
-            canvas.put(x, y, f"{say(key):<11}", fg=DIM)
+            canvas.put(x, y, pad(say(key), 11), fg=DIM)
             canvas.segs(x + 11, y, [("\u25cf ", dot), (truncate(value, width - 13), PAPER)])
         y += 1
     _devices(canvas, st, (x, y + 1, width, bottom))
@@ -292,7 +292,7 @@ def _device_row(canvas: Canvas, x: int, y: int, device: tuple[str, bool, bool]) 
     else:
         tag = say("hub.device.active" if active else "hub.device.revoked")
     dot = ("\u25cf " if active else "\u25cb ", GREEN if active else FAINT)
-    canvas.segs(x, y, [dot, (f"{truncate(name, 14):<15}", CREASE if active else DIM), (tag, DIM)])
+    canvas.segs(x, y, [dot, (pad(truncate(name, 14), 15), CREASE if active else DIM), (tag, DIM)])
 
 
 def _scale(top_ms: int) -> int:

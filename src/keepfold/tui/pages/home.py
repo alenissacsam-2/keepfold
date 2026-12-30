@@ -13,7 +13,7 @@ from datetime import datetime
 
 from keepfold.tui import mascot, transcript
 from keepfold.tui.canvas import AMBER, CREASE, DIM, FAINT, GHOST, GREEN, PAPER, VERM, Canvas
-from keepfold.tui.cells import text_width, truncate
+from keepfold.tui.cells import pad, text_width, truncate
 from keepfold.tui.commands import CMDS
 from keepfold.tui.hubcall import OLD_HUB
 from keepfold.tui.messages import say
@@ -159,7 +159,7 @@ def _ai_status(shell) -> tuple[str, tuple | None]:
 def _status_dots(canvas: Canvas, shell, x: int, y: int) -> None:
     for i, (name, detail, colour) in enumerate(_status_rows(shell)):
         dot = [("\u25cf " if colour else "\u25cb ", colour or FAINT)]
-        canvas.segs(x, y + i, [*dot, (f"{name:<9}", CREASE), (detail, DIM)])
+        canvas.segs(x, y + i, [*dot, (pad(name, 9), CREASE), (detail, DIM)])
 
 
 def _due_list(canvas: Canvas, shell, x: int, y: int, width: int) -> None:
@@ -200,7 +200,7 @@ def _groups(canvas: Canvas, x0: int, y: int, width: int) -> None:
         canvas.put(gx, y, say(title), fg=CREASE, bold=True)
         for i, name in enumerate(names):
             canvas.segs(
-                gx, y + 1 + i, [(f"{name:<11}", VERM), (truncate(DESC[name], col_w - 13), DIM)]
+                gx, y + 1 + i, [(pad(name, 11), VERM), (truncate(DESC[name], col_w - 13), DIM)]
             )
 
 
@@ -236,5 +236,5 @@ def _narrow(canvas: Canvas, shell, y0: int, bottom: int, now: float) -> None:
     for i, name in enumerate(["/today", "/search", "/add", "/help"]):
         if y + i <= bottom:
             canvas.segs(
-                x0 if with_mascot else text_x, y + i, [(f"{name:<10}", VERM), (DESC[name], DIM)]
+                x0 if with_mascot else text_x, y + i, [(pad(name, 10), VERM), (DESC[name], DIM)]
             )

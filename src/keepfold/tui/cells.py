@@ -49,7 +49,7 @@ def width(ch: str) -> int:
 
 def widens(base: str, mark: str) -> bool:
     """True when `mark` is VS16 on a one-column symbol, which makes it a two-column emoji."""
-    if mark != VS16 or width(base) != 1:
+    if mark != VS16 or not base or width(base) != 1:
         return False
     return any(lo <= ord(base) <= hi for lo, hi in _EMOJI_RANGES)
 
@@ -84,15 +84,25 @@ def _ends_in_virama(unit: str) -> bool:
     return bool(unit) and unicodedata.combining(unit[-1]) == _VIRAMA
 
 
+def fit(text: str, columns: int) -> str:
+    """The longest whole-cluster start of text that takes at most `columns`, with no ellipsis."""
+    out, used = "", 0
+    for unit in clusters(text):
+        if used + text_width(unit) > columns:
+            break
+        out, used = out + unit, used + text_width(unit)
+    return out
+
+
 def truncate(text: str, columns: int) -> str:
     """Cut text to at most `columns`, on a cluster boundary, ending in an ellipsis when cut."""
     text = clean(text)
     if text_width(text) <= columns:
         return text
-    out, used = "", 0
-    for unit in clusters(text):
-        step = text_width(unit)
-        if used + step > columns - 1:
-            break
-        out, used = out + unit, used + step
-    return out + ELLIPSIS if columns > 0 else ""
+    return fit(text, columns - 1) + ELLIPSIS if columns > 0 else ""
+
+
+def pad(text: str, columns: int) -> str:
+    """Text cut or padded with spaces to exactly `columns` columns."""
+    text = truncate(text, columns)
+    return text + " " * (columns - text_width(text))
