@@ -58,16 +58,11 @@ def test_every_file_with_the_version_is_covered():
 
 
 def test_bump_on_a_copy_is_complete_and_idempotent(tmp_path):
-    for rel in {r for r, _, _ in bump100.SITES}:
-        dest = tmp_path / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / rel, dest)
+    copy_files(tmp_path)
     old = current()
     changed = bump100.bump(tmp_path, "9.8.7")
     assert set(changed) == {r for r, _, _ in bump100.SITES}
     for rel in changed:
-        if rel == "README.md":  # its "New in" block is prose, by hand; only the film link moves
-            continue
         text = (tmp_path / rel).read_text(encoding="utf-8")
         assert "9.8.7" in text
         assert not re.search(rf"(?<![\d.]){re.escape(old)}(?![\d])", text), rel
@@ -76,11 +71,16 @@ def test_bump_on_a_copy_is_complete_and_idempotent(tmp_path):
     assert bump100.main(["9.8.8", "--root", str(tmp_path), "--check"]) == 1
 
 
-def copy_sites(tmp_path):
-    for rel in {r for r, _, _ in bump100.SITES}:
+def copy_files(tmp_path):
+    """The SITES files and the files whose beta wording flips at 1.0, as in the checkout."""
+    for rel in {r for r, _, _ in bump100.SITES} | {r for r, _, _ in bump100.STABLE_FLIPS}:
         dest = tmp_path / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, dest)
+
+
+def copy_sites(tmp_path):
+    copy_files(tmp_path)
     # the checkout may already be bumped to 1.0: put the beta wording back in the copy
     for rel, beta, stable in bump100.STABLE_FLIPS:
         text = (tmp_path / rel).read_text(encoding="utf-8")

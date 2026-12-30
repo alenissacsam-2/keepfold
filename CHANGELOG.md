@@ -4,7 +4,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
-## [1.0.0] - DATE-OF-PUBLISH
+## [1.0.0] - 2026-12-31
 
 ### Added
 
@@ -51,6 +51,14 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - The student edition shows as Keepfold Tutor. The stored setting is still `edition: student`, and nothing else changes.
 - The app opens faster on big notes folders: the home sends each note's opening line, not its whole text, and a note's text comes when you open it.
 - Building search vectors uses about two-thirds less memory and is about a fifth faster.
+- Large vaults start and search faster: the index scan no longer builds a path map under its lock, and the most frequent words are prepared while Keepfold is idle.
+- The first meaning-vector fill holds its rows in half precision and saves them in slices, so it needs less memory at its peak; search results are the same.
+- Clicks in the app no longer leave a session receipt, and receipts are never offered by find, recall or prime.
+- The shell counts screen columns, not characters, so Hindi, Malayalam, Chinese and emoji line up, and the caret and Backspace move by whole letters. Its tabs, palette, page titles and intro follow the app language (Hindi and Malayalam machine drafts).
+- Shell search: Enter opens the selected page in the app.
+- A failed request in the app shows a plain sentence; the details go to the log.
+- The interview's saved line and Setup's source names, language chips and download sizes follow the app language (Hindi and Malayalam machine drafts).
+- Hindi and Malayalam abbreviation expansions apply only to a query in that language.
 - `keepfold backup --no-private` also drops lines in your own pages that name a private subject.
 - `keepfold forget` counts the files it could not read and reports them, instead of passing over them quietly.
 - A new backup is written, synced and checked before an older one is pruned.
@@ -93,6 +101,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A Chinese title or alias is found by the title lookup that stops a duplicate page (`title_matches`); before, a Han title never matched.
 - A crash while an AI app saved a line about you can no longer leave that line looking like you typed it. Keepfold now records the change first and the line second, and finishes or cancels a half-done save the next time it opens the vault.
 - A progress toast no longer times out, and a failed result stays on screen.
+- Review in the app: a key pressed just after a card changes no longer rates the old card or gets lost, and the queue reloading during a run no longer skips the next card.
+- Home search snippets keep the page's own capitals (CO2, F = ma).
+- `keepfold eval` works with `KEEPFOLD_VAULT` set.
+- The shell's child processes end with it on Windows, and the last of several quick Settings changes is the one stored.
 - The Needs you Undo is never shown for an answer already sent.
 - The List's All tab leaves out clusters (their own tab lists them), and its caption counts every memory.
 - A topic dimmed by a filter keeps its dot at full colour, and its name fades instead.

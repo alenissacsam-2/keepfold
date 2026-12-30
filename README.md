@@ -24,12 +24,8 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/alenissacsam-2/keepfold/releases/download/v1.0.0/keepfold-film.mp4">
-    <img src="docs/images/hero-loop.webp" width="1000" alt="The Keepfold paper-box mascot on three legs: a paper slip flutters into the slot in its lid, and a folded card listing 2nd-year CS, prefers Python and exam 12 Jan slides out onto a short stack.">
-  </a>
+  <img src="docs/images/hero-loop.webp" width="1000" alt="The Keepfold paper-box mascot on three legs: a paper slip flutters into the slot in its lid, and a folded card listing 2nd-year CS, prefers Python and exam 12 Jan slides out onto a short stack.">
 </p>
-
-<p align="center"><sub><a href="https://github.com/alenissacsam-2/keepfold/releases/download/v1.0.0/keepfold-film.mp4">Watch the 48-second film</a></sub></p>
 
 <p align="center"><b>Keepfold Tutor: a tutor that remembers what you know.</b></p>
 
