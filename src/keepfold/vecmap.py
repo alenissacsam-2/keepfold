@@ -421,10 +421,23 @@ class Matrix:
             if rows
             else np.empty((0, dim), np.float32)
         )
-        segs = con.execute("SELECT row0, id, n, alive, starts FROM matseg ORDER BY row0").fetchall()
-        start = np.frombuffer(b"".join(s[4] for s in segs), np.int32)
-        if len(start) != rows:
+        row0, ids, count, alive = [], [], [], []  # read a segment at a time: no list of every row
+        start, at = np.empty(rows, np.int32), 0
+        for r, i, n, a, s in con.execute(
+            "SELECT row0, id, n, alive, starts FROM matseg ORDER BY row0"
+        ):
+            k = len(s) // 4
+            if at + k > rows:
+                return None
+            start[at : at + k] = np.frombuffer(s, np.int32)
+            at += k
+            row0.append(r)
+            ids.append(i)
+            count.append(n)
+            alive.append(bool(a))
+        if at != rows:
             return None
+        start.flags.writeable = False  # as the views of stored bytes were
         return _State(
             m["token"],
             m["mgen"],
@@ -435,10 +448,10 @@ class Matrix:
             m["vgen"],
             m["vdels"],
             arr,
-            np.array([s[0] for s in segs], np.int64),
-            np.array([s[2] for s in segs], np.int64),
-            np.array([bool(s[3]) for s in segs], bool),
-            [s[1] for s in segs],
+            np.array(row0, np.int64),
+            np.array(count, np.int64),
+            np.array(alive, bool),
+            ids,
             start,
         )
 
@@ -549,7 +562,7 @@ class Matrix:
                 bad += 1  # damaged row: its page is scored by nothing until it is saved again
                 continue
             items.append((i, g, n, s, v))
-            if len(items) >= 2048:  # bounded memory on a first build
+            if len(items) >= 256:  # bounded memory on a first build
                 self._put(con, m, items)
                 items = []
         if items:
