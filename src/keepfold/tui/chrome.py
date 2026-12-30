@@ -209,5 +209,12 @@ def status_line(canvas: Canvas, shell) -> None:
     y = canvas.h - 1
     scope = say("scope.hub" if shell.joined else "scope.local")
     hints = [(key, say(label)) for key, label in GLOBAL_HINTS]
-    hint_row(canvas, 3, y, hints, canvas.w - text_width(scope) - 12)
+    limit = canvas.w - text_width(scope) - 12
+    need = [text_width(key) + text_width(label) + 5 for key, label in hints]
+    for drop in (1, 0, 2):  # narrow: ctrl+k goes first, then "/"; quit and "?" stay
+        if sum(n for n in need if n) <= limit:
+            break
+        need[drop] = 0
+    hints = [h for h, n in zip(hints, need, strict=True) if n]
+    hint_row(canvas, 3, y, hints, limit)
     canvas.put(canvas.w - text_width(scope) - 3, y, scope, fg=DIM)

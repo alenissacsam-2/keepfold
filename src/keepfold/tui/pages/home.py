@@ -157,9 +157,13 @@ def _ai_status(shell) -> tuple[str, tuple | None]:
 
 
 def _status_dots(canvas: Canvas, shell, x: int, y: int) -> None:
-    for i, (name, detail, colour) in enumerate(_status_rows(shell)):
+    rows = _status_rows(shell)
+    label_w = max(
+        9, *(text_width(name) + 2 for name, _detail, _colour in rows)
+    )  # fits a long label
+    for i, (name, detail, colour) in enumerate(rows):
         dot = [("\u25cf " if colour else "\u25cb ", colour or FAINT)]
-        canvas.segs(x, y + i, [*dot, (pad(name, 9), CREASE), (detail, DIM)])
+        canvas.segs(x, y + i, [*dot, (pad(name, label_w), CREASE), (detail, DIM)])
 
 
 def _due_list(canvas: Canvas, shell, x: int, y: int, width: int) -> None:

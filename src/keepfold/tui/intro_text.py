@@ -32,7 +32,7 @@ DETAILS = {
     "not_set_up": "no vault yet, /setup",
     "vault_busy": "vault busy, retrying",
     "no_vault": "no vault",
-    "not_downloaded": "not downloaded, words only",
+    "not_downloaded": "words only; add meanings in /setup",
     "ready": "ready",
     "running": "running",
     "off": "off",

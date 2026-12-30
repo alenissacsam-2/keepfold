@@ -171,7 +171,10 @@ def test_the_intro_boot_log_follows_the_language(language):
 
     language("en")
     assert intro_text.label("vault") == "vault"
-    assert intro_text.detail("model", "skipped", "not_downloaded") == "not downloaded, words only"
+    assert (
+        intro_text.detail("model", "skipped", "not_downloaded")
+        == "words only; add meanings in /setup"
+    )
     assert intro_text.detail("home", "ok", "1200") == "1,200 pages"
     language("hi")
     messages.reset_language()

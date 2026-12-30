@@ -270,7 +270,7 @@ def test_the_model_row_shows_between_index_and_brain():
         ("config", OK, "hi", "~/.keepfold/config.yaml \u00b7 hi"),
         ("vault", FAIL, "not_set_up", "no vault yet, /setup"),
         ("vault", WARN, "vault_busy", "vault busy, retrying"),
-        ("model", WARN, "not_downloaded", "not downloaded, words only"),
+        ("model", WARN, "not_downloaded", "words only; add meanings in /setup"),
         ("index", SKIPPED, "no_vault", "no vault"),
         ("hub", FAIL, "auth_failed", "auth failed"),
         ("hub", OK, "14 ms", "14 ms"),

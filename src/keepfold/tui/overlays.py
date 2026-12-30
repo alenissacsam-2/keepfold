@@ -48,6 +48,16 @@ KEY_GROUPS = [
     ("keys.study", [("space", "keys.answer"), ("1 2 3 4", "keys.grade"), ("esc", "keys.leave")]),
     ("keys.always", [("ctrl+c", "keys.quit")]),
 ]
+ESSENTIAL_KEYS = [  # the short list for a screen under 24 rows
+    ("F1 - F6", "keys.fkeys"),
+    ("ctrl+k", "keys.palette"),
+    ("/", "keys.slash"),
+    ("?", "keys.this"),
+    ("enter", "keys.enter"),
+    ("tab", "keys.tab"),
+    ("esc", "keys.esc"),
+    ("ctrl+c", "keys.quit"),
+]
 TOAST_FOR, TOAST_IN = 2.5, 0.05  # seconds shown, seconds to slide in
 
 
@@ -148,13 +158,26 @@ def _palette_rows(canvas: Canvas, shell, *, x: int, y: int, w: int, h: int) -> N
         canvas.put(x + w - 3 - text_width(kind_text), row, kind_text, fg=DIM, bg=bg)
 
 
+def _column_rows(groups: list) -> int:
+    return sum(len(rows) + 2 for _title, rows in groups) - 1
+
+
 def draw_keys(canvas: Canvas) -> None:
-    box_w, box_h = min(84, canvas.w - 4), 17  # the lists end at row 15; 2 spare rows were noise
-    bx, by = (canvas.w - box_w) // 2, max(2, (canvas.h - box_h) // 3)  # never over the tab row
+    """The keys list. On a screen too short to hold it above the input box it falls back to
+    ESSENTIAL_KEYS, in as many columns as the height needs."""
+    box_w = min(84, canvas.w - 4)
+    columns = [KEY_GROUPS[0:2], KEY_GROUPS[2:5]] if box_w >= 70 else [KEY_GROUPS]
+    need = max(_column_rows(groups) for groups in columns) + 4
+    room = canvas.h - 5 - 2  # box rows that end above the toast and input rows, from row 2
+    if need > room:
+        per = max(1, room - 4)
+        columns = [[("", ESSENTIAL_KEYS[i : i + per])] for i in range(0, len(ESSENTIAL_KEYS), per)]
+        need = min(len(ESSENTIAL_KEYS), per) + 4
+    box_h = min(need, room)
+    bx, by = (canvas.w - box_w) // 2, max(2, min((canvas.h - box_h) // 3, canvas.h - 5 - box_h))
     canvas.box(bx, by, box_w, box_h, CREASE, fill=BAR)
     canvas.put(bx + 3, by + 1, say("keys.title"), fg=PAPER, bg=BAR, bold=True)
     canvas.put(bx + box_w - 15, by + 1, say("keys.close"), fg=DIM, bg=BAR)
-    columns = [KEY_GROUPS[0:2], KEY_GROUPS[2:5]] if box_w >= 70 else [KEY_GROUPS]
     col_w = (box_w - 6) // len(columns)
     for index, groups in enumerate(columns):
         _key_column(canvas, bx + 3 + index * col_w, by + 3, col_w, groups)
@@ -162,8 +185,9 @@ def draw_keys(canvas: Canvas) -> None:
 
 def _key_column(canvas: Canvas, x: int, y: int, width: int, groups: list) -> None:
     for title, rows in groups:
-        canvas.put(x, y, say(title), fg=DIM, bg=BAR, bold=True)
-        y += 1
+        if title:
+            canvas.put(x, y, say(title), fg=DIM, bg=BAR, bold=True)
+            y += 1
         for key, what in rows:
             canvas.put(x, y, key, fg=VERM if key == "ctrl+c" else CREASE, bg=BAR)
             canvas.put(x + 14, y, truncate(say(what), width - 16), fg=DIM, bg=BAR)
