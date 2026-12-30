@@ -70,7 +70,34 @@ MODELS = [
         "tradeoff": TRADEOFF_TEXT["9b"],
     },
 ]
-EMBED = {"size": "about 65 MB", "source": "huggingface.co"}
+EMBED_SIZE = "about 65 MB"
+EMBED = {"size": EMBED_SIZE, "source": "huggingface.co"}
+# Texts Setup words from data held elsewhere (the i18n check reads this list): the search presets'
+# phrases (semantic/presets.py), the history guides' names (importers/guides.py), the sizes above.
+I18N_KEYS = (
+    "about 0.5 GB",
+    "about 200 MB",
+    "about 70 MB",
+    "about 1 GB",
+    "about 250 MB",
+    "about 1.7 GB",
+    "many languages, Hindi and Malayalam among them",
+    "Google activity (Search, YouTube, Chrome)",
+    "Notes (Obsidian, Notion or a folder)",
+    "Calendar (Google, Outlook or Apple)",
+    "Documents (PDF, Word, text)",
+    "Your code projects (git)",
+    "Reading highlights (Kindle, Readwise, Pocket)",
+    "Sent mail (Gmail or any .mbox)",
+    "Notes to self (WhatsApp, Telegram)",
+    "WhatsApp chat with other people",
+    "Spreadsheets (.csv, .tsv, .xlsx)",
+    "Location (Google Timeline)",
+    "Photo dates and albums",
+    "Spotify listening",
+    "Voice memos",
+    "Anki decks",
+)
 # connect first (the first useful result; recall falls back to keywords until
 # the search model is in), then the search model; the multi-GB local model is optional
 ORDER = ("vault", "connect", "embed", "history", "llm")
@@ -188,7 +215,7 @@ def _plan(run, source: str, size: str, page: str, license: str | None = None, **
         "run": run,
         **extra,
         "source": source,
-        "size": size,
+        "size": t(size),
         "page": page,
         **({"license": license} if license else {}),
     }
@@ -377,7 +404,12 @@ def state(root: Path | None, scanned: dict | None = None) -> dict:
             "install": git_plan(),
             "enabled": session.git_choice()[0],
         },
-        "embed": {"done": e["downloaded"], "indexed": e.get("indexed"), **EMBED},
+        "embed": {
+            "done": e["downloaded"],
+            "indexed": e.get("indexed"),
+            **EMBED,
+            "size": t(EMBED_SIZE),
+        },
         "runner": _runner_state_section(ollama, lms_exe, q),
         "model": _model_state_section(ollama, lms, have),
         # done: the configured runner holds the configured model, whatever its name, and it is on

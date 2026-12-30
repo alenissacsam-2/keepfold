@@ -351,7 +351,10 @@ class SetupRoutes(AppHost):
             "welcome_done": cfg.get("welcome_done") is True,
             # a plain warning (never a block) when the notes' disk is not known to be encrypted
             "disk": status.disk_warning(self.root if self.entry() else None),
-            "guides": {**chats.GUIDES, **importers.GUIDES},
+            "guides": {
+                k: {**g, "name": t(g["name"])}
+                for k, g in {**chats.GUIDES, **importers.GUIDES}.items()
+            },
             "imports": status.imports(self.root if self.entry() else None),
             "watched": self._watched(),
             # the welcome's Claude-scopes question (saved through /api/profiles)

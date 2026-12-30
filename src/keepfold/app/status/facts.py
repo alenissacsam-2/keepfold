@@ -11,7 +11,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from keepfold import cachedir
+from keepfold import cachedir, i18n
 from keepfold.vault import CHAT_ARCHIVE, Vault, in_temp_folder
 
 __all__ = [
@@ -127,7 +127,9 @@ def vault(root: Path | None) -> dict:
         "last_backup": when(zips[-1]) if zips else None,
         "backup_folder": str(where) if where else None,
         # the doctor's restore-test row, [PASS|WARN, text], for the Backups row
-        "restore_test": (lambda r: [r[0], r[2]])(doctor.restore_test(taint.config().get("backup"))),
+        "restore_test": (lambda r: [r[0], i18n.same(r[2])])(
+            doctor.restore_test(taint.config().get("backup"))
+        ),
     }
 
 
