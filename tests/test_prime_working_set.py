@@ -145,8 +145,15 @@ def test_working_set_displaces_related_on_at_most_five_percent(tmp_path, embed):
     rel_on = [_norm(_section(t, "Related")) for t in on]
     rel_off = [_norm(_section(t, "Related")) for t in off]
     assert any(rel_on), "the Related block is empty for every prompt: the measure says nothing"
-    displaced = sum(a != b for a, b in zip(rel_on, rel_off, strict=True))
-    assert displaced / len(on) <= 0.05, f"{displaced} of {len(on)} prompts lost a Related hit"
+    lost = [
+        (g["prompt"], a, b)
+        for g, a, b in zip(GOLDEN["prompts"], rel_on, rel_off, strict=True)
+        if a != b
+    ]
+    # a miss names its prompts and both Related blocks, so one CI sighting is enough to diagnose
+    assert len(lost) / len(on) <= 0.05, (
+        f"{len(lost)} of {len(on)} prompts lost a Related hit: {lost}"
+    )
 
 
 @pytest.mark.parametrize(

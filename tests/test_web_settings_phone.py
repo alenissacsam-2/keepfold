@@ -60,7 +60,8 @@ def test_the_phone_page_takes_a_token_shows_a_code_and_switches_the_bot_on(
                 ev("document.body.textContent.includes(" + json.dumps(TOKEN) + ")"),
                 click(SWITCH),
                 until(
-                    f"document.querySelector({json.dumps(SWITCH)}).getAttribute('aria-checked') === 'true'",
+                    # the switch flips at once; the note says On only after the server has answered
+                    "document.querySelector('#ph-main .st-note').textContent === 'On'",
                     8000,
                 ),
             ],
