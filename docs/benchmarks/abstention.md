@@ -585,3 +585,24 @@ Pre-registered in `docs/benchmarks/prereg/E-ABS.md` (the joint condition, fixed 
 On the off lists (today's default) the best gate reads held-out false-absent 0.51% [UB 1.03%] (tier 0), just over both lines, official-30 0.307; no group beats tier 0 (gain +0.000 everywhere, the English-200 column being empty). P-ENT p95 12.98 ms (B) and 40.06 ms (off) against the 2 ms bar; ERAS p95 166 to 188 ms against 40 ms (loaded box). Best single features: `fam_top_all` AUC 0.69 (off) and 0.72 (B), `ce_max` 0.63 / 0.66, `pent_cover` 0.60 / 0.59.
 
 Reading. The 27 Dec partial run (149 answerable) suggested a gate restored the official-30 (7.4 of 30 on the pinned lists); on the full 470 the fitted gates restore 1.2 to 1.4 of 30, so that did not carry over. The pin does what E-RARE said (no-hit 6.60% down to 1.49%) and still empties the entity-swapped no-answer questions of their "not found" (Empty 6 down to 1); no gate recovers it inside the false-absent budget.
+
+## Paired LongMemEval-S: v0.22.0 against current code (30 Dec 2026)
+
+The 1.0 search gate asks whether retrieval got worse since the last release. The same 500 LongMemEval-S haystacks (470 answerable, 30 official `_abs`) were collected twice by `scripts/bench_abstain.py --run lme --models bge-small`, with the rare-word pin off, the local bench models (Fast, `bge-small`, and the cross-encoder), and the same `.bench/longmemeval/longmemeval_s_cleaned.json`. Old side: tag `v0.22.0` (`a11ffd41`), 8,091 s, rows `lme.jsonl` SHA-256 `7e6b26f3...` (first 8 hex digits). New side: commit `9074047fc` (the 30 Dec rerun), rows SHA-256 `55ee17af...`. v0.22.0 has no `--rare` and no `--no-probes` flag: it has no rare-word pin (the same as `--rare off`), and it writes extra probe rows, which the comparison drops (only `kind = q` rows are paired, by question id).
+
+Scored per question from the rows (`gold_rank`, `has_hits`, `weak0`), paired by id, 95% percentile bootstrap of the new-minus-old mean, 10,000 paired draws, `numpy.random.default_rng(11)` (as `abstain_study.paired`).
+
+| Metric | n | v0.22.0 | 9074047fc | Difference | 95% interval | Verdict |
+|---|---|---|---|---|---|---|
+| R@1 | 470 | 0.8447 | 0.8447 | +0.0000 | [+0.0000, +0.0000] | no regression |
+| R@5 | 470 | 0.9128 | 0.9128 | +0.0000 | [+0.0000, +0.0000] | no regression |
+| R@10 | 470 | 0.9255 | 0.9255 | +0.0000 | [+0.0000, +0.0000] | no regression |
+| MRR@10 | 470 | 0.8733 | 0.8733 | +0.0000 | [+0.0000, +0.0000] | no regression |
+| Answerable no hit (false-absent, Empty alone) | 470 | 0.0660 | 0.0660 | +0.0000 | [+0.0000, +0.0000] | no regression |
+| Answerable no hit or weak (tier 0) | 470 | 0.1191 | 0.1191 | +0.0000 | [+0.0000, +0.0000] | no regression |
+| Official-30 absent (Empty alone) | 30 | 0.2000 | 0.2000 | +0.0000 | [+0.0000, +0.0000] | no regression |
+| Official-30 absent (tier 0) | 30 | 0.3333 | 0.3333 | +0.0000 | [+0.0000, +0.0000] | no regression |
+
+The top-10 id list is identical on 500 of 500 questions, so every per-type recall is identical too (R@10: knowledge-update 1.000, multi-session 0.934, single-session-assistant 0.946, single-session-preference 0.933, single-session-user 0.984, temporal-reasoning 0.835).
+
+**Verdict: no regression, and no change, on every metric.** The intervals are zero-width because the two runs rank the same ids in the same order on this bench path. Limit: `bench_abstain.py` drives the bench's own retrieval, so this shows no drift in that path (rare-word pin off, no probes); it does not exercise the product code the 0.22 to current commits changed elsewhere.
