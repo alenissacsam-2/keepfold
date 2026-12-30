@@ -8,7 +8,6 @@ its result lands here on the loop's own thread.
 
 from __future__ import annotations
 
-import functools
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -117,14 +116,9 @@ class Shell:
         label, home = str(self.root), str(Path.home())
         return "~" + label[len(home) :] if label.startswith(home) else label
 
-    @functools.cache  # noqa: B019  one Shell per process
     def _hub_config(self):
-        from keepfold.remote import config
-
-        try:
-            return config.load()
-        except config.RemoteConfigError:
-            return None
+        """The joined server as `boot.step_hub` read it: None until then, or when unusable."""
+        return self.ctx.hub_cfg
 
     # ---------- facts the chrome shows ----------
 

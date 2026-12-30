@@ -4,6 +4,7 @@ the secret salt never drawn, and golden frames for the local and the joined page
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from datetime import datetime
@@ -79,6 +80,9 @@ TIMED_OUT = transport.RunResult(transport.TIMED_OUT, b"", [])
 def make_shell(*, joined: bool = True, root=None) -> Shell:
     ctx = Ctx(root=root, joined=joined)
     ctx.hub = PROBE if joined else None
+    if joined:  # what boot.step_hub keeps for the draw loop
+        with contextlib.suppress(remote_config.RemoteConfigError):
+            ctx.hub_cfg = remote_config.load()
     shell = Shell(ctx, spawner=jobs.Spawner(threaded=False))
     shell.page = "home"
     return shell
