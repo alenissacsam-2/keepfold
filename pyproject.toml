@@ -1,6 +1,6 @@
 [project]
 name = "keepfold"
-version = "0.22.0"
+version = "1.0.0"
 description = "One memory for all your AI apps, kept as plain Markdown files on your own computer."
 dynamic = ["readme"]  # README.md with absolute links (tool.hatch.metadata.hooks.fancy-pypi-readme)
 requires-python = ">=3.14"
@@ -8,7 +8,7 @@ license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 keywords = ["mcp", "mcp-server", "memory", "second-brain", "local-first", "markdown", "obsidian"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: End Users/Desktop",
     "Intended Audience :: Developers",
