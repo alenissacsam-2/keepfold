@@ -115,6 +115,25 @@ def test_the_budget_allows_exactly_its_false_absents(fit):
     assert fired(fit, rows) == (20, 0)  # 3 over 13.5 are too many: only the 20s
 
 
+def test_finite_sample_reads_the_budget_against_n_plus_one(fit, monkeypatch):
+    # A cut that lets k of n questions over it lets the next one over with probability
+    # (k+1)/(n+1): the budget of 2 of 500 (floor(2.5) = 2 allowed) is really 3 of 501. On, the
+    # 14 and 15 may no longer both sit over the cut, so the 13.5 `_abs` rows stay out.
+    rows = from_scores([-20] * 20 + [-13.5] * 5, [-15, -14, -12] + [3.0] * 497)
+    assert fired(fit, rows) == (25, 2)
+    monkeypatch.setattr(fit, "FINITE_SAMPLE", True)
+    assert fired(fit, rows) == (20, 0)
+
+
+def test_finite_sample_allows_none_in_a_fold_of_470(fit, monkeypatch):
+    # 376 training answerable questions (a fold of 470): 0.005 x 376 = 1.88 allows 1 over the cut,
+    # a (1+1)/377 = 0.53% held-out rate; on, 0 are allowed (1/377 = 0.27%), whatever the feature
+    rows = from_scores([-20] * 20 + [-14.5] * 5, [-15, -14, -12] + [3.0] * 373)
+    assert fired(fit, rows) == (25, 1)
+    monkeypatch.setattr(fit, "FINITE_SAMPLE", True)
+    assert fired(fit, rows) == (20, 0)
+
+
 def test_empty_answerable_questions_use_the_budget(fit):
     rows = from_scores([-20] * 20 + [-13.5] * 5, [-15, -14, -12] + [3.0] * 497)
     rows[40]["has_hits"] = False  # an answerable question with no hit is a false-absent already

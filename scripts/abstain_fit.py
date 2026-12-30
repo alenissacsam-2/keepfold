@@ -38,6 +38,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # scripts/: bench_abstain (report only)
 
 BUDGET = 0.005  # false-absent on the training answerable questions (half the 1-point budget)
+# Finite-sample cut (off keeps the published tables). A cut that lets k of n training answerable
+# questions over it lets the next one over with probability (k+1)/(n+1), not k/n; with it on, the
+# budget is read against n+1 and k loses one, so the expected held-out false-absent is the budget.
+FINITE_SAMPLE = False
 FOLDS, SEEDS, BOOT = 5, 20, 10_000
 MAX_FEATURES = 4
 LOGISTIC_GAIN = 0.10  # a logistic ships over a threshold only when it beats it by this much
@@ -243,7 +247,9 @@ def fit_rule(
     y = D.abs[hit]
     n_ans = int((~D.abs[train]).sum())
     empties = int((~D.abs[train] & ~D.has_hits[train]).sum())
-    allowed = max(0, math.floor(BUDGET * n_ans + 1e-9) - (empties if count_empty else 0))
+    slack = int(FINITE_SAMPLE)
+    allowed = math.floor(BUDGET * (n_ans + slack) + 1e-9) - slack
+    allowed = max(0, allowed - (empties if count_empty else 0))
     if not y.any() or y.all():
         return None
     if variant == "logistic":
