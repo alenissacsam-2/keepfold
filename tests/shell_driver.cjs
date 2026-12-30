@@ -16,6 +16,7 @@ const launch = () => spawn(cfg.browser, ['--headless=new', '--remote-debugging-p
 let proc = launch();
 process.on('exit', () => { try { proc.kill(); } catch (e) { /* gone */ } });  // every exit path, the fatal ones too: a POSIX browser outlives its parent
 // timeouts: the `until` steps that gave up and are marked "soft": true (any other `until` that gives up ends the run, naming the wait)
+let lostLoad = false;
 const out = { errors: [], csp: [], styles: 0, results: [], timeouts: [] };
 // `where` is the step running and `lastCall` the CDP call sent last: a watchdog that names them tells a page that never loaded from a
 // step that never settled, and a browser that is gone from one that hangs
@@ -59,7 +60,9 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
     } else if (msg.method === 'Runtime.consoleAPICalled' && p.type === 'error') {
       out.errors.push('console.error ' + p.args.map((a) => a.value || a.description).join(' '));
     // ERR_NO_BUFFER_SPACE is skipped: the runner's sockets ran out under a parallel suite (Windows CI), nothing about the page
-    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error' && !/ERR_NO_BUFFER_SPACE/.test(p.entry.text)) {
+    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error' && /ERR_NO_BUFFER_SPACE/.test(p.entry.text)) {
+      lostLoad = true;  // a file of the page never arrived: its script may never have run
+    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error') {
       out.errors.push('log ' + p.entry.source + ': ' + p.entry.text + (p.entry.url ? ' (' + p.entry.url + ')' : ''));
     }
     for (const w of once.splice(0)) if (!w(msg)) once.push(w);
@@ -161,8 +164,11 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       case 'until': {
         v = false;
         const ms = (s.ms || 5000) * (s.soft ? 1 : patience);
-        for (let i = 0; i < ms / 50 && !v; i++) { try { v = await ev(s.js); } catch (e) { /* not up yet */ } if (!v) await sleep(50); }
-        if (!v && !s.soft) throw new Error('until timed out after ' + ms + ' ms at step ' + n + ': ' + s.js.slice(0, 200));
+        const poll = async () => { for (let i = 0; i < ms / 50 && !v; i++) { try { v = await ev(s.js); } catch (e) { /* not up yet */ } if (!v) await sleep(50); } };
+        await poll();
+        // the runner's sockets ran out while the page loaded (ERR_NO_BUFFER_SPACE, Windows CI): the page is not broken, a file of it is missing. Load it once more, as a person would.
+        if (!v && !s.soft && lostLoad) { lostLoad = false; await send('Page.reload'); await sleep(500); await poll(); }
+        if (!v && !s.soft) throw new Error('until timed out after ' + ms + ' ms at step ' + n + ': ' + s.js.slice(0, 200) + ' (page errors: ' + JSON.stringify(out.errors.slice(0, 5)) + ')');
         if (!v) out.timeouts.push({ step: n, js: s.js.slice(0, 160) });
         break;
       }
