@@ -477,14 +477,18 @@ def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, 
         url,
         p,
         [
+            # the animations the slide starts, in order: a fixed wait reads a stalled frame on a loaded runner (the old screen's wg-out
+            # holds its end state until the swap, which a late timer delays past 200 ms), so the steps follow the events instead
+            {
+                "op": "eval",
+                "js": "window.__wg = []; document.addEventListener('animationstart', (e) => { if (e.animationName.startsWith('wg-')) window.__wg.push(e.animationName); }, true); 0",
+                "skip": True,
+            },
             NEXT,
-            wait(60),
+            until_skip("window.__wg.includes('wg-fwd')", 5000),
+            ev("window.__wg[0]"),  # first the old screen fades out (wg-out) ...
             ev(
-                "getComputedStyle(document.querySelector('.wg-slide')).animationName"
-            ),  # first the old screen fades out (wg-out) ...
-            wait(150),
-            ev(
-                "[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"
+                "[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, window.__wg.includes('wg-fwd')]"
             ),  # ... then the new one slides in
             until_skip(
                 "!document.getAnimations().some((a) => (a.animationName || '').startsWith('wg-'))",
