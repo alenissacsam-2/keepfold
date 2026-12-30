@@ -594,3 +594,50 @@ Reading. The 27 Dec partial run (149 answerable) suggested a gate restored the o
 - **LongMemEval-S, 500 of 500 haystacks** (470 answerable, 30 official `_abs`), `bge-small`, rare pin off, `--no-probes`, 11,653 s, scored by `scripts/abstain_study.py --modes bge-small` (5 x 20 grouped CV, 10,000 draws). Against the 28 Dec off-arm rows the table is unchanged: tier 0 held-out false-absent 0.51% [UB 1.03%], official-30 0.307, total false-absent 7.11%, every gain +0.000 and every AUC equal. Only the `t_*` timings differ (a quieter box): P-ENT p95 4.96 ms (was 40.06) and ERAS p95 28.01 ms (was 166.71); the P-ENT bar of 2 ms still fails.
 - **English 200 now measured** (the 28 Dec run lacked those rows; here `lme.jsonl` and `power.jsonl` are scored together, `bge-small`, joint pool): English-200 absent 0.474 for tier 0; best paired gain over tier 0 is `fam` +0.024 [LB -0.006] against the bar of LB >= +0.08. Tier 0 held-out false-absent on this pool 0.68% [UB 1.29%]. Every group fails the false-absent point and bound lines. The E-ABS verdict stays **FAIL**.
 - **Claims:** no committed number in this file changed. Not rerun: the `bge-small/rareB` arm (the code was removed on 28 Dec), `gemma2`, LoCoMo and the bench fixture.
+
+## Replay: finite-sample cut for the false-absent line (30 Dec 2026)
+
+**This section is a replay on stored rows, not a fresh run.** No retrieval ran. Rows: `abst30-out/lme.jsonl` and `power.jsonl` (the 30 Dec collection at `9074047fc`, bge-small, rare pin off), re-scored with `scripts/abstain_study.py` fit (5 x 20 grouped CV, 10,000 paired draws). The Indic and bench lines use the 27 Dec rows (older code, one vault), so they are a sanity check, not the headline.
+
+**What the 0.51% is.** "Tier 0" here is the gate fitted per fold (`abstain_fit.fit_rule`), not product code; the shipped label is `weak_word`, and the shipped catch figures (english_abs 0.365 bm25 / 0.420 bge-small) do not depend on it. The held-out false-absent is the gate's out-of-fold rate over the 470 answerable questions, scope `gate` (the 6.60% with no hit at all are not in it; the `total` column stays at 7.11%). A cut that lets k of n training answerable questions over it lets the next exchangeable one over with probability (k+1)/(n+1). A training fold has n = 376, `floor(0.005 x 376)` = 1 is allowed, so the expected held-out rate is 2/377 = 0.53%, whatever the features are. The measured 0.51% is that number.
+
+**The nine questions behind the 2.4 of 470** (each is a share of the 20 repeats that fired it; the logistic, 30 Dec rows):
+
+| id | share | query | gold rank | gap word(s) |
+|---|---|---|---|---|
+| gpt4_f420262d | 0.80 | the airline flown on Valentine's day | 1 | flied, valentine |
+| 0edc2aef | 0.60 | a hotel for the upcoming trip to Miami | 1 | miami |
+| 8e91e7d9 | 0.45 | the total number of siblings | 4 | siblings |
+| 25e5aa4f | 0.15 | where the Bachelor's in Computer Science was completed | 1 | bachelor, computer |
+| d3ab962e | 0.15 | total distance of the hikes on two consecutive weekends | 2 | distance, hikes |
+| 75499fd8 | 0.10 | what breed is my dog | 1 | breed |
+| 2318644b | 0.05 | accommodation cost per night, Hawaii against Tokyo | 1 | accommodations, hawaii, compared |
+| 6f9b354f | 0.05 | the color the bedroom walls were repainted | 1 | color |
+| gpt4_d12ceb0e | 0.05 | average age of me, my parents and my grandparents | 1 | grandparents |
+
+Causes. (A) A query word no page holds, while the gold page is rank 1 and answers it by another word (Valentine's day for 14 February, siblings for a brother and a sister, Bachelor's for a degree, Miami as the place a preference applies to): 6 questions (the first five rows and the Hawaii one), 2.20 of the 2.40. (B) A short generic question with one content gap (breed, color, grandparents): 3 questions, 0.20; in two the word is in the top chunk and the gap is a stemming and frame miss. (C) Overlapping A: the gold is not first (d3ab962e rank 2, 8e91e7d9 rank 4), 0.60. These are not fixable one by one: with the cut refitted on each fold, removing one question's feature makes another the false-absent. Re-fitted with the finite-sample cut the false-absent set is different (352ab8bd, c4ea545c, d3ab962e, gpt4_7ca326fa; 1.2 of 470).
+
+**The change.** `abstain_fit.FINITE_SAMPLE` (default off, so every older table reproduces; `abstain_study.py --finite-sample` turns it on): `allowed = floor(BUDGET x (n + 1)) - 1` instead of `floor(BUDGET x n)`. It is derived from the exchangeability argument above, not fitted; it was run once per setting, no sweep. Unit tests: `test_finite_sample_reads_the_budget_against_n_plus_one`, `test_finite_sample_allows_none_in_a_fold_of_470`.
+
+**Before and after** (tier-0 gate, bge-small, scope `gate`; held-out false-absent in percent of the answerable questions with 95% UB; absent shares of the no-answer sets; Empty alone and the shipped flag for reference):
+
+| set | measure | before | after (finite-sample) | Empty alone | shipped (Empty or weak0) |
+|---|---|---|---|---|---|
+| LongMemEval-S, 470 + 30 | held-out false-absent | 0.51 [UB 1.03] | **0.26 [UB 0.63]** | | |
+| | official-30 absent (gate) | 0.307 | 0.200 | 0.200 | |
+| | official-30 flagged (gate or weak0) | 0.432 | 0.333 | | |
+| | chosen gate | logistic | threshold (`top_score` below 0.243) | | |
+| LongMemEval-S + english_abs 200 (E-ABS pool) | held-out false-absent | 0.68 [UB 1.29] | **0.36 [UB 0.71]** | | |
+| | english_abs 200 absent | 0.474 | 0.422 | 0.160 | 0.420 |
+| | official-30 absent | 0.367 | 0.352 | 0.200 | |
+| | dated 40 absent (gate fitted on the pool, out of sample) | 0.700 | 0.575 | 0.175 | |
+| Indic pool (27 Dec rows), bge-small | held-out false-absent | 0.72 [UB 1.40] | 0.47 [UB 0.96] | | |
+| | indic_noans 150 absent | 0.721 | 0.702 | 0.687 | 0.907 |
+| Indic pool, bm25 | held-out false-absent | 0.71 [UB 1.34] | 0.60 [UB 1.19] | | |
+| | indic_noans 150 absent | 0.575 | 0.568 | 0.560 | 0.847 |
+
+Reading. The finite-sample cut brings the false-absent under both lines on the LongMemEval-S pool (0.26% [UB 0.63%]) and on the E-ABS pool (0.36% [UB 0.71%]). The price is the gate's own catch: on LongMemEval-S the gate adds nothing over Empty alone any more (3 of the 30 official questions it used to add are gone); on the E-ABS pool english_abs falls from 0.474 to 0.422, which is the shipped flag's 0.420, and dated from 0.700 to 0.575 (5 of 40). The shipped catch figures (english_abs 0.365 bm25 / 0.420 bge-small, dated 0.425 / 0.450, Indic 0.847 / 0.907) do not move: nothing in `src/` changed. On the bench fixture (27 Dec rows, fitted on the dev questions and scored once on the 217 held-out answerable ones) the held-out count is the same before and after for bge-small (7 of 217 with the 4 empty ones; 3 added by the gate), 4 to 3 for bm25: there the cut is not the limit, the vault differs from the one it was fitted on.
+
+**Caveats, stated plainly.** (1) The "held-out" of these lines is the out-of-fold rate over the same 470 questions the gate is fitted on in the other folds; no second answerable set with this code exists in the rows. (2) The `total` false-absent is untouched by this change and dominated by retrieval: 6.85% after (7.11% before), of which 6.60% are answerable questions with no hit at all; the 1.0 line as written is the `gate` scope. (3) E-ABS stays FAIL on the gain line (no group beats tier 0 by +0.08) and the English-200 `fam` gain is the same +0.024 [LB -0.006] story; this change does not touch it. (4) bm25 on LongMemEval was not re-collected on 30 Dec, so it is not replayed.
+
+**Confirmatory run, if wanted (not started, about 3.2 h):** `uv run python scripts/bench_abstain.py --run lme` on the LongMemEval-S file with the same flags as the 30 Dec run (bge-small, rare pin off, `--no-probes`, local models folder; 11,653 s), then `uv run python scripts/abstain_study.py --rows <lme.jsonl> <power.jsonl> --modes bge-small --finite-sample`. The cut does not change the retrieval, so the stored rows already give the same numbers; the run would only guard against a collection fault.

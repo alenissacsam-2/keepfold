@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import abstain_fit as fit
 from abstain_fit import (
     TIER0,
     Data,
@@ -474,7 +475,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--modes", default="bm25,bge-small,bge-small/rareB,gemma2,gemma2/rareB")
     ap.add_argument("--date", default="")
     ap.add_argument("--prereg", default="86449189")
+    ap.add_argument("--finite-sample", action="store_true", help="abstain_fit.FINITE_SAMPLE on")
     a = ap.parse_args(argv)
+    fit.FINITE_SAMPLE = a.finite_sample
     rows = list({(r["id"], r["mode"]): r for p in a.rows for r in load_rows(p)}.values())
     study = run(rows, a.modes.split(","), seeds=a.seeds, boot=a.boot)
     if a.freeze:
