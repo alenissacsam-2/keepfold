@@ -578,8 +578,16 @@ class SystemRoutes(AppHost):
 
     # ---- the desktop app: window, Start with Windows, notifications ----
     def window_show(self, body: dict) -> dict:
-        """A second `keepfold-app` launch brings this app's window up (False: the browser app)."""
-        return {"shown": self.desktop is not None and self.desktop.show()}
+        """A second `keepfold-app` launch brings this app's window up (False: the browser app).
+        `read`: a page id; the window opens that page's reader (the shell's search, Enter)."""
+        pid = body.get("read")
+        if pid is not None and (not isinstance(pid, str) or not pid or len(pid) > 200):
+            raise ValueError("Pick a page.")
+        if self.desktop is None:
+            return {"shown": False}
+        if pid is None:
+            return {"shown": self.desktop.show()}
+        return {"shown": self.desktop.open_page(pid)}
 
     def window_capture(self, body: dict) -> dict:
         """`keepfold capture` (GNOME's shortcut) shows the quick capture box."""

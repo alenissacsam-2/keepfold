@@ -216,14 +216,20 @@ def _hub_hit(row: dict) -> Hit:
     return Hit(row["id"], row["title"] or row["id"], row["score"], "", 0, 0, "", note)
 
 
-def open_in_app(shell, now: float) -> None:
-    """Enter on a match: toast when the app already runs, else start it with no window of ours."""
+def open_in_app(shell, now: float, page_id: str = "") -> None:
+    """Enter on a match: a running app opens that page (`#read=<id>`, by id only, no note text);
+    else the app is started on its home, with no window of ours."""
     shell.toast_at("\u2197 " + say("app.opening"), now)
 
     def work() -> bool:
         from keepfold import app_running
+        from keepfold.app.server import lifecycle
 
-        return bool(app_running.running_url()) or jobs.detach(["app"])
+        url = app_running.running_url()
+        if url:
+            lifecycle.show_window(url, page_id)  # False (browser app): nothing to bring up
+            return True
+        return jobs.detach(["app"])
 
     def done(result: object) -> None:
         ok = result is True
@@ -288,7 +294,7 @@ class Search(Page):
             if shell.text.split() and (not st.busy or st.asked != shell.text):
                 launch(shell, shell.text)
         elif st.results:
-            open_in_app(shell, now)
+            open_in_app(shell, now, st.results[min(st.sel, len(st.results) - 1)].id)
         return True
 
     def draw(self, canvas: Canvas, shell, grid, now: float) -> None:

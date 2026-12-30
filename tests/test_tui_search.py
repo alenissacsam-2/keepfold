@@ -200,10 +200,15 @@ def test_enter_toasts_when_the_app_runs_and_starts_it_when_it_does_not(monkeypat
     search.state(shell).results, search.state(shell).asked = [hit()], "words"
     shell.set_text("words", NOW)
 
+    from keepfold.app.server import lifecycle
+
+    asked = []
+    monkeypatch.setattr(lifecycle, "show_window", lambda url, page="": asked.append(page) or True)
     monkeypatch.setattr(app_running, "running_url", lambda: "http://127.0.0.1:1/?t=x")
     shell.handle("ENTER", NOW)
     shell.spawner.pump()
     assert shell.toast and "Opened in the app" in shell.toast[0] and not started
+    assert asked == [hit().id]  # the selected page's id, nothing from its text
 
     monkeypatch.setattr(app_running, "running_url", lambda: None)
     shell.handle("ENTER", NOW)

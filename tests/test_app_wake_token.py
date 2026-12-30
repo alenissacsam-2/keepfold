@@ -120,6 +120,14 @@ def test_the_wake_token_opens_only_wake_routes(app, fakes):
     assert not app.stop.is_set()
 
 
+def test_window_show_takes_only_a_page_id(app, fakes):
+    for bad in ("", 5, "x" * 201):
+        code, js, _, _ = call(app, "POST", "/api/window/show", {"read": bad}, token=app.wake_token)
+        assert code == 400, bad
+    ok = call(app, "POST", "/api/window/show", {"read": "a b"}, token=app.wake_token)
+    assert (ok[0], ok[1]) == (200, {"shown": False})  # the browser app has no window
+
+
 def test_the_wake_token_counts_only_as_the_header(app):
     """Not as `?t=` and not as the cookie."""
     key = app.wake_token
