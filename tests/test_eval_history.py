@@ -72,6 +72,11 @@ def test_options_before_a_subcommand_are_refused(root):  # noqa: F811
     assert out.exit_code != 0 and "after the subcommand" in out.output
 
 
+def test_vault_from_the_environment_does_not_block_a_subcommand(root):  # noqa: F811
+    out = CliRunner().invoke(app, ["eval", "agent"], env={"KEEPFOLD_VAULT": str(root)})
+    assert out.exit_code == 0, out.output
+
+
 def test_a_page_edit_changes_the_index_key(root, monkeypatch):  # noqa: F811
     from keepfold.catalog import Catalog
     from keepfold.index import Index

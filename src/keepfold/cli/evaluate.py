@@ -115,7 +115,10 @@ def eval_main(ctx: typer.Context, k: int = 8, vault: VaultOpt = None) -> None:
     """Measure ranking on logged usage; bare `keepfold eval` runs `all`."""
     if ctx.invoked_subcommand is None:
         eval_all(k, vault)
-    elif vault is not None or k != 8:  # the subcommand has its own options; never drop them
+    elif (
+        getattr(ctx.get_parameter_source("vault"), "name", "") == "COMMANDLINE"
+        or getattr(ctx.get_parameter_source("k"), "name", "") == "COMMANDLINE"
+    ):  # typer vendors click: compare by name; an env vault is no dropped option
         raise typer.BadParameter(
             "put --k and --vault after the subcommand, e.g. `keepfold eval recall --vault X`."
         )
