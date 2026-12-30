@@ -133,7 +133,7 @@ def test_snippet_prefers_the_sentence_with_the_word():
 
 def test_the_search_waits_for_typing_to_pause(built, monkeypatch):
     calls = []
-    monkeypatch.setattr(search, "find", lambda root, text: calls.append(text) or Found([], 1))
+    monkeypatch.setattr(search, "find", lambda root, text, **kw: calls.append(text) or Found([], 1))
     shell = make_shell(built)
     shell.tick(NOW)  # the empty box: the recent pages are asked at once
     assert calls == [""]
@@ -149,7 +149,7 @@ def test_the_search_waits_for_typing_to_pause(built, monkeypatch):
 
 def test_a_stale_answer_is_dropped(monkeypatch):
     answers = {"old": Found([hit("old")], 1), "new": Found([hit("new")], 1)}
-    monkeypatch.setattr(search, "find", lambda root, text: answers[text])
+    monkeypatch.setattr(search, "find", lambda root, text, **kw: answers[text])
     shell = make_shell(Path("x"))
     search.launch(shell, "old")
     search.launch(shell, "new")  # asked before the first answer landed
@@ -159,7 +159,7 @@ def test_a_stale_answer_is_dropped(monkeypatch):
 
 
 def test_a_worker_error_becomes_a_problem_not_a_crash(monkeypatch):
-    def boom(root, text):
+    def boom(root, text, **kw):
         raise OSError("disk")
 
     monkeypatch.setattr(search, "find", boom)
@@ -197,7 +197,7 @@ def test_enter_toasts_when_the_app_runs_and_starts_it_when_it_does_not(monkeypat
     started = []
     monkeypatch.setattr(jobs, "detach", lambda argv: started.append(argv) or True)
     shell = make_shell(Path("x"))
-    search.state(shell).results = [hit()]
+    search.state(shell).results, search.state(shell).asked = [hit()], "words"
     shell.set_text("words", NOW)
 
     monkeypatch.setattr(app_running, "running_url", lambda: "http://127.0.0.1:1/?t=x")
@@ -344,3 +344,112 @@ def test_wrap_counts_cells_and_cuts_long_words():
     assert search.wrap("\u4e2d\u6587 \u4e2d\u6587", 5) == ["\u4e2d\u6587", "\u4e2d\u6587"]
     assert all(len(line) <= 6 for line in search.wrap("x" * 30 + " y", 6))
     assert search.wrap("", 10) == []
+
+
+# ---------- two stages: words while typing, meaning on a pause ----------
+
+
+@pytest.fixture
+def staged(monkeypatch):
+    """A shell with a ready model whose `find` records (text, lexical) and searches nothing."""
+    monkeypatch.setattr(Shell, "model_ready", property(lambda self: True))
+    calls = []
+
+    def fake(root, text, *, lexical=False, cache=None):
+        calls.append((text, lexical))
+        return Found([hit(text)], 1)
+
+    monkeypatch.setattr(search, "find", fake)
+    return make_shell(Path("x")), calls
+
+
+def test_typing_asks_words_only_and_a_pause_asks_the_full_search_once(staged):
+    shell, calls = staged
+    shell.tick(NOW - 1)
+    shell.set_text("zeb", NOW)
+    shell.tick(NOW)
+    shell.tick(NOW + search.DEBOUNCE + 0.01)
+    shell.spawner.pump()
+    assert calls[1:] == [("zeb", True)]
+    shell.tick(NOW + search.FULL_PAUSE - 0.05)  # not paused long enough
+    assert calls[1:] == [("zeb", True)]
+    shell.tick(NOW + search.FULL_PAUSE + 0.01)
+    shell.tick(NOW + 5)  # asked once only
+    shell.spawner.pump()
+    assert calls[1:] == [("zeb", True), ("zeb", False)]
+    assert not search.state(shell).quick
+
+
+def test_enter_on_quick_matches_opens_the_match_at_once(staged, monkeypatch):
+    shell, calls = staged
+    started = []
+    monkeypatch.setattr(jobs, "detach", lambda argv: started.append(argv) or True)
+    shell.tick(NOW - 1)
+    shell.set_text("zeb", NOW)
+    shell.tick(NOW)
+    shell.tick(NOW + search.DEBOUNCE + 0.01)
+    shell.spawner.pump()
+    shell.handle("ENTER", NOW + 0.2)  # one Enter: no full search first
+    shell.spawner.pump()
+    assert started == [["app"]] and calls[1:] == [("zeb", True)]
+
+
+def test_a_stale_full_answer_is_dropped(monkeypatch):
+    answers = {"old": Found([hit("old")], 1), "new": Found([hit("new")], 1)}
+    monkeypatch.setattr(search, "find", lambda root, text, **kw: answers[text])
+    shell = make_shell(Path("x"))
+    search.launch(shell, "new", lexical=True)
+    search.launch(shell, "old")  # the full search of an older text answers last
+    search.launch(shell, "new")
+    shell.spawner.pump()
+    st = search.state(shell)
+    assert [h.id for h in st.results] == ["new"] and not st.quick
+
+
+def test_without_a_model_one_full_search_runs(built, monkeypatch):
+    monkeypatch.setattr(Shell, "model_ready", property(lambda self: False))
+    calls = []
+    real = search.find
+    monkeypatch.setattr(
+        search, "find", lambda r, t, **kw: calls.append(kw["lexical"]) or real(r, t, **kw)
+    )
+    shell = make_shell(built)
+    settle(shell, "zebracrossing")
+    shell.tick(NOW + 5)
+    assert calls == [False]
+
+
+def test_the_index_is_built_once_per_visit_and_again_on_a_new_visit(built, monkeypatch):
+    monkeypatch.setattr(Shell, "model_ready", property(lambda self: True))
+    builds = []
+    real = search.Index if hasattr(search, "Index") else Index
+
+    import keepfold.index as index_mod
+
+    class Counting(real):
+        def __init__(self, *a, **k):
+            builds.append(1)
+            super().__init__(*a, **k)
+
+    monkeypatch.setattr(index_mod, "Index", Counting)
+    shell = make_shell(built)
+    t = settle(shell, "zebra")  # quick
+    t = settle(shell, "zebracrossing", t + 1)  # quick again
+    shell.tick(t + 1)  # full
+    shell.spawner.pump()
+    assert len(builds) == 1
+    shell.goto("home", t + 2)
+    shell.goto("search", t + 3)
+    settle(shell, "zebra", t + 4)
+    assert len(builds) == 2
+
+
+def test_lexical_search_embeds_nothing(built, monkeypatch):
+    from keepfold.semantic import embedder
+
+    def boom(root):
+        raise AssertionError("the model was asked for")
+
+    monkeypatch.setattr(embedder, "embedder_at", boom)
+    got = search.find(built, "zebracrossing", lexical=True)
+    assert "zebra" in [h.id for h in got.hits]

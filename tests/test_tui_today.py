@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from test_tui_app import NOW, quiet_config, run_shell, screen_text, short_boot, typed  # noqa: F401  (autouse fixtures)
 
-from keepfold.events import EventLog
+from keepfold.events import EventLog, local_day
 from keepfold.levels import APP_CLIENT
 from keepfold.tools import owner_call
 from keepfold.tui import canvas, data, study
@@ -81,7 +81,7 @@ def test_the_plan_cards_and_forecast_come_from_the_fixture_vault(due_root):
     assert any(item["id"] == "two-pointers" for item in plan.items)
     assert len(plan.forecast) == 7 and plan.forecast[0] >= 1 and plan.minutes >= 2
     assert {item["section"] for item in plan.items} <= {"check", "refresh", "learn", "more"}
-    assert plan.day == datetime.now().date().isoformat()
+    assert plan.day == local_day(datetime.now(UTC))  # the 4 h rollover day, not the calendar date
 
 
 def test_reading_the_plan_writes_nothing_and_never_touches_today_md(due_root):
@@ -300,6 +300,7 @@ def test_list_and_study_draw_at_every_size_without_a_control_character(size, mon
     assert "Rust lifetimes" in page
     shell.today.study = study.Study(shell.today.plan.cards)
     assert "card 1 of 1" in screen_text(shell.canvas(*size, NOW))
+    assert screen_text(shell.canvas(*size, NOW)).count("0 done") == 1  # the head only
     shell.today.study.revealed = True
     assert "A bound." in screen_text(shell.canvas(*size, NOW))
     shell.today.study.pos = 1

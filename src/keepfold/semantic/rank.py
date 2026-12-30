@@ -877,10 +877,12 @@ def search(
     near: bool = False,
     keep=None,
     typed: str | None = None,
+    lexical: bool = False,
 ) -> tuple[list[dict], str]:
     """`recall` with the downloaded model; without the embedder, keyword + graph and the
-    NOT_SET_UP notice (never a download)."""
-    embed = embedder.embedder_at(index.vault.root)
+    NOT_SET_UP notice (never a download). `lexical`: that keyword path on purpose (the query is
+    not embedded: the shell's quick matches while typing)."""
+    embed = None if lexical else embedder.embedder_at(index.vault.root)
     return recall(
         index,
         query,

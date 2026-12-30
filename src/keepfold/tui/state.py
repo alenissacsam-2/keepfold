@@ -18,7 +18,7 @@ from keepfold.tui.boot import OK, Boot, Ctx
 from keepfold.tui.canvas import AMBER, FAINT, GREEN, VERM, Canvas, Style
 from keepfold.tui.cells import truncate
 from keepfold.tui.messages import say
-from keepfold.tui.pages import F_KEYS, ORDER, PAGES
+from keepfold.tui.pages import F_KEYS, ORDER, PAGES, search
 from keepfold.tui.transcript import Entry
 
 MIN_COLUMNS = 40
@@ -158,6 +158,8 @@ class Shell:
     # ---------- state changes ----------
 
     def goto(self, page: str, now: float) -> None:
+        if self.page == "search":
+            search.forget_index(self)  # the Index lives for one visit
         self.page = page
         self.text, self.cur, self.sel, self.history_pos = "", 0, 0, None
         PAGES[page].enter(self, now)
@@ -207,6 +209,7 @@ class Shell:
                 return
             entry.lines = [transcript.ok_line(say("add.saved", said=result["said"]))]
             self.toast_at("\u2713 " + result["said"], now)
+            search.forget_index(self)  # the next search sees the new page
             self.refresh_home()
 
         self.spawner.spawn(work, done)
