@@ -30,6 +30,7 @@ __all__ = (
     "_closed_in",
     "_is_session_id",
     "RECEIPT_KINDS",
+    "app_receipt_ids",
     "is_receipt_id",
 )
 
@@ -43,6 +44,21 @@ _RECEIPT_ID = re.compile(rf"\d{{4}}-\d{{2}}-\d{{2}}-(?:{'|'.join(RECEIPT_KINDS)}
 def is_receipt_id(nid: str) -> bool:
     """Is this page id a session receipt's (`2026-12-27-ambient-ab12cd34`)?"""
     return _RECEIPT_ID.fullmatch(nid) is not None
+
+
+def app_receipt_ids(events, ids) -> set[str]:
+    """Of the receipt page ids `ids`, those the app's own clicks left before they stopped writing
+    one: an ambient session whose open event the owner wrote (actor "owner", or no actor and the
+    app as client; an AI chat's says "agent", or names its own client). A pure fold of the log."""
+    app = set()
+    for e in events:
+        if e.get("kind") != "open" or e.get("mode") != "ambient":
+            continue
+        client = (e.get("payload") or {}).get("client")
+        actor = e.get("actor")
+        if actor == "owner" or (actor is None and client == "keepfold-app"):
+            app.add(str(e.get("session", ""))[-8:].lower())
+    return {i for i in ids if is_receipt_id(i) and "-ambient-" in i and i[-8:] in app}
 
 
 # Reads never need or open a session; the first write with none opens "ambient".

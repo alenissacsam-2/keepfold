@@ -46,6 +46,7 @@ from keepfold.dashboard.rows import _imported, _open_notes, _pages, _ring, _titl
 from keepfold.events import EventLog, local_day
 from keepfold.planner import remedial
 from keepfold.render import plain
+from keepfold.session import session_model
 from keepfold.vault import Vault, is_private, page_file, read_notes
 
 YOU = "@you"  # not a valid note id, so it never collides with one
@@ -120,11 +121,13 @@ def _ord(day) -> int:
     return date.fromisoformat(day).toordinal() if day else 0
 
 
-def _closed(vault: Vault, catalog: Catalog, notes: dict, mstates) -> tuple[set, set]:
-    """(private ids, hidden ids): the pages no view shows."""
+def _closed(vault: Vault, catalog: Catalog, notes: dict, mstates, events) -> tuple[set, set]:
+    """(private ids, hidden ids): the pages no view shows. The receipts the app's own clicks left
+    (before they stopped writing them) are hidden: no AI chat happened."""
     private = {n.id for ns in notes.values() for n in ns if is_private(n)}
     hidden = planner.hidden(vault, catalog, private, notes["mistake"])
     private |= planner.hidden_mistakes(mstates, hidden)  # mistakes about private subjects
+    hidden = hidden | session_model.app_receipt_ids(events, [n.id for n in notes["session"]])
     return private, hidden
 
 
@@ -187,7 +190,7 @@ def _open_build(
         (gen, day, pc, exam, trust.load(vault)),
         lambda: levels.fold(trust.counted(vault, events), day, pc, exam),
     )
-    private, hidden = _closed(vault, catalog, notes, mstates)
+    private, hidden = _closed(vault, catalog, notes, mstates, events)
     entries = [e for e in catalog.entries.values() if e.id not in hidden]
     concepts = [e for e in entries if e.kind == "concept"]
     return _Build(
@@ -1016,7 +1019,7 @@ def open_ids(vault: Vault, now: datetime) -> set[str]:
     _, mstates = levels.fold(
         trust.counted(vault, events), day, pc, planner.exam_concepts(vault, catalog, day)
     )
-    _, hidden = _closed(vault, catalog, notes, mstates)
+    _, hidden = _closed(vault, catalog, notes, mstates, events)
     return set(_open_notes([n for ns in notes.values() for n in ns], hidden))
 
 
