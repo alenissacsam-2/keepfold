@@ -318,6 +318,19 @@ def click_targets(e, monkeypatch):
         t._claude(t.commands()[0])
 
 
+def click_remote(e, monkeypatch):
+    from keepfold.remote import config as remote_config, transport
+
+    cfg = remote_config.Remote(
+        host="g19.example.test",
+        ssh_path="ssh",
+        label_salt="0" * 64,
+        joined_at="2026-12-30T00:00:00Z",
+        server_version="0",
+    )
+    transport.run(cfg, ["keepfold", "mcp"], None, 3)  # a hook or MCP call on a joined computer
+
+
 # module: (switch off: no attempt, switch on: the attempt)
 SWITCHES = {
     "update.py": (update_off, update_on),
@@ -334,6 +347,7 @@ SWITCHES = {
     "semantic/model_load.py": (no_click, click_semantic),
     "cli/connect.py": (no_click, click_cli),
     "ai_apps/claude_code.py": (no_click, click_targets),
+    "remote/transport.py": (no_click, click_remote),
 }
 WANT = {
     "update.py": "api.github.com",
@@ -350,6 +364,7 @@ WANT = {
     "semantic/model_load.py": "huggingface.co",
     "cli/connect.py": "marketplace add",
     "ai_apps/claude_code.py": "marketplace add",
+    "remote/transport.py": "g19.example.test",
 }
 
 

@@ -31,7 +31,7 @@ NET_MODULES = {
 }
 NET_CALLS = {"urlopen", "HTTPConnection", "HTTPSConnection", "create_connection", "download_model"}
 FASTEMBED = {"TextEmbedding", "TextCrossEncoder"}
-NET_COMMANDS = {"winget", "brew", "curl", "wget", "Invoke-WebRequest"}
+NET_COMMANDS = {"winget", "brew", "curl", "wget", "Invoke-WebRequest", "ssh"}
 # git's, `ollama pull`, and `claude plugin marketplace add` (Claude Code fetches the plugin)
 NET_VERBS = {"push", "fetch", "clone", "pull", "marketplace"}
 # module: why it is flagged though nothing leaves the PC (so it is not in REGISTRY)
@@ -56,6 +56,8 @@ ALLOWED = {
     "127.0.0.1; nothing leaves the PC",
     "toolkit/clean.py": "the words curl and wget as regexes over a third-party skill's text, to "
     "flag a hostile description; it runs no command and opens no connection",
+    "remote/config.py": "the names `ssh` and `ssh.exe` as the program to look for; it connects "
+    "to nothing (remote/transport.py, registered, runs ssh)",
     "remote/app_link.py": "binds 127.0.0.1:0 only to find a free port for `remote app`'s tunnel",
     "brain_mcp.py": "the brain's `mcp` op (R71 G): TCP_NODELAY on a connection the brain "
     "accepted on 127.0.0.1; it opens no connection",

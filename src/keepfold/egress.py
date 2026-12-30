@@ -124,6 +124,13 @@ REGISTRY: tuple[Egress, ...] = (
         switch="sync.git.remote",
     ),
     Egress(
+        "remote/transport.py",
+        "your own server, through your ssh",
+        "MCP tool calls and results, your prompt for the prime, a folder label (never the path)",
+        "while an AI app runs on a computer that ran `keepfold remote join`",
+        switch="click",
+    ),
+    Egress(
         "bot/client.py",
         "api.telegram.org",
         "a request for new messages to your Telegram bot and its replies: the notes titles and "
