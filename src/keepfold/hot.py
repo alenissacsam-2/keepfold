@@ -1099,8 +1099,9 @@ class Hot:
         if seed and not self._seeded and (plan := self._plan_seeds()) is not None:
             self._seeds, self._seeded = plan, True
         if seed and self._seeds:
-            if self.build(self._seeds[0], stop) != "dl":
-                self._seeds.pop(0)
+            key = self._seeds[0]
+            if self.build(key, stop) != "dl" and self._seeds[:1] == [key]:
+                self._seeds.pop(0)  # not when a clear() emptied the list during the build
             return True
         if self._used:
             self.housekeeping()
