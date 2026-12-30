@@ -172,10 +172,12 @@ class App(
 
     def window_open_browser(self, body: dict) -> dict:
         """A second launch of the browser app: this app opens its own page in the browser. The
-        single-use link (`?o=`) is made and opened here and is in no reply."""
+        single-use link (`?o=`) is made and opened here and is in no reply. `read`: a page id,
+        opened as `#read=<id>`."""
         from . import lifecycle
 
-        self.open_in_browser(lifecycle.start_url(self))
+        url, pid = lifecycle.start_url(self), lifecycle.page_id(body)
+        self.open_in_browser(lifecycle.page_link(url, pid) if pid else url)
         return {"opened": True}
 
     def open_in_browser(self, url: str) -> None:

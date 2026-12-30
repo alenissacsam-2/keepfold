@@ -317,3 +317,13 @@ def test_migrate_reads_the_wake_token_first(tmp_path, monkeypatch, old):
     (tmp_path / "app.json").write_text(json.dumps({"port": 1, **old}))
     assert migrate._old_app(tmp_path) is True
     assert seen[0]["X-Cortex-Token"] == old.get("wake_token", "T")
+
+
+def test_open_browser_takes_a_page_id_and_opens_it_on_the_nonce_link(app, fakes):
+    for bad in ("", 5, "x" * 201):
+        got = call(app, "POST", "/api/window/open-browser", {"read": bad}, token=app.wake_token)
+        assert got[0] == 400, bad
+    ok = call(app, "POST", "/api/window/open-browser", {"read": "a b/c"}, token=app.wake_token)
+    assert (ok[0], ok[1]) == (200, {"opened": True})
+    (opened,) = [c[1] for c in fakes if c[0] == "open"]
+    assert "?o=" in opened and app.token not in opened and opened.endswith("#read=a%20b%2Fc")

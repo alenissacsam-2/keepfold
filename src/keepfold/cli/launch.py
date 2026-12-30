@@ -40,6 +40,9 @@ def app_cmd(
         ),
     ] = False,
     *,
+    read: Annotated[
+        str, typer.Option("--read", hidden=True, help="Open this page id (the shell's search).")
+    ] = "",
     exit_with_stdin: Annotated[
         bool, typer.Option("--exit-with-stdin", hidden=True, help="Stop when stdin closes.")
     ] = False,
@@ -64,6 +67,7 @@ def app_cmd(
         echo=typer.echo,
         safe=safe,
         exit_with_stdin=exit_with_stdin,
+        page=read,
     )
 
 
