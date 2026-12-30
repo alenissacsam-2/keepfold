@@ -877,3 +877,32 @@ Verdict: S16's 1M row is measured now (16 GB cap): memory PASS, reopen FAIL, fin
 refresh not measured. At the 8 GB cap the first vector fill still fails at 1M, in the cache
 rather than the save. Left open: a float16 (or mapped-file) form for rows already saved, which
 would cut the first fill's resident rows by half or more; the `incremental` bench for refresh.
+
+## The first fill's in-memory rows as float16 (VEC16, 30 Dec 2026)
+
+The 1M run above died in the 8 GB cap inside the first fill, which held every row as float32
+(about 4 KB a page). Bar, written before any measurement: memory per page down at least 30 % at
+50,000 pages, and the same ranking on the search bench (`scripts/bench_search.py --models
+bge-small --paths`, paired against the commit before: every top-10 id list equal).
+
+The change: a pass that saves holds each embedded batch as float16 (`vector_fill._held`), which is
+what the store keeps and what every score reads back, and after the read-back each entry's
+manifest is the index's own tuple instead of a parsed copy. A dry run keeps float32.
+
+Measured with `tracemalloc` over `semantic.vectors` on a synthetic 50,000-page vault (100,011
+chunks, random 384-d vectors, `bench_scale_env.FastEmbed`), the bytes a page costs:
+
+| code | peak, default slice (20,000) | peak, slice 1,000 | resident after |
+|---|---|---|---|
+| before | 4,463 | 3,587 | 760 |
+| float16 held, manifests shared | 2,927 (-34.4 %) | 2,526 (-29.6 %) | 563 (-26 %) |
+| float16 only at save, no manifest change (tried, dropped) | 3,541 (-20.7 %) | 2,721 (-24.1 %) | 761 |
+
+The slice-1,000 column is the 1M ratio of slice to pages (20,000 of 1,000,000 is 1,000 of 50,000),
+so it is the closer guess for 1M: just under the bar, not over it. The peak that remains is the
+read-back (about 120 MB of 126) and the mapped-file build in `_publish`; the rows held during the
+fill are 102 MB at 50,000 pages. A fingerprint of the top 10 of 20 random unit queries over the
+final stack is the same before and after (`1339fb96...`). The search bench (`bge-small --paths`,
+4,900 ranked lists over both modes) gives the same ids, the same order and the same scores before
+and after, so the ranking bar holds with nothing to bound. Verdict: bar met at the default slice
+(-34.4 % on the peak). Not measured at 1M: whether the 8 GB cap now holds there.

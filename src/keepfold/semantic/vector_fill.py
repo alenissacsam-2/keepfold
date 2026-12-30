@@ -98,6 +98,13 @@ def _embed(embed, texts: list[str]) -> np.ndarray:
     return _rows_unit(np.asarray(embed(texts), dtype=np.float32))
 
 
+def _held(fill_pass: _Pass, v: np.ndarray) -> np.ndarray:
+    """`v` as the copy holds it: float16 when the pass saves, because that is what the store
+    keeps and every score reads back, so a first fill of 1M pages holds half the bytes (a dry
+    run keeps float32)."""
+    return v.astype(np.float16) if fill_pass.save and fill_pass.conn is not None else v
+
+
 def _rows_unit(v: np.ndarray) -> np.ndarray:
     return v / np.where((n := np.linalg.norm(v, axis=1, keepdims=True)) > 0, n, 1.0)
 
@@ -479,7 +486,7 @@ def _embed_heads(fill_pass: _Pass, todo: list[str], changes: _Changes) -> None:
             if fill_pass.heads is not None and time.monotonic() - started >= fill_pass.heads:
                 break
             callgate.yield_now()  # the fill thread only: rests while a tool call runs
-            vecs = _embed(fill_pass.embed, texts)  # outside a transaction
+            vecs = _held(fill_pass, _embed(fill_pass.embed, texts))  # outside a transaction
             for i, v in zip(batch, vecs, strict=True):
                 fill_pass.cache[i] = (fill_pass.pages[i], False, np.zeros(1, np.int32), v[None])
             changes.changed.update(batch)
@@ -547,7 +554,9 @@ def _embed_page_tail(fill_pass: _Pass, changes: _Changes, run: _TailRun, page_id
         callgate.yield_now()
         part, rest = rest[: run.step], rest[run.step :]
         have = np.concatenate([have, np.array([s for s, _ in part], np.int32)])
-        vecs = np.concatenate([vecs, _embed(fill_pass.embed, [t for _, t in part])])
+        vecs = np.concatenate(
+            [vecs, _held(fill_pass, _embed(fill_pass.embed, [t for _, t in part]))]
+        )
         fill_pass.cache[page_id], changes.dirty, run.done = (
             (meta, not rest, have, vecs),
             True,
@@ -579,6 +588,8 @@ def _save_and_read_back(fill_pass: _Pass, changes: _Changes) -> None:
             del fill_pass.cache[
                 i
             ]  # another process's newer page: in the store, not in this index yet
+        for i, entry in fill_pass.cache.items():  # the index's own tuple: no copy per page
+            fill_pass.cache[i] = (fill_pass.pages[i], *entry[1:])
 
 
 def _still_missing(fill_pass: _Pass, todo: list[str], pending: list[str]) -> bool:
