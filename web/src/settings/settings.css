@@ -4,7 +4,7 @@
 /* ---- Panel: a matte tile with no padding of its own: a heading line, then rows split by hairlines ---- */
 .k-tile.st-panel { max-width: 760px; padding: 0; margin-bottom: 16px; overflow: clip; } /* a row stays readable on a wide window */
 .st-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 18px 24px 12px; }
-.st-head h2, .st-head h3 { flex: 1 1 12ch; min-width: 0; margin: 0; font-size: 1.25rem; line-height: var(--leading-heading); text-wrap: balance; overflow-wrap: anywhere; }
+.st-head h2, .st-head h3 { flex: 1 1 16ch; min-width: 0; margin: 0; font-size: 1.25rem; line-height: var(--leading-heading); text-wrap: balance; overflow-wrap: anywhere; }
 .st-head h2:focus { outline: none; }
 .st-note { margin-inline-start: auto; max-width: 60%; color: var(--tx2); font-size: 14px; font-variant-numeric: tabular-nums; text-align: end; }
 .st-panel > :last-child { margin-bottom: 0; }
