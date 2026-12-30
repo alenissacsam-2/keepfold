@@ -167,9 +167,9 @@ class _ScannerMixin(ScannerHost):
 
     def scan_outside(self, stop: threading.Event | None = None) -> int:
         """Bring the store level with edits made outside this process (Obsidian, a sync): list
-        and stat every page file with the lock free, find the files whose stat differs from
-        `_stat_of_path` (and the unconfirmed rows), then read just those under the lock. Own writes
-        go first (`mark_dirty`). Returns how many pages changed. shortcut: a listing with no
+        and stat every page file with the lock free, find the files whose stat differs from the
+        table's (and the unconfirmed rows), then read just those under the lock. Own writes go
+        first (`mark_dirty`). Returns how many pages changed. shortcut: a listing with no
         page at all against a store with pages is a vanished folder, not a delete: skipped."""
         root = self.vault.root
         if not seams.allowed(root, "read"):
@@ -177,17 +177,14 @@ class _ScannerMixin(ScannerHost):
         with self.lock:
             if (stop is not None and stop.is_set()) or self._db is None or self.catalog is None:
                 return 0
-            known = dict(self.files()[1])  # taken before the listing: a page made between the
-            # two is new to `known`, never missing from the listing
-        n = len(str(root)) + 1
+            have = self.stat_by_rel()  # taken before the listing: a page made between the
+            # two is new to `have`, never missing from the listing
         seen = self._scan()
-        if (stop is not None and stop.is_set()) or (known and not seen):
+        if (stop is not None and stop.is_set()) or (have and not seen):
             return 0  # released while listing, or a vanished folder
         # paced: a scan thread rests for a running tool call every few hundred paths
-        have = {str(p): st for p, st in callgate.paced(known.items())}
-        cand = {rel: v for rel, v in callgate.paced(seen.items()) if have.get(v[3]) != (v[1], v[2])}
-        paths = {v[3] for v in callgate.paced(seen.values())}
-        gone = [p[n:].replace("\\", "/") for p in callgate.paced(have) if p not in paths]
+        cand = {rel: v for rel, v in callgate.paced(seen.items()) if have.get(rel) != (v[1], v[2])}
+        gone = [rel for rel in callgate.paced(have) if rel not in seen]
         unconf = self._unconfirmed(stop)
         cand |= {rel: seen[rel] for rel in unconf if rel in seen}
         with self.lock:

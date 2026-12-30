@@ -166,6 +166,25 @@ class _ReadsMixin(WritesHost):
                     )
             return self._id_of_path, self._stat_of_path
 
+    def stat_by_rel(self, rels=None) -> dict[str, tuple[int, int]]:
+        """rel -> (mtime_ns, size) of the page rows (markers too), read from the table: of `rels`
+        only (the rows it lacks are left out), or of every row. What `scan_outside` and
+        `_outside_picture` compare, without the Path maps `files` builds (600,000 entries and an
+        8 s hold of the lock at 200,000 pages, on a store's first scan)."""
+        sql = "SELECT rel, mtime_ns, size FROM pages"
+        with self.lock:
+            if rels is None:
+                return {rel: (mt, sz) for rel, mt, sz in self.db.execute(sql)}
+            rels, out = list(rels), {}
+            for i in range(0, len(rels), consts.BATCH):
+                part = rels[i : i + consts.BATCH]
+                marks = ",".join("?" * len(part))
+                out.update(
+                    (rel, (mt, sz))
+                    for rel, mt, sz in self.db.execute(f"{sql} WHERE rel IN ({marks})", part)
+                )
+            return out
+
     def count(self, open_only: bool = True) -> int:
         """How many pages the file holds: the open ones, or every row (markers too)."""
         with self.lock:

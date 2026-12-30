@@ -877,3 +877,44 @@ Verdict: S16's 1M row is measured now (16 GB cap): memory PASS, reopen FAIL, fin
 refresh not measured. At the 8 GB cap the first vector fill still fails at 1M, in the cache
 rather than the save. Left open: a float16 (or mapped-file) form for rows already saved, which
 would cut the first fill's resident rows by half or more; the `incremental` bench for refresh.
+
+## The cold start at 1M, profiled at 200,000 and 400,000 pages (30 Dec 2026)
+
+The 1M row above reopens in 56.6 s against the R71 bar of 30 s. The reopen was profiled on
+synthetic vaults of 200,000 and 400,000 pages (`scale_vault`, an index built by `baseline-build`,
+a fresh process, the first `keepfold_find` run inside `callgate.running()` as the server runs it).
+The 1M build was not repeated.
+
+Where a reopen's first find spent its time at 200,000 pages (`cProfile` and a timer on each phase):
+
+| | cost at 200,000 pages | what it is |
+|---|---|---|
+| 1 | 5 to 8 s, with the store's lock held | `IndexStore.files()`, which the scan thread called at open (`scan_outside`) and which `sync(outside=...)` called on every scan: three maps of every page's `Path` (600,000 entries; `Path.__hash__` normalises the string each time). The first find waited on the lock in `edges_into_kinds` (0.2 s to 6 s) |
+| 2 | 1.6 to 6 s | `cascade.pages` built `status` for every page, a `json.loads` of each lazy row's fields, though a rule asks for a few pages (plans, the ends of an edge) |
+| 3 | 1.7 to 2.8 s | `IndexStore._load_rows`: the scan of the pages table (the body is inline in the row, so the whole table is read) |
+| 4 | 10 s and more, ungated only | the name-key fill (`graph.step`) on the scan thread, sharing the GIL with a find that has no call gate (the bench calls the tools without it; the server does not) |
+| 5 | about 1 to 4 s, flat | first-use regex compiles (`dates._pack_rules`) and the imports (1.2 s) |
+
+Fixed: 1 (the scan reads `(mtime_ns, size)` by `rel` from the table, `IndexStore.stat_by_rel`, and
+`_outside_picture` asks only for the rels it was given; the Path maps are built when a reader of
+`Index._ids` or `_stats` asks) and 2 (`cascade._Status` reads a page's status on the first ask).
+Tests: `tests/test_index_scan_thread.py::test_a_scan_finds_the_edits_without_building_the_path_maps`,
+`tests/test_cascade.py::test_pages_reads_the_fields_of_the_pages_it_judges_only`.
+
+Before and after, same vault, alternating processes (the box was busy with other work, so the
+wall time has a wide spread; process CPU seconds, which count every thread, are steadier):
+
+| pages | code | first find, wall s (best of runs) | process CPU s (all runs) |
+|---|---|---|---|
+| 200,000 | before | 11.1 to 15.7 (3 runs gated) | 13.5, 16.7 |
+| 200,000 | after | 3.8 to 5.2 (3 runs gated) | 5.0, 6.2 |
+| 400,000 | before | 34 to 146 (disk-bound runs) | 29.3, 31.7 |
+| 400,000 | after | 17 to 45 | 13.3, 13.9 |
+
+The first find at 200,000 pages is about 3 times faster (import 1.2 s extra on both). The CPU
+seconds at 400,000 fall to 0.45 of before. Scaled to 1M by the 400,000 CPU ratio, the 56.6 s
+reopen would be about 25 s; by the 200,000 and 400,000 growth it is 25 to 35 s. That is at the
+bar, not clearly under it, and it was not measured at 1M. What is left and still linear is
+cause 3 (the table scan, 9 to 14 s at 1M by the 200,000 figures) and the `LazyRow` build in the
+same load; a covering index of the columns `_load_rows` reads, or the body in its own table,
+would remove the scan of the bodies and needs a store schema change (a rebuild of every store).

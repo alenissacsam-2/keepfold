@@ -830,3 +830,35 @@ def test_lint_lists_a_decision_whose_cited_page_changed_after_it(root_plain):
     assert [(f["id"], f["detail"]) for f in found] == [
         ("use-pg", "may be stale: [[pg-notes]] changed on 2026-12-10")
     ]
+
+
+class _CountedRow(dict):
+    """A page row that counts how often its fields are read (a lazy store's row decodes them)."""
+
+    reads: list[str] = []
+
+    def __getitem__(self, key):
+        if key == "fields":
+            self.reads.append(self["id"])
+        return super().__getitem__(key)
+
+
+def test_pages_reads_the_fields_of_the_pages_it_judges_only():
+    """A first find on a 1M store decoded the fields of every page for `status` alone; now a
+    page's status is read when a rule asks (plans, the ends of an edge), and the answer is as
+    before."""
+    _CountedRow.reads.clear()
+
+    def row(i, kind, status=None):
+        return _CountedRow(
+            id=i, kind=kind, title=i, body="", fields={"status": status} if status else {}
+        )
+
+    notes = {
+        "old": row("old", "decision", "superseded"),
+        "plan": row("plan", "track", "active"),
+        **{f"n{k}": row(f"n{k}", "note") for k in range(50)},
+    }
+    got = cascade.pages(notes, [("plan", "old")], [], [])
+    assert got == {"plan": ("[[old]] is superseded", "")}
+    assert set(_CountedRow.reads) == {"old", "plan"}  # the 50 notes were never decoded

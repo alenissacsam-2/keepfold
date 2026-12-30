@@ -148,13 +148,13 @@ class _SyncMixin(SyncHost):
 
     def _outside_picture(self, outside: tuple) -> tuple[dict, dict]:
         """(seen, stored) for a sync of the files `scan_outside` found different, against the
-        stat kept per path."""
+        stat the table keeps per rel."""
         seen, gone, unconf = outside
-        have, root = self.files()[1], self.vault.root
+        have = self.stat_by_rel((*seen, *gone))
         stored = {
             rel: (rel, *st, 0 if rel in unconf else 1)
             for rel in (*seen, *gone)
-            if (st := have.get(root / rel)) is not None
+            if (st := have.get(rel)) is not None
         }
         for rel in gone:
             self._bad.pop(rel, None)
