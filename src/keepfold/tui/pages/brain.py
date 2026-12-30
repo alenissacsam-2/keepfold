@@ -24,7 +24,7 @@ from keepfold.tui.canvas import (
     frac,
     mix,
 )
-from keepfold.tui.cells import text_width, truncate
+from keepfold.tui.cells import pad, text_width, truncate
 from keepfold.tui.messages import say
 from keepfold.tui.pages.base import Page
 from keepfold.tui.widgets import spark
@@ -284,7 +284,7 @@ def _kind_row(canvas: Canvas, at, payload) -> None:
     x, y, sw = at
     name, n, top = payload
     k = round(n / top * KIND_BAR)
-    canvas.put(x, y, f"{truncate(name, 9):<10}", fg=DIM)
+    canvas.put(x, y, pad(truncate(name, 9), 10), fg=DIM)
     canvas.put(x + 10, y, "\u2501" * k, fg=CREASE)
     canvas.put(x + 10 + k, y, "\u2500" * (KIND_BAR - k), fg=GHOST)
     canvas.put(x + sw - len(str(n)), y, str(n), fg=DIM)

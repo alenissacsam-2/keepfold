@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import NamedTuple
 
+from keepfold.tui import cells
 from keepfold.tui.canvas import (
     BAR,
     CREASE,
@@ -21,7 +22,7 @@ from keepfold.tui.canvas import (
     VERM,
     Canvas,
 )
-from keepfold.tui.cells import text_width
+from keepfold.tui.cells import text_width, truncate
 from keepfold.tui.commands import match_cmds
 from keepfold.tui.messages import say
 from keepfold.tui.pages import ORDER, PAGES
@@ -56,7 +57,7 @@ def grid(canvas: Canvas) -> Grid:
 def too_small(w: int, h: int) -> Canvas:
     canvas = Canvas(w, h)
     msg = say("too_small", cols=MIN_W, rows=MIN_H)
-    canvas.put(max(0, (w - text_width(msg)) // 2), h // 2, msg[:w], fg=CREASE)
+    canvas.put(max(0, (w - text_width(msg)) // 2), h // 2, truncate(msg, w), fg=CREASE)
     return canvas
 
 
@@ -66,7 +67,7 @@ def page_head(canvas: Canvas, g: Grid, title: str, summary: str, hints: list) ->
     hints = list(hints)
 
     def width() -> int:
-        return sum(len(key) + len(label) + 4 for key, label in hints) - 2
+        return sum(text_width(key) + text_width(label) + 4 for key, label in hints) - 2
 
     while hints and g.x + g.w - width() < end + 4:
         hints.pop()
@@ -104,7 +105,7 @@ def tab_spans(shell) -> list[tuple[str, int, int, str]]:
     for name in ORDER:
         label, badge = PAGES[name].label, shell.badge(name)
         spans.append((name, x, text_width(label), badge))
-        x += text_width(label) + (len(badge) + 1 if badge else 0) + 3
+        x += text_width(label) + (text_width(badge) + 1 if badge else 0) + 3
     return spans
 
 
@@ -131,12 +132,16 @@ def input_box(canvas: Canvas, shell, top: int, placeholder: str, now: float) -> 
     canvas.put(3, top + 1, "\u203a", fg=VERM, bold=True)
     x0, room = 5, canvas.w - 8
     if not shell.text:
-        canvas.put(x0 + 1, top + 1, placeholder[: room - 1], fg=DIM)
+        canvas.put(x0 + 1, top + 1, truncate(placeholder, room - 1), fg=DIM)
         if caret_on(now):
             canvas.put(x0, top + 1, " ", fg=INK, bg=PAPER)
         return
-    start = max(0, shell.cur - room + 1)
-    canvas.put(x0, top + 1, shell.text[start : start + room], fg=PAPER)
+    start = max(0, shell.cur - 4 * room)  # a mark takes no column, so allow a few chars a column
+    while start < shell.cur and text_width(shell.text[start : shell.cur]) > room - 1:
+        start += 1  # scroll by columns so the caret stays inside the box
+    while start < shell.cur and cells.width(shell.text[start]) == 0:
+        start += 1  # never begin on a mark whose consonant has scrolled away
+    canvas.put(x0, top + 1, cells.fit(shell.text[start:], room), fg=PAPER)
     if caret_on(now):
         under = shell.text[shell.cur] if shell.cur < len(shell.text) else " "
         column = x0 + text_width(shell.text[start : shell.cur])
@@ -172,7 +177,7 @@ def _popup_row(canvas: Canvas, y: int, width: int, match: tuple, selected: bool)
     )
     if cmd.arg:
         canvas.put(6 + len(cmd.name), y, f" <{cmd.arg}>", fg=DIM, bg=bg)
-    canvas.put(26, y, cmd.desc[: width - 26], fg=DIM, bg=bg)
+    canvas.put(26, y, truncate(cmd.desc, width - 26), fg=DIM, bg=bg)
 
 
 def status_line(canvas: Canvas, shell) -> None:

@@ -9,7 +9,7 @@ from typing import Any
 
 from keepfold.tui import commands
 from keepfold.tui.canvas import BAR, CREASE, DIM, GHOST, INK, PAPER, SEL, VERM, Canvas, ease
-from keepfold.tui.cells import text_width
+from keepfold.tui.cells import text_width, truncate
 from keepfold.tui.messages import say
 from keepfold.tui.pages import ORDER, PAGES
 from keepfold.tui.widgets import highlight
@@ -166,7 +166,7 @@ def _key_column(canvas: Canvas, x: int, y: int, width: int, groups: list) -> Non
         y += 1
         for key, what in rows:
             canvas.put(x, y, key, fg=VERM if key == "ctrl+c" else CREASE, bg=BAR)
-            canvas.put(x + 14, y, say(what)[: width - 16], fg=DIM, bg=BAR)
+            canvas.put(x + 14, y, truncate(say(what), width - 16), fg=DIM, bg=BAR)
             y += 1
         y += 1
 

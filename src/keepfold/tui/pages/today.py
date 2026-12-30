@@ -211,7 +211,9 @@ def _forecast(canvas: Canvas, x: int, y: int, plan: study.Plan) -> None:
     for i, n in enumerate(plan.forecast):
         name = say("today.now") if i == 0 else say(f"today.day.{(weekday + i) % 7}")
         cx = x + 1 + i * 5
-        canvas.put(cx + 1 - len(name) // 2, y + 2 + CHART_ROWS, name, fg=PAPER if i == 0 else DIM)
+        canvas.put(
+            cx + 1 - text_width(name) // 2, y + 2 + CHART_ROWS, name, fg=PAPER if i == 0 else DIM
+        )
         canvas.put(cx + 2 - len(str(n)) // 2, y + 3 + CHART_ROWS, str(n), fg=DIM)
     canvas.put(x + 1, y + 5 + CHART_ROWS, say("today.minutes", minutes=plan.minutes), fg=DIM)
 

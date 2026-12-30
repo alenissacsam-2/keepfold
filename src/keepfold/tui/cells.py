@@ -49,7 +49,7 @@ def width(ch: str) -> int:
 
 def widens(base: str, mark: str) -> bool:
     """True when `mark` is VS16 on a one-column symbol, which makes it a two-column emoji."""
-    if mark != VS16 or width(base) != 1:
+    if mark != VS16 or not base or width(base) != 1:
         return False
     return any(lo <= ord(base) <= hi for lo, hi in _EMOJI_RANGES)
 
@@ -65,8 +65,12 @@ def text_width(text: str) -> int:
 
 def clusters(text: str) -> Iterator[str]:
     """Split cleaned text into units never cut: a base with its marks, a conjunct, a ZWJ run."""
+    return _split(clean(text))
+
+
+def _split(text: str) -> Iterator[str]:
     unit = ""
-    for ch in clean(text):
+    for ch in text:
         glued = width(ch) == 0 or _is_vowel_sign(ch) or unit.endswith(ZWJ) or _ends_in_virama(unit)
         if unit and not glued:
             yield unit
@@ -74,6 +78,26 @@ def clusters(text: str) -> Iterator[str]:
         unit += ch
     if unit:
         yield unit
+
+
+def cluster_before(text: str, at: int) -> int:
+    """The offset where the cluster that ends at or before `at` starts (0 when none)."""
+    start = 0
+    for unit in _split(text):
+        if start + len(unit) >= at:
+            return start
+        start += len(unit)
+    return start
+
+
+def cluster_after(text: str, at: int) -> int:
+    """The offset where the cluster that starts at or after `at` ends (len(text) when none)."""
+    start = 0
+    for unit in _split(text):
+        start += len(unit)
+        if start > at:
+            return start
+    return len(text)
 
 
 def _is_vowel_sign(ch: str) -> bool:
@@ -84,15 +108,25 @@ def _ends_in_virama(unit: str) -> bool:
     return bool(unit) and unicodedata.combining(unit[-1]) == _VIRAMA
 
 
+def fit(text: str, columns: int) -> str:
+    """The longest whole-cluster start of text that takes at most `columns`, with no ellipsis."""
+    out, used = "", 0
+    for unit in clusters(text):
+        if used + text_width(unit) > columns:
+            break
+        out, used = out + unit, used + text_width(unit)
+    return out
+
+
 def truncate(text: str, columns: int) -> str:
     """Cut text to at most `columns`, on a cluster boundary, ending in an ellipsis when cut."""
     text = clean(text)
     if text_width(text) <= columns:
         return text
-    out, used = "", 0
-    for unit in clusters(text):
-        step = text_width(unit)
-        if used + step > columns - 1:
-            break
-        out, used = out + unit, used + step
-    return out + ELLIPSIS if columns > 0 else ""
+    return fit(text, columns - 1) + ELLIPSIS if columns > 0 else ""
+
+
+def pad(text: str, columns: int) -> str:
+    """Text cut or padded with spaces to exactly `columns` columns."""
+    text = truncate(text, columns)
+    return text + " " * (columns - text_width(text))
