@@ -7,7 +7,16 @@ import types
 
 import pytest
 
-from keepfold.tui.keys import ESC_WAIT, FakeKeys, Parser, PosixKeys, WindowsKeys
+from keepfold.tui.keys import (
+    ESC_WAIT,
+    PASTE_MAX,
+    PASTE_WAIT,
+    FakeKeys,
+    Parser,
+    PosixKeys,
+    WindowsKeys,
+    paste_text,
+)
 
 
 def parse(data: bytes) -> list[str]:
@@ -119,35 +128,72 @@ def test_flush_drops_an_unfinished_sequence_without_inventing_keys():
 # ---------- bracketed paste ----------
 
 
-def test_a_paste_arrives_as_text_and_its_line_breaks_cannot_press_enter():
+def test_a_paste_is_one_token_and_its_line_breaks_cannot_press_enter():
     keys = parse(b"\x1b[200~hello\nworld\r\n\tend\x1b[201~")
-    assert keys == list("hello world   end")
-    assert "ENTER" not in keys
+    assert keys == ["PASTE:hello world end"]
+    assert paste_text(keys[0]) == "hello world end" and paste_text("a") is None
 
 
 def test_keys_before_and_after_a_paste_still_work():
-    assert parse(b"\x03\x1b[200~ab\x1b[201~\x1b[A") == ["C-C", "a", "b", "UP"]
+    assert parse(b"\x03\x1b[200~ab\x1b[201~\x1b[A") == ["C-C", "PASTE:ab", "UP"]
 
 
 def test_an_escape_sequence_inside_a_paste_is_text_not_a_key():
     keys = parse(b"\x1b[200~\x1b[A rm -rf\x1b[201~")
-    assert "UP" not in keys
-    assert "ENTER" not in keys
+    assert keys == ["PASTE:[A rm -rf"]  # the ESC is a control character and is dropped
 
 
 def test_a_paste_split_anywhere_including_inside_its_end_marker():
     data = b"\x1b[200~a\nb\x1b[201~z"
     for cut in range(1, len(data)):
         parser = Parser()
-        assert parser.feed(data[:cut]) + parser.feed(data[cut:]) == ["a", " ", "b", "z"], cut
+        assert parser.feed(data[:cut]) + parser.feed(data[cut:]) == ["PASTE:a b", "z"], cut
 
 
 def test_a_paste_that_never_ends_keeps_waiting_and_is_not_cut_by_the_esc_timeout():
     parser = Parser()
     parser.feed(b"\x1b[200~abc\x1b")
     assert parser.flush() == []  # that ESC may be the start of the end marker
-    assert parser.feed(b"[201~") == []
+    assert parser.feed(b"[201~") == ["PASTE:abc"]
     assert parser.feed(b"q") == ["q"]
+
+
+def test_an_empty_or_blank_paste_makes_no_token():
+    assert parse(b"\x1b[200~\x1b[201~\x1b[200~ \n\x1b[201~") == []
+
+
+def test_a_paste_is_cut_to_the_limit():
+    keys = parse(b"\x1b[200~" + b"x" * (PASTE_MAX + 500) + b"\x1b[201~")
+    assert len(paste_text(keys[0]) or "") == PASTE_MAX
+
+
+def test_ctrl_c_inside_a_paste_ends_it_and_is_a_key():
+    parser = Parser()
+    assert parser.feed(b"\x1b[200~abc\x03def") == ["PASTE:abc", "C-C", "d", "e", "f"]
+    assert not parser.pasting
+
+
+def test_a_paste_with_no_end_marker_unlocks_after_the_wait():
+    now = [0.0]
+    keys = PosixKeys(source=Chunks(b"\x1b[200~one\ntwo"), clock=lambda: now[0])
+    assert keys.read() == []
+    now[0] += PASTE_WAIT / 2
+    assert keys.read() == []
+    now[0] += PASTE_WAIT
+    assert keys.read() == ["PASTE:one two"]
+    assert not keys.parser.pasting
+    keys.parser.feed(b"")
+    assert keys.parser.feed(b"a\r\x03") == ["a", "ENTER", "C-C"]  # typed keys work again
+
+
+def test_bytes_still_coming_keep_a_long_paste_open():
+    now = [0.0]
+    keys = PosixKeys(source=Chunks(b"\x1b[200~a", b"b", b"c\x1b[201~"), clock=lambda: now[0])
+    out = []
+    for _ in range(3):
+        now[0] += PASTE_WAIT * 0.6  # more than the wait in all, never without bytes for it
+        out += keys.read()
+    assert out == ["PASTE:abc"]
 
 
 # ---------- PosixKeys: reading without blocking, and the Esc timeout ----------
@@ -222,7 +268,7 @@ def win_read(*chars: str) -> list[str]:
 @pytest.mark.parametrize(
     ("chars", "keys"),
     [
-        (("a", "b", " "), ["a", "b", " "]),
+        (("a", "b"), ["a", "b"]),
         (("\r",), ["ENTER"]),
         (("\t",), ["TAB"]),
         (("\x08",), ["BACKSPACE"]),
@@ -254,6 +300,18 @@ def test_windows_function_keys_f1_to_f12():
         assert win_read("\x00", code) == [name]
     assert win_read("\xe0", "\x85") == ["F11"]
     assert win_read("\xe0", "\x86") == ["F12"]
+
+
+def test_windows_keys_waiting_together_are_one_paste_and_a_newline_is_not_enter():
+    assert win_read(*"one\rtwo\r\nend") == ["PASTE:one two end"]
+    assert win_read("a", "\r") == ["PASTE:a"]  # two with a line break is a paste too
+    assert win_read("x", "\x03", "y") == ["x", "C-C", "y"]  # Ctrl+C always stands alone
+
+
+def test_windows_ctrl_c_and_arrows_inside_a_burst_split_it():
+    assert win_read(*"abc", "\x03", *"def") == ["PASTE:abc", "C-C", "PASTE:def"]
+    assert win_read(*"abc", "\xe0", "H", *"d") == ["PASTE:abc", "UP", "d"]
+    assert win_read("\r") == ["ENTER"]  # one typed key is still a key
 
 
 def test_windows_reader_reads_nothing_when_no_key_is_waiting():

@@ -322,3 +322,28 @@ def test_a_hostile_title_and_card_text_cannot_reach_the_terminal():
     page += screen_text(shell.canvas(120, 34, NOW))
     assert not [ch for ch in page if ord(ch) < 32 and ch != "\n" or ch in "\u202e\u2066\x9b"]
     assert "Evil" in page
+
+
+# ---------- paste ----------
+
+
+def test_a_paste_in_study_never_reveals_or_grades_a_card():
+    from test_tui_keys import win_read
+
+    shell = _shell(_plan())
+    shell.today.study = study.Study(shell.today.plan.cards)
+    for key in win_read(*"  3 3\r3 "):  # a burst of spaces, digits and line breaks
+        shell.handle(key, NOW)
+    state = shell.today.study
+    assert state and not state.revealed and not state.grading and not shell.spawner.running
+    assert shell.text == ""
+    shell.handle(" ", NOW)  # a typed space still reveals
+    assert state.revealed
+
+
+def test_a_paste_after_the_answer_is_shown_grades_nothing():
+    shell = _shell(_plan())
+    shell.today.study = study.Study(shell.today.plan.cards)
+    shell.handle(" ", NOW)
+    shell.handle("PASTE:3 3 3", NOW)
+    assert not shell.today.study.grading and not shell.spawner.running

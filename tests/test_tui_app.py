@@ -22,6 +22,7 @@ from keepfold.catalog import Catalog
 from keepfold.events import local_day
 from keepfold.index import Index
 from keepfold.tui import app, boot, canvas, data, fold, intro, jobs, term
+from keepfold.tui import state as state_mod
 from keepfold.tui.boot import Ctx, Outcome
 from keepfold.tui.state import Shell
 from keepfold.vault import Vault
@@ -600,3 +601,46 @@ def test_leaving_the_shell_waits_for_the_writes(shown, built, monkeypatch):
     monkeypatch.setattr(jobs.Spawner, "finish", lambda self, timeout: waited.append(timeout))
     code, _fake, _driver = run_shell(shown, built, [[]])
     assert code == 0 and waited == [app.WRITE_WAIT_S]
+
+
+# ---------- paste ----------
+
+
+def test_a_multi_line_paste_fills_one_input_line_and_runs_nothing(monkeypatch):
+    from test_tui_keys import win_read
+
+    ran = []
+    monkeypatch.setattr(jobs, "run_child", lambda *a, **k: ran.append(a))
+    shell = Shell(Ctx(root=None), version="x")
+    shell.handle("x", NOW)
+    for key in win_read(*"/status\r/doctor\r\nwhy is it slow?\r"):  # a Windows paste: bare \r
+        assert shell.handle(key, NOW) is None
+    assert shell.text == "x/status /doctor why is it slow?" and shell.cur == len(shell.text)
+    assert not shell.log and not shell.spawner.running and not ran
+
+
+def test_a_paste_goes_in_at_the_cursor_and_stops_at_the_input_limit():
+    shell = Shell(Ctx(root=None), version="x")
+    for key in "ab":
+        shell.handle(key, NOW)
+    shell.handle("LEFT", NOW)
+    shell.handle("PASTE:XY", NOW)
+    assert shell.text == "aXYb" and shell.cur == 3
+    shell.handle("PASTE:" + "z" * 5000, NOW)
+    assert len(shell.text) == state_mod.INPUT_LIMIT
+
+
+def test_a_paste_is_not_typed_into_an_open_overlay():
+    shell = Shell(Ctx(root=None), version="x")
+    shell.handle("C-K", NOW)
+    before = dict(shell.pal)
+    shell.handle("PASTE:/quit", NOW)
+    assert shell.overlay and shell.pal == before and shell.text == ""
+
+
+def test_typed_keys_and_ctrl_c_still_work_around_a_paste():
+    shell = Shell(Ctx(root=None), version="x")
+    for key in ["a", "PASTE:b c", "d"]:
+        shell.handle(key, NOW)
+    assert shell.text == "ab cd"
+    assert shell.handle("C-C", NOW) == "quit"
