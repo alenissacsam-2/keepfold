@@ -270,7 +270,7 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
             ev(
                 "window.__hold = false; window.__resolve(); 0"
             ),  # the answer is held until both clicks are in
-            wait(600),
+            until_skip(TOASTS + ".includes('Saved.')"),
             ev(
                 "[window.__posts, document.querySelector('#llm-model .lm-card:nth-child(1) [role=radio]').getAttribute('aria-checked'), "
                 + TOASTS
@@ -354,11 +354,15 @@ def test_llm_a_failing_answer_is_an_error_toast_for_every_control(tmp_path, url)
             click(
                 "#llm-model .lm-card:nth-child(2) [role=radio]"
             ),  # a refused pick goes back to the chosen model
-            wait(900),  # the pick saves ~500 ms after the last change
+            # the pick saves ~500 ms after the last change: wait for the refusal's toast, not for 900 ms
+            until_skip(TOASTS + ".includes('boom /api/llm')"),
             ev(TOASTS),
             ev("!!document.querySelector('.toast-ic')"),
             click("#llm-on [role=switch]"),
-            wait(400),
+            until_skip(
+                TOASTS
+                + ".length >= 2 && document.querySelector('#llm-on [role=switch]').getAttribute('aria-checked') === 'false'"
+            ),
             ev(
                 "["
                 + TOASTS
