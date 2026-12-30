@@ -200,7 +200,17 @@ class PatchTool(ToolHost):
         if not id:
             raise invalid(f"{op} needs id.")
         self._refuse_unseen(id)  # a page outside the app's spaces reads as a missing one
-        kind, nid = self._note_ref(id)
+        try:
+            kind, nid = self._note_ref(id)
+        except VaultError as e:
+            if e.code != "unknown_concept":
+                raise
+            # a patch takes a page id: not the area-creation hint a concept name gets
+            raise VaultError(
+                "unknown_id",
+                f"'{id[:80]}' is not a page id; find one with keepfold_find.",
+                e.did_you_mean,
+            ) from None
         call = _Patch(
             id=id,
             kind=kind,

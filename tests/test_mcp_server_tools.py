@@ -909,3 +909,45 @@ def test_add_duplicate_matches_titles_and_aliases_not_bodies(root):
         assert dup["error"] == "duplicate_suggested" and dup["did_you_mean"] == ["bs"]
 
     run(root, body)
+
+
+def test_patch_unknown_note_id_says_it_is_no_page_id(root):
+    """MCPUX row 12: a note id that is not there is not told to be an area to create."""
+
+    async def body(call):
+        bad = await call(
+            "keepfold_patch",
+            {"id": "hashing-idea", "op": "append_to_section", "target": "Notes", "text": "x"},
+        )
+        assert bad["error"] == "unknown_id"
+        assert "not a page id" in bad["message"] and "keepfold_find" in bad["message"]
+        assert "area" not in bad["message"] and "keepfold_add" not in bad["message"]
+
+    run(root, body)
+
+
+def test_check_item_error_names_the_headings(root):
+    """MCPUX row 13: the missing heading error lists the note's headings."""
+
+    async def body(call):
+        bad = await call(
+            "keepfold_patch",
+            {"id": "sprint-test", "op": "check_item", "target": "Binary search"},
+        )
+        assert bad["error"] == "invalid_argument"
+        assert "Day 2" in bad["message"] and "target = the section heading" in bad["message"]
+
+    run(root, body)
+
+
+def test_patch_description_says_what_check_item_takes():
+    from keepfold.mcp_text import DESCRIPTIONS
+
+    assert "target = the section heading" in DESCRIPTIONS["keepfold_patch"]
+
+
+def test_log_description_teaches_skill_use():
+    """MCPUX row 14: the payload shape is in the description, not only in the error."""
+    from keepfold.mcp_text import DESCRIPTIONS
+
+    assert "skill_use {task, used[]" in DESCRIPTIONS["keepfold_log"]

@@ -164,10 +164,12 @@ DESCRIPTIONS = {
     + "|".join(chats.SOURCES)
     + ", chat_id, title, pages[], again?}; touch {ids[]}; chat_turn {chat "
     "(prime's), user (their message, verbatim), gist (your last answer)}; "
+    "skill_use {task, used[] of skill:x|mcp:x|agent:x|slash:x}; "
     "void {event_id, reason} cancels an event. Others: mode "
     "files.",
     "keepfold_patch": "Edit a note (or me/*): append under a heading, set a field "
-    "(a track's status done|dropped ends a plan), or tick a checklist item. "
+    "(a track's status done|dropped ends a plan), or tick a checklist item "
+    "(check_item: target = the section heading, text = the item). "
     "On me/* pages: user_confirmed="
     "true only for the user's own words, else saved as a guess (ask); a "
     "line clashing with the user's own is not saved. me/portrait, me/core, "

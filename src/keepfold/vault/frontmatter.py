@@ -148,4 +148,9 @@ def _section(lines: list[str], heading: str) -> tuple[int, int]:
                 if n and len(n.group(1)) <= level:
                     return i + 1, j
             return i + 1, len(lines)
-    raise invalid(f"Heading '{want}' is not in the note; use an existing heading.")
+    have = [m.group(2)[:40] for ln in lines if (m := HEADING_RE.match(ln.rstrip("\r\n")))]
+    raise invalid(
+        f"Heading '{want}' is not in the note; use an existing heading"
+        + (f": {', '.join(repr(h) for h in have[:8])}." if have else ".")
+        + " (target = the section heading; for check_item, text = the item.)"
+    )
