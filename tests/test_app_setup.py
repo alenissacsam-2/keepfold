@@ -15,7 +15,7 @@ from _app_helpers import fakes as fakes
 from _app_helpers import unlocked as unlocked
 from _app_helpers import vault as vault
 
-from keepfold import ai_apps
+from keepfold import ai_apps, backup
 from keepfold.app import actions, server, status, wizard
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -608,7 +608,7 @@ def test_backup_verify_with_no_backup_says_so_and_stamps_nothing(app):
     assert job["name"] == "Testing the newest backup" and job["error"] is None
     assert job["line"] == "No backup to test yet. Back up notes folder first."
     assert job["result"]["no_backup"] is True
-    assert "verified" not in (taint.config().get("backup") or {})
+    assert "verified_vaults" not in (taint.config().get("backup") or {})
 
 
 def test_backup_verify_match_stamps_and_names_edits_since(app, vault):
@@ -619,7 +619,7 @@ def test_backup_verify_match_stamps_and_names_edits_since(app, vault):
     job = wait_job(app)
     assert job["error"] is None and job["result"]["ok"] is True
     assert job["line"] == "The newest backup restores and matches your notes."
-    assert taint.config()["backup"]["verified"]["ok"] is True
+    assert backup.stamp_for(taint.config()["backup"], vault)["ok"] is True
     p = next(vault.glob("concepts/*.md"))
     p.write_text(p.read_text(encoding="utf-8") + "\nlater\n", encoding="utf-8")
     os.utime(p, (time.time() + 60, time.time() + 60))  # an edit after the backup: expected
@@ -642,7 +642,7 @@ def test_backup_verify_difference_fails_with_five_lines_and_a_pointer(app, vault
     lines = job["error"].splitlines()
     assert lines[-1] == "Run `keepfold backup verify` for the full list."
     assert 1 < len(lines) <= 6 and all(x.startswith(("changed: ", "missing: ")) for x in lines[:-1])
-    assert taint.config()["backup"]["verified"]["ok"] is False
+    assert backup.stamp_for(taint.config()["backup"], vault)["ok"] is False
 
 
 def test_backup_verify_sealed_backup_asks_for_a_terminal_not_a_passphrase(app, vault):
@@ -669,7 +669,7 @@ def test_backup_verify_sealed_backup_asks_for_a_terminal_not_a_passphrase(app, v
         "text": "This backup needs its passphrase. Test it in a terminal:",
     }
     assert job["line"] == job["result"]["text"]
-    assert "verified" not in (taint.config().get("backup") or {})
+    assert "verified_vaults" not in (taint.config().get("backup") or {})
 
 
 def test_vault_payload_carries_the_restore_test_and_verify_runs_read_only(app, vault, monkeypatch):

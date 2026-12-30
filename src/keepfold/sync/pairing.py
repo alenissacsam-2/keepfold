@@ -56,7 +56,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 
-from keepfold import atomic, backup, seal, vault_format
+from keepfold import atomic, backup, kfhome, seal, vault_format
 from keepfold import devicekeys as dk
 from keepfold.vault import Vault, VaultError, invalid
 
@@ -106,7 +106,7 @@ def _now_iso(now: float) -> str:
 
 
 def _request_path() -> Path:
-    return Path.home() / ".keepfold" / "pairing-request.json"
+    return kfhome.home() / "pairing-request.json"
 
 
 def _load_request() -> dict:
@@ -303,7 +303,7 @@ def waiting(folder: Path, *, now: float | None = None) -> list[dict]:
 
 
 def _lan_path() -> Path:
-    return Path.home() / ".keepfold" / "pairing-lan.json"
+    return kfhome.home() / "pairing-lan.json"
 
 
 def _lan_records() -> dict:
@@ -358,7 +358,7 @@ def _lan_drop(kid: str) -> None:
 
 
 def _tries_path() -> Path:
-    return Path.home() / ".keepfold" / "pairing-attempts.json"
+    return kfhome.home() / "pairing-attempts.json"
 
 
 def _tries() -> dict:

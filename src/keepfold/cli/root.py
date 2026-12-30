@@ -10,7 +10,12 @@ import typer.main
 
 from keepfold import taint
 
-EPILOG = "Run `keepfold COMMAND --help` for one command's options and examples."
+EPILOG = (
+    "Run `keepfold COMMAND --help` for one command's options and examples.\n\n"
+    "Environment: KEEPFOLD_VAULT is the notes folder to use; KEEPFOLD_HOME is the folder "
+    "Keepfold keeps its own files in instead of ~/.keepfold (a sandbox: settings, backups, "
+    "logs, models)."
+)
 
 # The panels of `keepfold --help`, in order, with each panel's commands in order. A command or
 # group of the root that is not here (a plugin's, a hidden one) is left out of every panel.

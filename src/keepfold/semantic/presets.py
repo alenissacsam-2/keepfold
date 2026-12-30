@@ -15,7 +15,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
-from keepfold import cachedir, vecstore
+from keepfold import cachedir, kfhome, vecstore
 
 __all__ = [
     "MODEL",
@@ -205,7 +205,7 @@ MARKER = ".complete"  # doctor.MODEL_READY: `keepfold model download` writes it 
 
 def models_dir() -> Path:
     """Beside ~/.keepfold/config.yaml (the vault pointer, cli._pointer)."""
-    return Path.home() / ".keepfold" / "models"
+    return kfhome.home() / "models"
 
 
 def chosen() -> str:

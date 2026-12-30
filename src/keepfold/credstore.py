@@ -35,7 +35,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from keepfold import atomic
+from keepfold import atomic, kfhome
 from keepfold._proc import NO_WINDOW
 from keepfold.vault import VaultError
 
@@ -104,7 +104,7 @@ Runner = Callable[[list[str], bytes | None], tuple[int, bytes, str]]
 
 
 def file_path(name: str) -> Path:
-    return Path.home() / ".keepfold" / "keys" / FILES.get(_check(name), f"{name}.key")
+    return kfhome.home() / "keys" / FILES.get(_check(name), f"{name}.key")
 
 
 def _dpapi(data: bytes, protect: bool) -> bytes:

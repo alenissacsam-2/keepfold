@@ -8,15 +8,16 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from keepfold import taint
+from keepfold import localstate, taint
 from keepfold.vault import Vault
 
-from . import restoring
+from . import paths, restoring
 
 __all__ = (
     "_kept",
     "_unrestamp",
     "record_verified",
+    "stamp_for",
     "newer_line",
     "_compare_restored",
     "_compare_kept",
@@ -44,16 +45,57 @@ def _unrestamp(data: bytes) -> bytes:
     return b"".join(lines)
 
 
-def record_verified(ok: bool) -> None:
-    """Stamp when a backup was last restored and compared (the doctor's restore test)."""
-    taint.write_config(
-        lambda cfg: {
-            "backup": {
-                **(cfg.get("backup") or {}),
-                "verified": {"at": datetime.now().date().isoformat(), "ok": ok},
-            }
-        }
-    )
+def _key(root: Path) -> str:
+    """The vault's id (localstate's key for its folder), else a hash of its path."""
+    vid = paths._vault_id(root)
+    ok = isinstance(vid, str) and paths.ID_RE.fullmatch(vid)
+    return vid if ok else "path-" + localstate.root_hash(root)
+
+
+def _configured() -> str | None:
+    v = taint.config().get("vault")
+    return v if isinstance(v, str) and v.strip() else None
+
+
+def _is_configured(root: Path) -> bool:
+    """`root` is the vault of config.yaml (or none is set: then the one in use is the one)."""
+    c = _configured()
+    return c is None or taint._same_dir(c, root)
+
+
+def stamp_for(cfg, root: Path | None) -> dict | None:
+    """The `{at, ok}` of the last restore test of the vault `root` in the `backup:` section
+    `cfg`. The old global `verified` belongs to the configured vault; `root` None reads it as is."""
+    cfg = cfg if isinstance(cfg, dict) else {}
+    if root is None:
+        return cfg.get("verified")
+    root, seen = Path(root), cfg.get("verified_vaults")
+    if isinstance(seen, dict) and isinstance(got := seen.get(_key(root)), dict):
+        return got
+    return cfg.get("verified") if _is_configured(root) else None
+
+
+def record_verified(ok: bool, root: Path) -> None:
+    """Stamp when a backup of the vault `root` was last restored and compared (the doctor's
+    restore test), under that vault's own key: testing another vault's backup never stamps the
+    configured one. An old global stamp moves to the configured vault's key (or is replaced,
+    when `root` is that vault)."""
+    root = Path(root)
+    stamp = {"at": datetime.now().date().isoformat(), "ok": ok}
+    key, main, own = _key(root), _is_configured(root), None
+    if not main and (c := _configured()) and Path(c).is_dir():
+        own = _key(Path(c))
+
+    def edit(cfg: dict) -> dict:
+        backup = dict(cfg.get("backup") or {})
+        seen = backup.get("verified_vaults")
+        seen = dict(seen) if isinstance(seen, dict) else {}
+        old = backup.pop("verified", None)
+        if isinstance(old, dict) and own:
+            seen.setdefault(own, old)
+        return {"backup": {**backup, "verified_vaults": {**seen, key: stamp}}}
+
+    taint.write_config(edit)
 
 
 def newer_line(res: dict) -> str | None:

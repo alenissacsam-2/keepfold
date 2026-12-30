@@ -18,6 +18,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from keepfold import kfhome
+
 if TYPE_CHECKING:  # fde loads only inside an SSH session
     from keepfold.fde import Status
 
@@ -58,7 +60,7 @@ def _same_volume(a: Path, b: Path) -> bool:
 def _volumes(vault: Path) -> list[Path]:
     """The folders whose disks must be encrypted: the vault, and ~/.keepfold (logs, local state,
     the brain's keys) when it sits on another volume. Same volume: one probe, not two."""
-    state = Path.home() / ".keepfold"
+    state = kfhome.home()
     return [vault] if _same_volume(vault, state) else [vault, state]
 
 

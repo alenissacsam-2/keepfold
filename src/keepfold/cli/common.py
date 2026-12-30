@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import i18n, taint
+from keepfold import i18n, kfhome, taint
 from keepfold.tui import gate
 
 if TYPE_CHECKING:
@@ -32,7 +32,7 @@ VaultOpt = Annotated[
 
 
 def config_path() -> Path:
-    return Path.home() / ".keepfold" / "config.yaml"
+    return kfhome.home() / "config.yaml"
 
 
 def write_config(**keys) -> Path:

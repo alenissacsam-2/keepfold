@@ -78,7 +78,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
-from keepfold import atomic, credstore, seal, tombstone
+from keepfold import atomic, credstore, kfhome, seal, tombstone
 from keepfold.vault import Vault, VaultError, invalid
 
 SIGN_NAME = "device-sign"
@@ -187,7 +187,7 @@ def _public(sign: Ed25519PrivateKey, seal_pub: bytes) -> dict:
 
 
 def _names_path() -> Path:
-    return Path.home() / ".keepfold" / "device-names.json"
+    return kfhome.home() / "device-names.json"
 
 
 def _local_names() -> dict[str, str]:

@@ -17,6 +17,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from keepfold import kfhome
 from keepfold._proc import NO_WINDOW, Tree
 from keepfold.ai_apps import files
 from keepfold.app import status
@@ -511,7 +512,7 @@ GOOGLE_NOTE = (
 
 def tmp_dir() -> Path:
     """Where uploads and downloaded installers wait: ~/.keepfold/tmp."""
-    return Path.home() / ".keepfold" / "tmp"
+    return kfhome.home() / "tmp"
 
 
 def sweep_uploads(max_age_s: float = 24 * 3600) -> None:

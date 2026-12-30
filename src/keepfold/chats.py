@@ -25,7 +25,7 @@ from datetime import UTC, date, datetime, timedelta
 from itertools import chain, islice
 from pathlib import Path
 
-from keepfold import atomic, tombstone
+from keepfold import atomic, kfhome, tombstone
 from keepfold.brain_mcp import getenv
 from keepfold.events import live
 from keepfold.secret_rules import mask
@@ -63,7 +63,7 @@ def root() -> Path:
 
 def export_root() -> Path:
     """Where imported chat-export conversations live (outside the vault and the repo)."""
-    return Path(getenv("KEEPFOLD_CHAT_EXPORT_DIR") or Path.home() / ".keepfold" / "claude-chat")
+    return Path(getenv("KEEPFOLD_CHAT_EXPORT_DIR") or kfhome.home() / "claude-chat")
 
 
 EXPORT_PROJECT = "claude-ai"

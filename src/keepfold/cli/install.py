@@ -14,7 +14,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import i18n
+from keepfold import i18n, kfhome
 from keepfold.cli import common
 from keepfold.cli.connect import disconnect
 from keepfold.cli.root import app
@@ -175,7 +175,7 @@ def uninstall(
     from keepfold import appdata
 
     link = Path.home() / ".local" / "bin" / "keepfold"
-    home = Path.home() / ".keepfold"
+    home = kfhome.home()
     vault = appdata.config_vault(home)
     data_ok = backups_ok = False
     if remove_app_data:

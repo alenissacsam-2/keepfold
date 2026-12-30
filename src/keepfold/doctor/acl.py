@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from keepfold import kfhome
 from keepfold._proc import NO_WINDOW
 from keepfold.winacl import (
     _ACE,
@@ -159,7 +160,7 @@ def check_vault_acl(root: Path) -> tuple[str, str, str, str]:
 def check_home_acl() -> tuple[str, str, str, str]:
     """WARN when `~/.keepfold` (config, logs, chat copies, backups) is open to other accounts.
     On Windows it reads the folder's ACL like `check_vault_acl`; an unreadable one is a WARN."""
-    name, home = "Keepfold home folder permissions", Path.home() / ".keepfold"
+    name, home = "Keepfold home folder permissions", kfhome.home()
     if not home.exists():
         return "PASS", name, f"{home}: not made yet", ""
     if sys.platform == "win32":

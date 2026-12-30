@@ -11,13 +11,15 @@ import re
 import time
 from pathlib import Path
 
+from keepfold import kfhome
+
 MAX_BYTES = 256 * 1024  # past this, crash.log moves to crash.log.1 (one older file is kept)
 DAY_S = 86400
 BUSY = {"vault_locked", "busy"}  # VaultError codes of a held lock (vault.lock, job_lock)
 
 
 def path() -> Path:
-    return Path.home() / ".keepfold" / "logs" / "crash.log"
+    return kfhome.home() / "logs" / "crash.log"
 
 
 def record(where: str, e: BaseException) -> None:

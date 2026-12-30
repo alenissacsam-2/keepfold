@@ -11,7 +11,7 @@ import shutil
 import time
 from pathlib import Path
 
-from keepfold import crashlog, i18n, secret_rules
+from keepfold import crashlog, i18n, kfhome, secret_rules
 from keepfold.app import status
 
 TAIL = 40
@@ -85,7 +85,7 @@ def _counts(root: Path | None) -> list[str]:
 
 
 def _tail(name: str, root: Path | None) -> list[str]:
-    p = Path.home() / ".keepfold" / "logs" / name
+    p = kfhome.home() / "logs" / name
     try:
         lines = p.read_text(encoding="utf-8", errors="replace").splitlines()[-TAIL:]
     except FileNotFoundError:
@@ -123,7 +123,7 @@ def _bundle(root: Path | None, logs: bool) -> str:
         "",
         "Free disk space:",
         f"- Notes folder drive: {_gb(root)}",
-        f"- Keepfold folder drive: {_gb(Path.home() / '.keepfold')}",
+        f"- Keepfold folder drive: {_gb(kfhome.home())}",
         "",
         "Recent crash records (last 7 days):",
     ]

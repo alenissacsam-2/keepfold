@@ -345,13 +345,13 @@ def _verify_newest(root: Path, latest: str | None, passphrase_stdin: bool) -> tu
     return found[-1], res
 
 
-def _print_verify(res: dict) -> bool:
+def _print_verify(res: dict, root: Path) -> bool:
     """Say what the comparison found; True when the backup matches the vault."""
     from keepfold import backup as backup_mod
 
     day = datetime.fromtimestamp(res["when"]).strftime("%Y-%m-%d %H:%M")
     bad = [f"{k}: {r}" for k in ("missing", "changed") for r in res[k]]
-    backup_mod.record_verified(not bad)
+    backup_mod.record_verified(not bad, root)
     if line := backup_mod.newer_line(res):
         typer.echo(line)
     if res["extra"]:  # a file is in the zip only because it was in the vault when it was made
@@ -392,8 +392,9 @@ def backup_verify(
     Compares pages, events and a hash of each file. Exit 0 when it matches, 1 when it differs, 2
     when there is no backup or it cannot be opened. Edits made after the backup are reported apart,
     not as failures."""
-    _, res = _verify_newest(open_vault(vault).root, latest, passphrase_stdin)
-    if not _print_verify(res):
+    root = open_vault(vault).root
+    _, res = _verify_newest(root, latest, passphrase_stdin)
+    if not _print_verify(res, root):
         raise typer.Exit(1)
 
 

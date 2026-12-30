@@ -36,7 +36,7 @@ import re
 import sys
 from pathlib import Path
 
-from keepfold import taint
+from keepfold import kfhome, taint
 
 REASON = (
     "Keepfold guard: this path is private (a private page or subject, browse/private, .keepfold, "
@@ -51,7 +51,8 @@ _TRUTHY = {"true", "yes", "y", "on", "1"}  # vault.note.TRUTHY (a test keeps the
 _FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.DOTALL)
 _FRONT_CAP = 1 << 20  # bytes read for a page's front matter, so a late `private:` still counts
 _SECRET_HOME = re.compile(  # the same files named through a home shorthand
-    r"(?<![\w.-])(~|\$home|\$env:userprofile|%userprofile%)/\.keepfold/(app\.json|keys|sync|team\.json)\b",
+    r"(?<![\w.-])(?:(?:~|\$home|\$env:userprofile|%userprofile%)/\.keepfold"
+    r"|\$\{?keepfold_home\}?|\$env:keepfold_home|%keepfold_home%)/(app\.json|keys|sync|team\.json)\b",
     re.IGNORECASE,
 )
 # `git` then its options (an option's value may be quoted) then a subcommand that prints history
@@ -78,7 +79,7 @@ _HIDDEN: dict[str, set[str]] = {}  # vault root -> planner.hidden ids, for the o
 def marker() -> Path:
     """The hook's fast gate: the plugin's shell tests for this file before it starts Python, so a
     guard that is off costs no process. `keepfold guard on|off` keeps it and the config equal."""
-    return Path.home() / ".keepfold" / "file-guard.on"
+    return kfhome.home() / "file-guard.on"
 
 
 def set_marker(on: bool) -> None:
@@ -161,7 +162,7 @@ def _secret_paths() -> tuple[str, ...]:
     fallback and recovery keys (keys/), the sync device state (sync/) and the team credentials
     (team.json), and the folder of the saved chats. config.yaml holds settings only, so it stays
     readable (but not writable: `_guard_files`)."""
-    home = Path.home() / ".keepfold"
+    home = kfhome.home()
     # `chats.export_root()`'s rule, kept here so the hook imports no vault code (a test keeps
     # them equal)
     chat_export = os.environ.get("KEEPFOLD_CHAT_EXPORT_DIR") or home / "claude-chat"
@@ -174,9 +175,7 @@ def _secret_paths() -> tuple[str, ...]:
 def _secret(path, cwd: str, search: bool = False) -> bool:
     """`path` is one of those; a Grep (`search`) rooted at ~/.keepfold would read them all."""
     p = _norm(Path(cwd) / str(path))
-    return any(_under(p, s) for s in _secret_paths()) or (
-        search and p == _norm(Path.home() / ".keepfold")
-    )
+    return any(_under(p, s) for s in _secret_paths()) or (search and p == _norm(kfhome.home()))
 
 
 def protected(path, root: str, cwd: str) -> bool:

@@ -128,7 +128,7 @@ def vault(root: Path | None) -> dict:
         "backup_folder": str(where) if where else None,
         # the doctor's restore-test row, [PASS|WARN, text], for the Backups row
         "restore_test": (lambda r: [r[0], i18n.same(r[2])])(
-            doctor.restore_test(taint.config().get("backup"))
+            doctor.restore_test(taint.config().get("backup"), root)
         ),
     }
 

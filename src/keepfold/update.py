@@ -35,6 +35,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urljoin, urlsplit
 
+from keepfold import kfhome
 from keepfold._proc import NO_WINDOW, proxy_env
 
 REPO = "alenissacsam-2/keepfold"  # the GitHub repo that holds the plugin marketplace
@@ -308,7 +309,7 @@ def _latest_from_page(opener, reset=None) -> dict:
 
 def dest_dir(info: dict) -> Path:
     """The folder release `info` is downloaded to: ~/.keepfold/tmp/update-<version>."""
-    return Path.home() / ".keepfold" / "tmp" / f"update-{'.'.join(map(str, info['version']))}"
+    return kfhome.home() / "tmp" / f"update-{'.'.join(map(str, info['version']))}"
 
 
 def _fetch(url: str, opener):
@@ -465,7 +466,7 @@ def prepared() -> Path | None:
         cur = parse_version(current())
     except UpdateError, ValueError:
         return None
-    for d in (Path.home() / ".keepfold" / "tmp").glob("update-*"):
+    for d in (kfhome.home() / "tmp").glob("update-*"):
         try:
             v = parse_version(d.name.removeprefix("update-"))
             ok = (
@@ -504,7 +505,7 @@ STAMP = "previous.json"
 
 def previous_dir() -> Path:
     """The folder that holds the one go-back copy of the installer."""
-    return Path.home() / ".keepfold" / "previous"
+    return kfhome.home() / "previous"
 
 
 def _put(dest: Path, write) -> None:

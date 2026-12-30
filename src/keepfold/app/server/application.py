@@ -13,7 +13,7 @@ import time
 from operator import attrgetter
 from pathlib import Path
 
-from keepfold import i18n, vault_format
+from keepfold import i18n, kfhome, vault_format
 from keepfold.app import exports
 from keepfold.app.routes._common import (
     _checkout,
@@ -430,7 +430,7 @@ class App(
             _open_path(p)
             return {"ok": True}
         if what == "logs":  # ~/.keepfold/logs: where app.log and crash.log are (no vault needed)
-            p = Path.home() / ".keepfold" / "logs"
+            p = kfhome.home() / "logs"
             if not p.is_dir():
                 raise ValueError("There are no logs yet.")
             _open_path(p)

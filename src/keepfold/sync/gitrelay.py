@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
+from keepfold import kfhome
 from keepfold._proc import NO_WINDOW
 from keepfold.session.git_run import git_exe, no_hooks
 from keepfold.vault import Vault, VaultError, invalid
@@ -80,7 +81,7 @@ def repo_path(family: str) -> Path:
     """The bare repo of a device family (its first device's id), outside any vault."""
     if not relay.KID.fullmatch(family):
         raise invalid("That is not a device family id.")
-    return Path.home() / ".keepfold" / "sync" / "git" / f"{family}.git"
+    return kfhome.home() / "sync" / "git" / f"{family}.git"
 
 
 def clean(text: str, remote: str = "") -> str:

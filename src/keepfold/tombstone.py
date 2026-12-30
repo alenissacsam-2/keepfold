@@ -77,7 +77,7 @@ import unicodedata
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from keepfold import atomic, credstore
+from keepfold import atomic, credstore, kfhome
 from keepfold.vault import ID_RE, Vault, VaultError, logical
 
 log = logging.getLogger(__name__)
@@ -710,7 +710,7 @@ def clean(root: Path, tomb: Tombstone, files: dict | None = None) -> dict:
     """The event files of the vault at `root` this device found holding nothing `tomb` takes
     ({path: stat key}, so a changed file is looked at again), from CLEAN in ~/.keepfold (per
     device, like the keys); with `files`, recorded as those. Lost or damaged: {}."""
-    p = Path.home() / ".keepfold" / CLEAN
+    p = kfhome.home() / CLEAN
     if tomb._digest is None:  # the ledger and keys it was made under, in no particular order,
         # and the matching logic's version: a fix to it makes every file be looked at again
         tomb._digest = hashlib.sha256(
@@ -856,7 +856,7 @@ _VAULT_ID = re.compile(r"[0-9A-Z]{26}")
 def mirror_file(vault_id: str) -> Path | None:
     """This device's record file of the ledger of vault `vault_id`; None for a malformed id."""
     return (
-        Path.home() / ".keepfold" / MIRROR / f"{vault_id}.jsonl"
+        kfhome.home() / MIRROR / f"{vault_id}.jsonl"
         if _VAULT_ID.fullmatch(vault_id or "")
         else None
     )

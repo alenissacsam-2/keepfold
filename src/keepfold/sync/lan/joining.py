@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from keepfold import devicekeys as dk
-from keepfold import taint
+from keepfold import kfhome, taint
 from keepfold.secret_rules import log_exc
 from keepfold.sync import pairing, transports
 from keepfold.sync.lan import client
@@ -33,7 +33,7 @@ TIMED_OUT = (
 
 
 def stage_dir() -> Path:
-    return Path.home() / ".keepfold" / "sync" / "lan-join"
+    return kfhome.home() / "sync" / "lan-join"
 
 
 def set_lan(**values: bool) -> None:

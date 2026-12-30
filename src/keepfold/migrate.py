@@ -31,6 +31,8 @@ import threading
 import time
 from pathlib import Path
 
+from keepfold import kfhome
+
 OLD, NEW = ".cortex", ".keepfold"
 MARKER = "migrated"  # in the new folder: the version that finished the move
 DOING = "migrating"  # written in the old vault folder before it moves: the move is unfinished
@@ -143,8 +145,10 @@ def home() -> dict:
     has an old name the code looks up (logs, models, tmp, app.json, config.yaml), so none is
     renamed."""
     h = Path.home()
-    old, new = h / OLD, h / NEW
+    old, new = h / OLD, kfhome.home()
     out = {"old": str(old), "new": str(new)}
+    if kfhome.overridden():  # a sandbox home never takes the real ~/.cortex
+        return {**out, "state": "done" if (new / MARKER).is_file() else "nothing"}
     if not old.is_dir():
         return {**out, "state": "done" if (new / MARKER).is_file() else "nothing"}
     if new.exists():
@@ -532,10 +536,10 @@ def _move_vaults(roots: list[Path] | None) -> list[dict]:
 def _repoint_apps() -> dict:
     """`_apps`, then a marker in ~/.keepfold so the app's start does not repeat it."""
     result = _apps()
-    if result["state"] != "error" and (Path.home() / NEW).is_dir():
+    if result["state"] != "error" and kfhome.home().is_dir():
         # the app's start repoints again next time; a second run finds nothing
         with contextlib.suppress(OSError):
-            (Path.home() / NEW / APPS).write_text(_version() + "\n", encoding="utf-8")
+            (kfhome.home() / APPS).write_text(_version() + "\n", encoding="utf-8")
     return result
 
 
@@ -604,7 +608,7 @@ def at_start(argv: list[str]) -> int | None:
     hooks never print and stop quietly; `migrate` does the move itself and `doctor` reports it;
     a source checkout only prints a hint."""
     cmd = argv[1] if len(argv) > 1 else ""
-    if cmd == "migrate" or not os.path.isdir(os.path.join(Path.home(), OLD)):
+    if cmd == "migrate" or kfhome.overridden() or not os.path.isdir(os.path.join(Path.home(), OLD)):
         return None
     hook = cmd in ("taint", "prime-hook")
     if source_checkout():
@@ -628,7 +632,7 @@ def launch() -> str | None:
     message to show when something blocks or fails, else None."""
     if source_checkout():
         return None
-    new = Path.home() / NEW
+    new = kfhome.home()
     # the AI apps once, after a move from Cortex (the installer's `migrate` usually did it)
     # the device stores move from the app's own start (lifecycle._start_steps), not from here
     r = everything(apps=(new / MARKER).is_file() and not (new / APPS).is_file(), local_state=False)
@@ -659,8 +663,8 @@ def _part_state(
 def status(root: Path | None) -> tuple[str, str, str]:
     """(state ok|warn, value, what to do) for doctor's and the Status page's "Moved from Cortex"
     row, read-only: it never moves anything."""
-    h = Path.home()
-    parts = [("Settings", h / OLD, h / NEW, h / NEW / MARKER, None)]
+    h, new = Path.home(), kfhome.home()
+    parts = [] if kfhome.overridden() else [("Settings", h / OLD, new, new / MARKER, None)]
     if root is not None and not _same(root, h):
         parts.append(("Vault", root / OLD, root / NEW, root / NEW / MARKER, root / NEW / DOING))
     results = [_part_state(*part) for part in parts]

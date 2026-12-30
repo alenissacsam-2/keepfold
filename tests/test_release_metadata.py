@@ -62,7 +62,7 @@ def test_plugin_runs_only_keepfold():
     hooks = load("plugin/hooks/hooks.json")["hooks"]
     commands = [h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]]
     # the one allowed prefix: a bash gate that skips the Python start while the file guard is off
-    gate = '[ -f "$HOME/.keepfold/file-guard.on" ] || exit 0; '
+    gate = '[ -f "${KEEPFOLD_HOME:-$HOME/.keepfold}/file-guard.on" ] || exit 0; '
     commands = [c.removeprefix(gate) for c in commands]
     assert commands and all(c.split()[0] == "keepfold" for c in commands)
     # Claude Code runs hooks in Git Bash, or in Windows PowerShell 5.1 when Git is missing (a

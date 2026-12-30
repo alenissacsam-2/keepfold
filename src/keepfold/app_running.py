@@ -9,14 +9,14 @@ import http.client
 import json
 from pathlib import Path
 
-from keepfold import pids
+from keepfold import kfhome, pids
 
 HOST = "127.0.0.1"  # the app's loopback address; app/server/web.py re-exports it
 
 
 def state_file() -> Path:
     """The file a running app leaves so a second launch can find it."""
-    return Path.home() / ".keepfold" / "app.json"
+    return kfhome.home() / "app.json"
 
 
 def running_url() -> str | None:

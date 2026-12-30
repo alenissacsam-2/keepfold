@@ -63,7 +63,7 @@ from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from keepfold import atomic, credstore, seal, taint
+from keepfold import atomic, credstore, kfhome, seal, taint
 from keepfold.seal import (
     INTRO,
     Identity,
@@ -494,7 +494,7 @@ def recipients_for(
 
 
 def default_live() -> Path:
-    return Path.home() / ".keepfold" / "keys" / KEYRING_FILE
+    return kfhome.home() / "keys" / KEYRING_FILE
 
 
 class Keyring:

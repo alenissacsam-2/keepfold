@@ -24,7 +24,7 @@ from collections.abc import Iterable
 from hashlib import sha256
 from pathlib import Path
 
-from keepfold import atomic, egress
+from keepfold import atomic, egress, kfhome
 from keepfold import devicekeys as dk
 from keepfold.vault import Vault, VaultError, invalid
 
@@ -46,7 +46,7 @@ _PEER_ADDR = re.compile(r"[^\x00-\x20/\\]{1,255}")
 
 
 def peers_path() -> Path:
-    return Path.home() / ".keepfold" / "sync" / "peers.json"
+    return kfhome.home() / "sync" / "peers.json"
 
 
 def load_peers() -> dict[str, dict]:
@@ -323,7 +323,7 @@ def _visit(
         seen.add(ch.peer_kid)
         link = Link(ch)
         theirs = link.manifest()  # the first reply: a peer that refused us closes before it
-        stage = Path.home() / ".keepfold" / "sync" / "lan" / ch.peer_kid
+        stage = kfhome.home() / "sync" / "lan" / ch.peer_kid
         problems, got = _pull(vault, link, theirs, stage, where=where, me=me)
         problems += _round(vault, where)
         sent = _push(vault, link, theirs, where=where, me=me, peer=ch.peer_kid)

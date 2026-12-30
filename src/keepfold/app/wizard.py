@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin, urlsplit
 
-from keepfold import ai_apps, egress, pkgforward, session, update
+from keepfold import ai_apps, egress, kfhome, pkgforward, session, update
 from keepfold._proc import proxy_env
 from keepfold.app import actions, hardware_probe, restart_helper, status
 from keepfold.i18n import t
@@ -963,7 +963,7 @@ def fetch_ollama(job, plan: dict) -> dict:
     place, then swapped in whole for any older copy: Ollama.app into plan["to"] (macOS), or
     plan["to"] itself (Linux, which then gets its systemd user unit). A mismatch or failed
     unpack raises ValueError and leaves no partial Ollama; nothing asks for an admin password."""
-    tmp = Path.home() / ".keepfold" / "tmp"
+    tmp = kfhome.home() / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
     name = plan["fetch"].rsplit("/", 1)[-1]
     archive, sums = tmp / name, tmp / OLLAMA_SUMS

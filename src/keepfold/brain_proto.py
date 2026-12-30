@@ -34,6 +34,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
+from keepfold import kfhome
+
 HOST = "127.0.0.1"
 V = 2
 V1 = 1
@@ -53,7 +55,7 @@ class BrainPaths(NamedTuple):
 
 
 def home() -> Path:
-    return Path.home() / ".keepfold"
+    return kfhome.home()
 
 
 class LazyLog:

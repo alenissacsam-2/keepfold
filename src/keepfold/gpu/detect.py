@@ -9,6 +9,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from keepfold import kfhome
 from keepfold._proc import NO_WINDOW
 
 MIN_DRIVER = 580
@@ -17,7 +18,7 @@ QUERY = "--query-gpu=name,driver_version,memory.total,memory.free"
 
 
 def gpu_dir() -> Path:
-    return Path.home() / ".keepfold" / "gpu"
+    return kfhome.home() / "gpu"
 
 
 def _exe() -> str | None:

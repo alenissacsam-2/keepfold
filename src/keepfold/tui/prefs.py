@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 
+from keepfold import kfhome
 from keepfold.tui.canvas import Style, detect_depth
 
 # (key, options), in the order the page lists them; app.language's options come from i18n
@@ -86,7 +87,7 @@ def style_for(values: Mapping[str, str], env: Mapping[str, str]) -> Style:
 
 
 def _day_file() -> Path:
-    return Path.home() / ".keepfold" / "cache" / "shell-intro-day"
+    return kfhome.home() / "cache" / "shell-intro-day"
 
 
 def intro_due(mode: str | None, today: date) -> bool:

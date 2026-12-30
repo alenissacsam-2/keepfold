@@ -11,6 +11,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from keepfold import kfhome
+
 REMOTE_PROTOCOL = 1  # what `keepfold version --json` reports as `remote_protocol`
 CLIENT_PROTOCOLS = frozenset({REMOTE_PROTOCOL})  # server protocols this client can talk to
 SERVER_PROTOCOLS = frozenset({REMOTE_PROTOCOL})  # client protocols this server accepts
@@ -24,7 +26,7 @@ REMOTE_EXCLUDED = "open in the AI app (on its own computer)"
 
 def remote_json_path() -> Path:
     """~/.keepfold/remote.json, beside team.json (outside the vault, which the server holds)."""
-    return Path.home() / ".keepfold" / "remote.json"
+    return kfhome.home() / "remote.json"
 
 
 def joined() -> bool:
