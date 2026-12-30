@@ -274,12 +274,16 @@ def test_the_last_screen_with_no_app_copies_for_a_web_chat_and_claude_desktop_co
         c,
         [
             NEXT,
-            wait(800),
+            until_skip(
+                "document.querySelector('#wg-body').textContent.includes('Claude Desktop is open. It needs to restart to see Keepfold.') && !!document.querySelector('#wg-body .kr-acts .k-btn')"
+            ),
             ev(
                 "[document.querySelector('#wg-body').textContent.includes('Claude Desktop is open. It needs to restart to see Keepfold.'), [...document.querySelectorAll('#wg-body .kr-acts .k-btn')].map((b) => b.textContent)]"
             ),
             act("__btn('#wg-body', 'I’ll do it').click(); 0"),
-            wait(300),
+            until_skip(
+                "document.querySelector('#wg-body').textContent.includes('Claude Desktop loads Keepfold only when it starts')"
+            ),
             ev(
                 "[document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .k-btn')].map((b) => [b.textContent, b.getAttribute('href')]), document.querySelector('#wg-body .kr-acts').textContent]"
             ),
@@ -483,11 +487,12 @@ def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, 
         [
             # the phases the slide goes through, in order: a fixed wait reads a stalled frame on a loaded runner (the old screen's wg-out
             # holds its end state until the swap, which a late timer delays past 200 ms), so the steps follow the events instead.
+            # The first screen's own wg-fwd (from opening the guide) can start its event late, on a stalled frame, so it is not counted.
             # The out phase is recorded as the app's data-out mark (a microtask after the commit, so it is first); the wg-out animation
             # itself starts at the next frame, and on a stalled frame the 110 ms swap timer wins: the screen swaps and wg-out never starts
             {
                 "op": "eval",
-                "js": "window.__wg = []; document.addEventListener('animationstart', (e) => { if (e.animationName.startsWith('wg-')) window.__wg.push(e.animationName); }, true); new MutationObserver((ms) => ms.forEach((m) => { if (m.target.hasAttribute('data-out')) window.__wg.push('data-out'); })).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-out'] }); 0",
+                "js": "window.__wg = []; window.__s0 = document.querySelector('.wg-slide'); document.addEventListener('animationstart', (e) => { if (e.animationName.startsWith('wg-') && !(e.target === window.__s0 && e.animationName === 'wg-fwd')) window.__wg.push(e.animationName); }, true); new MutationObserver((ms) => ms.forEach((m) => { if (m.target.hasAttribute('data-out')) window.__wg.push('data-out'); })).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-out'] }); 0",
                 "skip": True,
             },
             NEXT,
