@@ -1002,16 +1002,18 @@ Cost of one refresh at 100,000 pages (quiet moments of a busy box; wall ms, one 
 
 | phase | ms at 100k | ms at 10k | grows with pages? |
 |---|---|---|---|
-| detect the change (`pending()`, the dirty set; no stat scan) | under 0.1 | under 0.1 | no |
-| read and parse the page (ruamel front matter, `derive`, phonetic columns) | 8 | 8 | no |
+| detect the change (`pending()`, the dirty set; no stat scan) | under 0.1 | n/m | no |
+| read and parse the page (ruamel front matter, `derive`, phonetic columns) | 8 | n/m | no |
 | row, FTS5, phon, phw, nodes and edges statements (about 30, one page) | 1.5 | 1.5 | no |
-| hot-postings log (`hot_chg` insert, only when the table is on) | under 0.1 | under 0.1 | no |
+| hot-postings log (`hot_chg` insert, only when the table is on) | under 0.1 | n/m | no |
 | `COMMIT` (WAL fsync) | 20-27 | 22-25 | no (the disk) |
-| `wal_checkpoint(TRUNCATE)` on a second connection (the old text must leave the WAL) | 17 | about 17 | no (the disk) |
+| `wal_checkpoint(TRUNCATE)` on a second connection (the old text must leave the WAL) | 17 | n/m | no (the disk) |
 | `poll()`: `PRAGMA data_version` after that checkpoint | 6 | 1.3 | yes: the other connection's WAL restart drops this connection's page cache |
-| settle the withheld set, row-map apply | under 0.5 | under 0.5 | no |
-| total refresh | 46-54 | 50-58 | almost flat |
+| settle the withheld set, row-map apply | under 0.5 | n/m | no |
+| total refresh | 46-54 | 50-82 (median 53) | almost flat |
 | the next find (not part of the refresh) | 6-10 | 6 | slightly |
+
+(n/m: not measured apart at 10,000 pages; the 10,000 run timed the statements and the whole refresh.)
 
 Cause. No phase walks all rows, re-stats the files, rebuilds a cache or folds a log: one edit
 writes one page. The time is the commit and the truncating checkpoint, both disk syncs, plus the
