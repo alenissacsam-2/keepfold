@@ -160,6 +160,17 @@ def _text(r) -> str:
 
 def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
     home, vault = tmp_path / "home", tmp_path / "vault"
+    plain_cli = run_cli
+
+    def run_cli(*args, timeout: float = 120):
+        """Commands run beside the live app, which holds the vault lock for its own writes: the
+        CLI waits 5 s for it, and a loaded runner can keep it longer. Exit 75 is the retry
+        answer (vault_locked); any other answer is final."""
+        end = time.monotonic() + 90
+        while (r := plain_cli(*args, timeout=timeout)).returncode == 75 and time.monotonic() < end:
+            time.sleep(1)
+        return r
+
     # 1. init: folders, a git repo, and the pointer at the vault
     r = run_cli("init", vault)
     assert r.returncode == 0, r.stderr
@@ -262,9 +273,10 @@ def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
                 text = _text(res)
                 assert not any(s in text for s in SECRETS), (name, text)
 
-        # 9. Quit: the process ends within 5 s and no upload is left behind
+        # 9. Quit: the process ends (30 s: Windows tears a process down slowly on a loaded
+        # runner; a hang still fails) and no upload is left behind
         assert api.call("POST", "/api/quit", {})[0] == 200
-        assert app.wait(timeout=5) == 0
+        assert app.wait(timeout=30) == 0
         assert not list((home / ".keepfold" / "tmp").glob("upload-*"))
     finally:
         if app.poll() is None:
