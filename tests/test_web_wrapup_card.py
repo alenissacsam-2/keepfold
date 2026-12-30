@@ -217,7 +217,9 @@ def test_fifty_private_strings_never_reach_the_card(tmp_path, url, live):
         [
             *QUIET,
             until("!!document.querySelector('#activity .wa-c[role=gridcell]')", 8000),
-            ev(OPEN),
+            # a real click, made again until the dialog is up: the page re-draws around the button while the
+            # unstubbed tonight data loads, and a script click on a button that is then replaced opens nothing
+            click("#activity .wa-foot .k-btn", "!!document.querySelector('#share-card')"),
             until(DRAWN, 8000),
             N("texts", "window.__texts"),
             N(

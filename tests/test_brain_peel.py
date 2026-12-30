@@ -227,18 +227,23 @@ STILL = r"""(async () => {
   const y2 = b.camera.yaw;
   await sleep(900);
   out.key = { step: Math.abs(y2 - y1), coast: Math.abs(b.camera.yaw - y2) };
-  // a view switch: the camera flies, or it jumps (the scene fades)
-  const c0 = b.camera;
-  b.setView('galaxy');
-  // the first frame that moves the camera (a flight's first frames, or the jump of the fade): a timer
-  // sleep runs late on a busy runner and by then the flight (600 ms) is nearly over
-  const t0 = performance.now();
-  while (gap(b.camera, c0) === 0 && performance.now() - t0 < 5000) await new Promise(requestAnimationFrame);
-  const cFirst = b.camera;
-  await sleep(300);
-  const c450 = b.camera;
-  await sleep(900);
-  out.view = { early: gap(cFirst, b.camera), late: gap(c450, b.camera) };
+  // a view switch: the camera flies (600 ms, easing out fast), or it jumps (the scene fades). A flight is told from a jump by its
+  // first moving frame being short of the end: a software-drawn frame on a busy runner can come after the whole flight, and that
+  // frame cannot tell, so the switch is made up to 4 times (back and forth) and the test reads the best of them.
+  out.view = [];
+  for (let n = 0; n < 4; n++) {
+    const c0 = b.camera;
+    b.setView(n % 2 ? 'brain' : 'galaxy');
+    // the first frame that moves the camera: a timer sleep runs late on a busy runner and by then the flight is nearly over
+    const t0 = performance.now();
+    while (gap(b.camera, c0) === 0 && performance.now() - t0 < 5000) await new Promise(requestAnimationFrame);
+    const cFirst = b.camera;
+    await sleep(300);
+    const c300 = b.camera;
+    await sleep(900);
+    out.view.push({ early: gap(cFirst, b.camera), late: gap(c300, b.camera) });
+    if (out.view.at(-1).early > 0.01) break;  // a frame inside the flight was seen: that is the claim
+  }
   return out;
 })()"""
 
@@ -254,8 +259,12 @@ def test_the_3d_scene_is_still_under_reduced_motion(tmp_path, demo_page, reduced
     if reduced:
         assert p["spin"] == 0
         assert p["key"]["step"] > 0 and p["key"]["coast"] == 0
-        assert p["view"]["late"] == 0  # it jumped: nothing moves after the first moments
+        assert all(
+            v["late"] == 0 for v in p["view"]
+        )  # it jumped: nothing moves after the first moments
     else:
         assert p["spin"] > 0.01
         assert p["key"]["coast"] > 0.01
-        assert p["view"]["early"] > 0.01  # still flying at its first frame
+        assert (
+            max(v["early"] for v in p["view"]) > 0.01
+        )  # still flying at a first frame (the best of up to 4 flights)
