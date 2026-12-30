@@ -8190,6 +8190,15 @@
     ],
     "plural": false
   },
+  "Keepfold looks for the AI apps on this computer.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold makes a Keepfold Sync folder there.": {
     "where": [
       "app"
