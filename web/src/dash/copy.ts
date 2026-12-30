@@ -21,7 +21,7 @@ function fallbackCopy(text: string): boolean {
   return ok;
 }
 
-export async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string, say = true): Promise<boolean> {
   let ok = false;
   try {
     if (navigator.clipboard && window.isSecureContext) {
@@ -32,7 +32,7 @@ export async function copyText(text: string): Promise<boolean> {
     ok = false;
   }
   if (!ok) ok = fallbackCopy(text);
-  if (ok) toast(t('Copied.'));
+  if (ok) say && toast(t('Copied.'));
   else toast.error(t('Copy failed. Select the text and copy it.'));
   return ok;
 }

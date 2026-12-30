@@ -3022,6 +3022,7 @@
     ],
     "files": [
       "src/dash/home/Start.tsx",
+      "src/dash/study/StartReview.tsx",
       "src/screens/connect.tsx"
     ],
     "plural": false
@@ -3263,6 +3264,26 @@
     ],
     "files": [
       "src/dash/copy.ts"
+    ],
+    "plural": false
+  },
+  "Copied. No AI app is connected yet, so connect one to paste it into.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/StartReview.tsx"
+    ],
+    "plural": false
+  },
+  "Copied. Paste it into Claude or another connected AI app.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/StartReview.tsx"
     ],
     "plural": false
   },

@@ -346,6 +346,8 @@
   "Concepts take their state; study topics are tinted from Needs refresh to Solid; other topics are grey.": "ആശയങ്ങൾക്ക് അവയുടെ നിലയുടെ നിറം; പഠന വിഷയങ്ങൾ “പുതുക്കണം” മുതൽ “ഉറച്ചത്” വരെ നിറം മാറും; മറ്റ് വിഷയങ്ങൾ ചാരനിറം.",
   "Confident miss": "ഉറപ്പോടെ തെറ്റിയത്",
   "Connect": "ബന്ധിപ്പിക്കുക",
+  "Copied. Paste it into Claude or another connected AI app.": "പകർത്തി. ഇത് Claude-ലോ മറ്റൊരു കണക്റ്റ് ചെയ്ത AI ആപ്പിലോ പേസ്റ്റ് ചെയ്യുക.",
+  "Copied. No AI app is connected yet, so connect one to paste it into.": "പകർത്തി. ഇതുവരെ ഒരു AI ആപ്പും കണക്റ്റ് ചെയ്തിട്ടില്ല, അതിനാൽ പേസ്റ്റ് ചെയ്യാൻ ആദ്യം ഒന്ന് കണക്റ്റ് ചെയ്യുക.",
   "Connect AI apps": "AI ആപ്പുകൾ ബന്ധിപ്പിക്കുക",
   "Connect an AI app": "ഒരു AI ആപ്പ് ബന്ധിപ്പിക്കുക",
   "Connect an AI app first (above) and restart it. Then try these in Claude:": "ആദ്യം ഒരു AI ആപ്പ് ബന്ധിപ്പിച്ച് (മുകളിൽ) അത് റീസ്റ്റാർട്ട് ചെയ്യുക. എന്നിട്ട് Claude-ൽ ഇവ പരീക്ഷിക്കുക:",
