@@ -440,3 +440,33 @@ def test_home_has_no_axe_problem_with_the_new_rows_and_with_the_review_dialog_op
         setup=opened,
     )
     assert r["problems"] == [], r["problems"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_poll_that_shrinks_the_queue_mid_review_does_not_move_the_card(tmp_path, url):
+    two = student(today=student()["today"][:2], loops=[], follow_ups=[])
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(500),
+            *OPEN_HOME[2:],
+            KEYS["space"],
+            until("!!document.querySelector('.st4-rv-a p')"),
+            KEYS["3"],
+            until("document.querySelector('.st4-rv-n').innerText === 'Card 2 of 2'"),
+            # the 3 s poll brings the rated card's count to Home, which reloads the queue (now one card): this run keeps its own two
+            until(f"{COUNT} === '1'", 9000),
+            wait(500),
+            E("n", "(document.querySelector('.st4-rv-n') || {}).innerText"),
+            KEYS["space"],
+            until("!!document.querySelector('.st4-rv-a p')"),
+            E("a", "document.querySelector('.st4-rv-a p').innerText"),
+        ],
+        init=home_app(two, NEEDS + STUB_JS + POLL.replace(PLAN, json.dumps(two["today"]))),
+    )
+    v = out["by"]
+    assert v["n"] == "Card 2 of 2" and v["a"]
+    clean(out)

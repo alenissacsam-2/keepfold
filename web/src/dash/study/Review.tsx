@@ -71,7 +71,8 @@ function endCard(rated: number, next: ReturnType<typeof nextReview> | null | und
 }
 
 /** One run through the cards. Mounted fresh on each open, so it starts at the first card with nothing shown. */
-function Session({ cards, close }: { cards: Card[]; close: () => void }) {
+function Session({ cards: queued, close }: { cards: Card[]; close: () => void }) {
+  const [cards] = useState(queued); // the cards of this run: the queue shrinks as they are rated (and when an app grades one), which must not move the card under the reader
   const [at, setAt] = useState(0), [shown, setShown] = useState(false), [rated, setRated] = useState(0), [failed, setFailed] = useState(false);
   const busy = useRef(false), swallow = useRef(false);
   const card = cards[at], home = useStore(dash).home, next = home && nextReview(home);
