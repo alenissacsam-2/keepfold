@@ -60,12 +60,7 @@ def _rel(n: int):
     return lambda m, t, s: (t + n * _D,)
 
 
-# present or ahead / back cues for a bare "kal", in its own sentence
-_AHEAD = re.compile(rf"{_B}(?:hai|hain|है|हैं){_E}", re.IGNORECASE)
-_BACK = re.compile(
-    rf"{_B}(?:tha|thi|thin|hua|hui|kiya|gaya|gayi|gaye|था|थी|थीं|हुआ|हुई|किया|गया|गई|गए){_E}",
-    re.IGNORECASE,
-)
+_AHEAD, _BACK = dates._AHEAD, dates._BACK
 
 
 def _kal(m, t, s):
@@ -99,7 +94,7 @@ _RULES = [
         ),
         (rf"{_B}(?:naale|naalae|naaley|നാളെ)", _rel(1)),
         (rf"{_B}(?:innale|innalae|ഇന്നലെ)", _rel(-1)),
-        (rf"{_B}(?:kal|कल){_E}", _kal),
+        (rf"{_B}(?:kal|कल|کل){_E}", _kal),
         (r"明天", _rel(1)),
         (r"昨天", _rel(-1)),
         (r"(?<!大)后天|(?<!大)後天", _rel(2)),

@@ -61,10 +61,10 @@ CASES = [
     ("三月之后", (date(2026, 4, 1), TODAY)),
     ("2026年3月以来", (date(2026, 3, 1), TODAY)),
     # Hindi, in script and romanised
-    ("कल", day(2026, 12, 4)),
+    ("कल था", day(2026, 12, 4)),
     ("kal raat maine kya dekha", day(2026, 12, 4)),
     ("कल जमा करना होगा", day(2026, 12, 6)),
-    ("परसों", day(2026, 12, 3)),
+    ("परसों था", day(2026, 12, 3)),
     ("आज", (TODAY, TODAY)),
     ("पिछले हफ्ते", LAST_WEEK),
     ("pichle hafte", LAST_WEEK),
@@ -255,3 +255,25 @@ def test_chinese_day_week_and_month_day_in_a_question():
     assert (q.lo, q.hi, q.bare) == ("2026-03-05", "2026-03-05", True)
     q = query.parse("上周的数学作业", TODAY)
     assert (q.lo, q.hi, q.bare) == ("2026-11-23", "2026-11-29", False)
+
+
+# "kal" is yesterday and tomorrow in Hindi and Urdu: the tense decides, no cue searches both
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("kal pariksha hai", day(2026, 12, 6)),
+        ("कल परीक्षा है", day(2026, 12, 6)),
+        ("کل امتحان ہے", day(2026, 12, 6)),
+        ("kal pariksha thi", day(2026, 12, 4)),
+        ("कल परीक्षा थी", day(2026, 12, 4)),
+        ("کل امتحان تھا", day(2026, 12, 4)),
+        ("kal", (date(2026, 12, 4), date(2026, 12, 6))),
+        ("कल", (date(2026, 12, 4), date(2026, 12, 6))),
+        ("کل", (date(2026, 12, 4), date(2026, 12, 6))),
+        ("parson pariksha hai", day(2026, 12, 7)),
+        ("parson pariksha thi", day(2026, 12, 3)),
+        ("پرسوں", (date(2026, 12, 3), date(2026, 12, 7))),
+    ],
+)
+def test_kal_and_parson_follow_the_tense(text, want):
+    assert dates.when(text, TODAY) == want

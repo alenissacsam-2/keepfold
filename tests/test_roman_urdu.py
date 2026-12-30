@@ -159,7 +159,7 @@ TODAY = date(2026, 11, 29)  # a Sunday: this week began on Monday 23 Nov
         ("aaj ka imtihan", date(2026, 11, 29), date(2026, 11, 29)),
         ("kal imtihan tha", date(2026, 11, 28), date(2026, 11, 28)),
         ("kal imtihan hoga", date(2026, 11, 30), date(2026, 11, 30)),
-        ("parson ka test", date(2026, 11, 27), date(2026, 11, 27)),
+        ("parson ka test", date(2026, 11, 27), date(2026, 12, 1)),  # no tense: both sides
         ("guzishta kal", date(2026, 11, 28), date(2026, 11, 28)),
         ("pichle hafte ke notes", date(2026, 11, 16), date(2026, 11, 22)),
         ("guzishta hafte ke notes", date(2026, 11, 16), date(2026, 11, 22)),
