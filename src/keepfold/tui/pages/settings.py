@@ -67,7 +67,8 @@ def change(shell, step: int, now: float) -> None:
 
     def done(result: object) -> None:
         if isinstance(result, Exception):
-            apply(shell, key, old)
+            if shell.prefs[key] == new:  # a newer choice is on screen and gets stored: keep it
+                apply(shell, key, old)
             shell.toast_at(say("settings.failed", name=_label(key)), now)
 
     shell.spawner.spawn(lambda: _store_shown(shell, key), done, keep=True)

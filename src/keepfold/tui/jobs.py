@@ -78,7 +78,7 @@ def run_child(argv: list[str], columns: int) -> Result:
     try:
         out, err = proc.communicate(timeout=CHILD_TIMEOUT_S)
     except subprocess.TimeoutExpired:
-        proc.kill()
+        _end(proc, hard=True)  # the whole tree: a grandchild holding the pipe would block this
         proc.communicate()
         return Result(-1, [], "timeout")
     finally:
@@ -114,19 +114,29 @@ def _forget(proc: subprocess.Popen) -> None:
         tree.close()
 
 
+def _end(proc: subprocess.Popen, hard: bool = False) -> None:
+    """End `proc`; on Windows its whole job too (what it started), so nothing keeps its pipe."""
+    tree = _LIVE.get(proc)
+    with contextlib.suppress(OSError):
+        if os.name == "nt" and tree:
+            tree.terminate()
+        elif hard:
+            proc.kill()
+        else:
+            proc.terminate()
+
+
 def end_children() -> None:
     """Terminate every child still running, then kill those that are still there after GRACE_S."""
     live = list(_LIVE)
     for proc in live:
-        with contextlib.suppress(OSError):
-            proc.terminate()
+        _end(proc)
     end = time.monotonic() + GRACE_S
     for proc in live:
         try:
             proc.wait(max(0.0, end - time.monotonic()))
         except subprocess.TimeoutExpired:
-            with contextlib.suppress(OSError):
-                proc.kill()
+            _end(proc, hard=True)
         _forget(proc)
 
 

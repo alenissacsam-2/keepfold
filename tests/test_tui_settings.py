@@ -320,3 +320,31 @@ def test_the_last_of_two_rapid_changes_is_the_one_on_disk_whatever_order_the_wri
     for work, _ in reversed(queued):  # two threads: the older one happens to run last
         work()
     assert stored()["shell"]["intro"] == "never"
+
+
+def test_a_failed_older_write_does_not_undo_a_newer_choice_that_was_stored(monkeypatch):
+    queued = []
+    shell = settings_shell()
+    select(shell, "shell.intro")  # always
+    shell.spawner = SimpleNamespace(
+        spawn=lambda work, done, keep=False: queued.append((work, done))
+    )
+    shell.handle("RIGHT", NOW)  # daily
+    shell.handle("RIGHT", NOW)  # never
+    real, calls = prefs.write, []
+
+    def flaky(key, value):
+        calls.append(value)
+        if len(calls) == 1:
+            raise OSError("config locked")
+        real(key, value)
+
+    monkeypatch.setattr(prefs, "write", flaky)
+    for work, done in queued:
+        try:
+            result = work()
+        except OSError as e:
+            result = e
+        done(result)
+    assert stored()["shell"]["intro"] == "never"
+    assert shell.prefs["shell.intro"] == "never"  # what the page shows is what is stored
