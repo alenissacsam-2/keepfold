@@ -250,13 +250,6 @@ class Search(Page):
             return True
         if key != "ENTER":
             return False
-        if (
-            not shell.joined
-            and shell.root is not None
-            and ((st.quick and not st.full_asked) or st.asked != shell.text)
-        ):
-            launch(shell, shell.text)  # Enter on quick matches asks for the full ones first
-            return True
         if shell.joined:
             # TODO(hub search): `keepfold recall <q> --json --limit 20` over remote.transport.run
             # cannot carry the query yet: its tokens allow no spaces (transport.TOKEN_RE), so a

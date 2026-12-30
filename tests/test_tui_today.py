@@ -300,6 +300,7 @@ def test_list_and_study_draw_at_every_size_without_a_control_character(size, mon
     assert "Rust lifetimes" in page
     shell.today.study = study.Study(shell.today.plan.cards)
     assert "card 1 of 1" in screen_text(shell.canvas(*size, NOW))
+    assert screen_text(shell.canvas(*size, NOW)).count("0 done") == 1  # the head only
     shell.today.study.revealed = True
     assert "A bound." in screen_text(shell.canvas(*size, NOW))
     shell.today.study.pos = 1

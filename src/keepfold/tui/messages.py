@@ -249,7 +249,6 @@ STRINGS = {
     "today.study.placeholder": "Study mode: space shows the answer, 1-4 grades, esc leaves",
     "today.reveal": "space shows the answer",
     "today.card": "card {n} of {total}",
-    "today.progress": "{done} done \u00b7 {left} left",
     "today.again": "again",
     "today.hard": "hard",
     "today.good": "good",

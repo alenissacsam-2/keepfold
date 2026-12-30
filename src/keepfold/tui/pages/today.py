@@ -277,11 +277,10 @@ def _draw_study(canvas: Canvas, current: study.Study, grid) -> None:
     else:
         canvas.put(x, answer_y, say("today.reveal"), fg=DIM)
     _keycaps(canvas, x, y + height - 2 - gap, width, current)
-    below = current.notice or say("today.progress", done=current.pos, left=total - current.pos)
-    if y + height + 1 <= grid.bot:
-        shown = truncate(below, canvas.w - 4)
-        colour = AMBER if current.notice else DIM
-        canvas.put((canvas.w - text_width(shown)) // 2, y + height + 1, shown, fg=colour)
+    # the done · left count is in the page head; under the card only a notice (if any)
+    if current.notice and y + height + 1 <= grid.bot:
+        shown = truncate(current.notice, canvas.w - 4)
+        canvas.put((canvas.w - text_width(shown)) // 2, y + height + 1, shown, fg=AMBER)
 
 
 def _draw_done(canvas: Canvas, current: study.Study, grid) -> None:

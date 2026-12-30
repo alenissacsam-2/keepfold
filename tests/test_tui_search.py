@@ -380,7 +380,7 @@ def test_typing_asks_words_only_and_a_pause_asks_the_full_search_once(staged):
     assert not search.state(shell).quick
 
 
-def test_enter_on_quick_matches_asks_the_full_search_before_opening(staged, monkeypatch):
+def test_enter_on_quick_matches_opens_the_match_at_once(staged, monkeypatch):
     shell, calls = staged
     started = []
     monkeypatch.setattr(jobs, "detach", lambda argv: started.append(argv) or True)
@@ -389,12 +389,9 @@ def test_enter_on_quick_matches_asks_the_full_search_before_opening(staged, monk
     shell.tick(NOW)
     shell.tick(NOW + search.DEBOUNCE + 0.01)
     shell.spawner.pump()
-    shell.handle("ENTER", NOW + 0.2)
+    shell.handle("ENTER", NOW + 0.2)  # one Enter: no full search first
     shell.spawner.pump()
-    assert calls[1:] == [("zeb", True), ("zeb", False)] and not started
-    shell.handle("ENTER", NOW + 0.3)  # the full matches are in: now it opens
-    shell.spawner.pump()
-    assert started == [["app"]]
+    assert started == [["app"]] and calls[1:] == [("zeb", True)]
 
 
 def test_a_stale_full_answer_is_dropped(monkeypatch):

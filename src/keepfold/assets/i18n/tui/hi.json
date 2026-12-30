@@ -234,7 +234,6 @@
   "today.study.placeholder": "पढ़ाई मोड: space जवाब दिखाता है, 1-4 अंक देते हैं, esc बाहर करता है",
   "today.reveal": "जवाब के लिए space दबाएँ",
   "today.card": "कार्ड {n} / {total}",
-  "today.progress": "{done} हुए · {left} बाकी",
   "today.again": "फिर से",
   "today.hard": "कठिन",
   "today.good": "ठीक",

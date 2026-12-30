@@ -234,7 +234,6 @@
   "today.study.placeholder": "പഠന മോഡ്: space ഉത്തരം കാണിക്കും, 1-4 മാർക്ക് നൽകും, esc പുറത്തുകടക്കും",
   "today.reveal": "ഉത്തരം കാണാൻ space അമർത്തുക",
   "today.card": "കാർഡ് {n} / {total}",
-  "today.progress": "{done} തീർന്നു · {left} ബാക്കി",
   "today.again": "വീണ്ടും",
   "today.hard": "കഠിനം",
   "today.good": "നല്ലത്",
