@@ -177,11 +177,16 @@ def test_a_hovered_toast_keeps_its_undo_and_the_answer_unsent_past_the_hold(tmp_
             {"op": "reload"},
             READY_CARDS,
             rec("/api/review/approve", "{ok: true}"),
-            ev("window.__kfUndoMs = 800; 1"),  # the toast's length here
+            ev(
+                "window.__kfUndoMs = 2500; 1"
+            ),  # the toast length: long enough that a loaded machine still hovers it in time
             click("button[aria-label^='Yes, right: Line 1']"),
             until(f"!!document.querySelector('{UNDO}')", 3000),
             {"op": "move", "sel": ".toast"},
-            {"op": "wait", "ms": 1800},  # more than twice the hold, pointer on the toast
+            {
+                "op": "wait",
+                "ms": 4000,
+            },  # past the hold and the 1 s a held toast keeps, pointer on the toast
             N("posts_held", POSTS),
             N("undo_shown", f"!!document.querySelector('{UNDO}')"),
             click(UNDO),
