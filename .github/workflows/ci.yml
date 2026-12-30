@@ -19,13 +19,18 @@ concurrency:
 
 jobs:
   test:
-    name: test (${{ matrix.os }})
+    name: test (${{ matrix.os }}${{ matrix.shard && format(', {0}/3', matrix.shard) || '' }})
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest]
+        # Windows ran 60-70 min in one job: three shards (by test file, tests/conftest.py --shard)
+        include:
+          - {os: windows-latest, shard: 1}
+          - {os: windows-latest, shard: 2}
+          - {os: windows-latest, shard: 3}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120  # Windows: 48 min on 23 Dec (~15k tests), 67 min on 27 Dec (17.5k), one slow runner passed 80; 1.5x headroom
+    timeout-minutes: 90  # one Windows shard is a third of the 60-70 min whole; macOS 22 min, Linux 14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,7 +49,7 @@ jobs:
       # ty gates these folders (B24): they are clean, so a new finding there fails the build
       - run: uv run ty check src/keepfold/vault src/keepfold/tools src/keepfold/index src/keepfold/index_store src/keepfold/semantic src/keepfold/levels src/keepfold/planner src/keepfold/sync src/keepfold/backup src/keepfold/forget src/keepfold/brainmap
         if: runner.os == 'Linux'
-      - run: uv run pytest -n auto --dist loadgroup -m "not slow" -q
+      - run: uv run pytest -n auto --dist loadgroup -m "not slow" -q ${{ matrix.shard && format('--shard={0}/3', matrix.shard) || '' }}
 
   # the Business edition's tests (ee/keepfold_business) sit outside the core's testpaths, so the
   # test job never runs them. Linux only, to keep the cost low; 58 min measured locally at -n 4
