@@ -90,3 +90,74 @@ def test_a_signal_in_the_loop_ends_the_child_the_shell_started(shown, built, chi
     with pytest.raises(SystemExit):
         run_shell(shown, built, [[leave]])
     assert children[0].wait(10) is not None  # poll() is None while the run thread waits
+
+
+def _spawner_script(pidfile: str, seconds: int = 60) -> list[str]:
+    """A child that starts a grandchild (its pid goes to `pidfile`), then sleeps itself."""
+    code = (
+        "import subprocess, sys, time;"
+        f"g = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep({seconds})']);"
+        f"open({pidfile!r}, 'w').write(str(g.pid));"
+        f"time.sleep({seconds})"
+    )
+    return [sys.executable, "-c", code]
+
+
+def _alive(pid: int) -> bool:
+    if sys.platform == "win32":
+        import ctypes
+
+        h = ctypes.windll.kernel32.OpenProcess(0x1000, 0, pid)  # QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))
+        ctypes.windll.kernel32.CloseHandle(h)
+        return code.value == 259  # STILL_ACTIVE
+    import os
+
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the grandchild is reached by the Job Object")
+def test_end_children_ends_what_the_child_started(children, monkeypatch, tmp_path):
+    pidfile = tmp_path / "grandchild.pid"
+    monkeypatch.setattr(jobs, "child_argv", lambda argv: _spawner_script(str(pidfile)))
+    thread = start_run_child()
+    assert wait_for(lambda: pidfile.exists() and pidfile.read_text())
+    grandchild = int(pidfile.read_text())
+    try:
+        jobs.end_children()
+        assert wait_for(lambda: not _alive(grandchild), 5)  # no child outlives the shell
+        thread.join(10)
+    finally:
+        if _alive(grandchild):
+            import os
+
+            os.kill(grandchild, 9)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the grandchild is reached by the Job Object")
+def test_a_timed_out_child_does_not_hang_on_what_it_started(children, monkeypatch, tmp_path):
+    """The grandchild holds the output pipe: killing only the child left `communicate` waiting
+    for it (here 30 s), so the run never came back."""
+    pidfile = tmp_path / "grandchild.pid"
+    monkeypatch.setattr(jobs, "child_argv", lambda argv: _spawner_script(str(pidfile), 30))
+    monkeypatch.setattr(jobs, "CHILD_TIMEOUT_S", 1)
+    out: list = []
+    thread = threading.Thread(target=lambda: out.append(jobs.run_child(["x"], 80)), daemon=True)
+    thread.start()
+    thread.join(10)
+    grandchild = int(pidfile.read_text()) if pidfile.exists() else 0
+    try:
+        assert not thread.is_alive(), "run_child hangs on the grandchild's pipe"
+        assert out[0].problem == "timeout"
+    finally:
+        if grandchild and _alive(grandchild):
+            import os
+
+            os.kill(grandchild, 9)
