@@ -527,3 +527,12 @@ def test_unsettled_why_is_escaped(monkeypatch):
     )
     [line] = render._unsettled([], "2026-12-27", [])
     assert "](http" not in line and "evil.example" not in line and "\\*now\\*" in line
+
+
+def test_coming_up_names_a_test_by_its_title_when_it_has_no_company():
+    card = _start(
+        assessments=[
+            {"id": "dsa-midterm", "title": "DSA midterm", "kind": "test", "date": "2026-11-20"}
+        ]
+    )
+    assert "**Coming up:** DSA midterm · 2026-11-20" in card

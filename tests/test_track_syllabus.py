@@ -230,3 +230,27 @@ def test_only_the_student_edition_is_told_to_teach_and_every_edition_keeps_ask_a
         assert ("The user is a student" in got) == (edition == "student"), edition
         assert "keepfold_ask" in got and "keepfold_grade" in got and "skill_use" in got
         assert ("syllabus" in got) == (edition == "student")
+
+
+def test_one_lesson_reads_as_singular_and_its_concept_reads_as_the_apps_write(root):
+    from keepfold import origin
+
+    got = {}
+
+    async def body(call):
+        got.update(await call("keepfold_add", {**TRACK, "syllabus": UNITS[:1]}))
+        got["one"] = await call(
+            "keepfold_add",
+            {**TRACK, "title": "Tiny", "syllabus": [{"unit": "Unit", "lessons": ["Only lesson"]}]},
+        )
+
+    run(root, body)
+    assert "Filed 6 lessons in order" in got["next"]
+    assert "Filed 1 lesson in order" in got["one"]["next"]
+    v = Vault(root)
+    made = {
+        e.id
+        for e in Catalog.load(v).entries.values()
+        if e.kind == "concept" and e.domain == "politics"
+    }
+    assert made and made <= origin.ai_pages(EventLog(v).iter_events())  # not typed by the user
