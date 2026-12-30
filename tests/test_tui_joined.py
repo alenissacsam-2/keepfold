@@ -324,3 +324,13 @@ def test_study_stays_off_when_joined():
     shell = make_shell()
     shell.goto("today", NOW)
     assert "Study on the hub: keepfold app there" in screen_text(shell.canvas(120, 34, NOW))
+
+
+def test_a_query_longer_than_the_hub_takes_is_cut_not_reported_as_an_old_hub(
+    hub_cfg, monkeypatch, capsys
+):
+    from keepfold.remote.serve import QUERY_MAX
+
+    seen = end_to_end(monkeypatch, capsys)
+    got = hubcall.recall(hub_cfg, "w" * (QUERY_MAX + 500))
+    assert got.problem == "" and seen.query == "w" * QUERY_MAX

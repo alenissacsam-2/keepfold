@@ -138,8 +138,10 @@ def clean_hits(raw: object) -> list[dict] | None:
 
 def recall(cfg, query: str) -> Reply:
     """The hub's matches for `query` (cleaned), or the problem. The query travels as data in the
-    JSON on stdin."""
-    got = call(cfg, "recall", {"query": query, "limit": LIMIT}, RECALL_CAP_S)
+    JSON on stdin; one the hub would refuse as too long is cut to what it takes."""
+    from keepfold.remote.serve import QUERY_MAX
+
+    got = call(cfg, "recall", {"query": query[:QUERY_MAX], "limit": LIMIT}, RECALL_CAP_S)
     if got.problem:
         return got
     hits = clean_hits(got.data)
