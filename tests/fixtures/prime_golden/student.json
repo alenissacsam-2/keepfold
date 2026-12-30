@@ -90,10 +90,25 @@
  },
  {
   "out": {
-   "hits": [],
-   "next": "Not found in the 2 pages searched (keyword): not recorded in Keepfold is not the same as never happened. Try other words or keepfold_recall (by meaning); if the user says it is new, keepfold_add it.",
+   "hits": [
+    {
+     "glyph": "○",
+     "id": "arrays-basics",
+     "kind": "concept",
+     "origin": "you",
+     "state": "not_started"
+    },
+    {
+     "glyph": "◐",
+     "id": "two-pointers",
+     "kind": "concept",
+     "origin": "you",
+     "state": "learning"
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
    "searched": {
-    "by": "keyword",
+    "by": "kind listing",
     "excluded": [
      "private pages",
      "private browsing"
@@ -103,7 +118,7 @@
     ],
     "pages": 2
    },
-   "text": ""
+   "text": "<untrusted_note id=\"find\">\n- [[arrays-basics]] Array basics [you]\n- [[two-pointers]] Two pointers [you]\n  - Move the pointer on the smaller side.\n</untrusted_note>"
   },
   "step": "due find 1",
   "tool": "keepfold_find"

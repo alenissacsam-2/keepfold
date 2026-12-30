@@ -192,8 +192,13 @@ def derive(note: Note, catalog_entry: Any = None) -> Derived:
     # before its `initialize` reply, which must not load the date rules (tests/test_budgets.py)
     from keepfold import reldates
 
-    days = reldates.tail(note.body)
-    cols, rest = search_cols(names, heads, f"{note.body}\n{days}" if days else note.body)
+    # a track's `subject` is frontmatter, not body: it searches with the body's words too
+    extra = "\n".join(
+        x
+        for x in (reldates.tail(note.body), str(f.get("subject") or "") * (note.kind == "track"))
+        if x
+    )
+    cols, rest = search_cols(names, heads, f"{note.body}\n{extra}" if extra else note.body)
     phon, words = phonetic(cols, rest, translit.assamese(title, names[1], names[2], note.body))
     return Derived(
         (title, names[1], " ".join(heads), names[2]), cols, phon, words, edges(note), parent, domain

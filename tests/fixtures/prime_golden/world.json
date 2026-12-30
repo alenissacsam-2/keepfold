@@ -104,6 +104,17 @@
     }
    ],
    "next": "Call keepfold_read on an id for details.",
+   "searched": {
+    "by": "kind listing",
+    "excluded": [
+     "private pages",
+     "private browsing"
+    ],
+    "kinds": [
+     "track"
+    ],
+    "pages": 3
+   },
    "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] (ask) [[zoho-oa]] is done — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
   },
   "step": "base find 0",
@@ -329,6 +340,17 @@
     }
    ],
    "next": "Call keepfold_read on an id for details.",
+   "searched": {
+    "by": "kind listing",
+    "excluded": [
+     "private pages",
+     "private browsing"
+    ],
+    "kinds": [
+     "track"
+    ],
+    "pages": 3
+   },
    "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] (ask) [[zoho-oa]] is done — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
   },
   "step": "after a touch find 0",
@@ -411,6 +433,17 @@
     }
    ],
    "next": "Call keepfold_read on an id for details.",
+   "searched": {
+    "by": "kind listing",
+    "excluded": [
+     "private pages",
+     "private browsing"
+    ],
+    "kinds": [
+     "track"
+    ],
+    "pages": 3
+   },
    "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] (ask) [[infosys-interview]] is done — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] (ask) [[zoho-oa]] is done — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
   },
   "step": "after a result find 0",
@@ -475,6 +508,17 @@
     }
    ],
    "next": "Call keepfold_read on an id for details.",
+   "searched": {
+    "by": "kind listing",
+    "excluded": [
+     "private pages",
+     "private browsing"
+    ],
+    "kinds": [
+     "track"
+    ],
+    "pages": 3
+   },
    "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] (ask) [[infosys-interview]] is done — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
   },
   "step": "after a plan is done find 0",
@@ -591,6 +635,17 @@
     }
    ],
    "next": "Call keepfold_read on an id for details.",
+   "searched": {
+    "by": "kind listing",
+    "excluded": [
+     "private pages",
+     "private browsing"
+    ],
+    "kinds": [
+     "track"
+    ],
+    "pages": 3
+   },
    "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] (ask) [[infosys-interview]] is done — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
   },
   "step": "after a new claim find 0",
@@ -671,6 +726,17 @@
     }
    ],
    "next": "Call keepfold_read on an id for details.",
+   "searched": {
+    "by": "kind listing",
+    "excluded": [
+     "private pages",
+     "private browsing"
+    ],
+    "kinds": [
+     "track"
+    ],
+    "pages": 3
+   },
    "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] (ask) [[infosys-interview]] is done — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
   },
   "step": "after a guess find 0",
@@ -705,9 +771,9 @@
  {
   "out": {
    "hits": [],
-   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Not found in the 0 pages searched (keyword): not recorded in Keepfold is not the same as never happened. Try other words or keepfold_recall (by meaning); if the user says it is new, keepfold_add it.",
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Not found in the 0 pages searched (kind listing): not recorded in Keepfold is not the same as never happened. No page of that kind; if the user says it is new, keepfold_add it.",
    "searched": {
-    "by": "keyword",
+    "by": "kind listing",
     "excluded": [
      "private pages",
      "private browsing",
@@ -772,9 +838,9 @@
  {
   "out": {
    "hits": [],
-   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Not found in the 0 pages searched (keyword): not recorded in Keepfold is not the same as never happened. Try other words or keepfold_recall (by meaning); if the user says it is new, keepfold_add it.",
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Not found in the 0 pages searched (kind listing): not recorded in Keepfold is not the same as never happened. No page of that kind; if the user says it is new, keepfold_add it.",
    "searched": {
-    "by": "keyword",
+    "by": "kind listing",
     "excluded": [
      "private pages",
      "private browsing",

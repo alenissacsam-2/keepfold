@@ -36,6 +36,13 @@ if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
 
 # kinds that list the concepts by their state, not by words
 LISTED_BY_STATE = ("due", "ready", "weak")
+# what an empty find tells the app to try, by how it searched
+_LOOSEN = {
+    "where filter": "Loosen the where filter.",
+    "kind listing": "No page of that kind; if the user says it is new, keepfold_add it.",
+    "keyword": "Try other words or keepfold_recall (by meaning); if the user says it is new, "
+    "keepfold_add it.",
+}
 
 
 class _Found(NamedTuple):
@@ -143,9 +150,13 @@ class FindTools(ToolHost):
         keep = self._keep(since, until, source, where)
         if kind == "loop":  # open first; with no query, list them (FTS needs a query)
             return self._find_loops(query, kind, keep, limit)
-        listing = where is not None and not (query or "").strip()
-        found = self._find_hits(query, kind, keep, limit, listing=listing)
-        return self._find_result(query, kind, found, listing=listing)
+        no_words = not (query or "").strip()
+        listing = where is not None and no_words
+        # a kind with no words lists its pages (FTS needs words), and says what it covered
+        by_kind = bool(kind) and no_words and not listing and kind not in LISTED_BY_STATE
+        by = "where filter" if listing else "kind listing" if by_kind else "keyword"
+        found = self._find_hits(query, kind, keep, limit, listing=by != "keyword")
+        return self._find_result(query, kind, found, by=by)
 
     def _romanised(self, text: str, have: list[str]) -> list[str]:
         """The quick search's extra pages: those the phonetic arm finds for the words of `text`
@@ -196,16 +207,16 @@ class FindTools(ToolHost):
     def _find_hits(
         self, query: str, kind: str | None, keep, limit: int, *, listing: bool
     ) -> _Found:
-        """The hits of a find by `kind`: every problem in rank order, a listing (`where` with no
-        words, or a track with none), or the words ranked, a date, an order or a service in them
+        """The hits of a find by `kind`: every problem in rank order, a listing (`where` or a kind
+        with no words), or the words ranked, a date, an order or a service in them
         filtering and sorting (keepfold.query)."""
         if kind == "problem":  # every problem in rank order, then the filter and the limit
             ranked = self.index.problems(query, 10**6, syntax=True)
             hits = [h for h in ranked if keep is None or keep(h["id"])][: max(1, min(limit, 8))]
             return _Found(None, keep, hits, False)
         no_words = not (query or "").strip()
-        if (listing or kind == "track" and no_words) and kind not in LISTED_BY_STATE:
-            return _Found(None, keep, self._listing(kind, keep, limit), False)  # a track: no query
+        if (listing or kind and no_words) and kind not in LISTED_BY_STATE:
+            return _Found(None, keep, self._listing(kind, keep, limit), False)
         q = self._query(query) if not no_words else None
         keep = self._q_keep(q, keep)
         if q is not None and q.bare and q.between is not None and kind not in LISTED_BY_STATE:
@@ -220,9 +231,10 @@ class FindTools(ToolHost):
         hits = self._q_hits(q, hits, None, limit) if q else hits
         return _Found(q, keep, hits, kind is None)  # a find across kinds anchors outside hits
 
-    def _find_result(self, query: str, kind: str | None, found: _Found, *, listing: bool) -> dict:
+    def _find_result(self, query: str, kind: str | None, found: _Found, *, by: str) -> dict:
         """A find's result: the hits with their tags and `next`, or what the search covered when
-        it found none; the visit items a plain search also finds are added."""
+        it found none (a kind listing says it with its hits too); the visit items a plain search
+        also finds are added. `by`: keyword, where filter or kind listing."""
         q, keep, hits = found.q, found.keep, found.hits
         seen = self._visits(query, q, meaning=False) if q is not None and kind is None else []
         more = {"visits": _wrap("visits", "\n".join(seen))} if seen else {}
@@ -241,20 +253,20 @@ class FindTools(ToolHost):
                 {
                     **out,
                     **more,
+                    **(
+                        {"searched": self._searched((kind,), keep, by)}
+                        if by == "kind listing"
+                        else {}
+                    ),
                     "next": self._next("Call keepfold_read on an id for details."),
                 },
             )
         s = self._searched(
             ("concept",) if kind in LISTED_BY_STATE else (kind,) if kind else (),
             keep,
-            "where filter" if listing else "keyword",
+            by,
         )
-        loosen = (
-            "Loosen the where filter."
-            if listing
-            else "Try other words or keepfold_recall (by meaning); if the user says it is new, "
-            "keepfold_add it."
-        )
+        loosen = _LOOSEN[by]
         return self._said(
             q,
             {
