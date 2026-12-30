@@ -12,6 +12,7 @@ from test_app import _serve, call
 from test_xray import PREFS, PROMPT, _aperture, claim_id
 
 from keepfold import semantic, xray
+from keepfold.app.server.http_handler import FAILED
 from keepfold.events import local_day
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
@@ -146,7 +147,7 @@ def test_trace_endpoint_keeps_no_reply(vault, tmp_path, caplog, monkeypatch):
 
         monkeypatch.setattr(xray, "trace", boom)
         status, js, raw, _ = call(app, "POST", "/api/xray/trace", body)
-        assert (status, js) == (500, {"error": "internal error (RuntimeError)"})
+        assert (status, js) == (500, {"error": FAILED})
     finally:
         srv.shutdown()
         srv.server_close()

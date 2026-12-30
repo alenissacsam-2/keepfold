@@ -125,7 +125,9 @@ function block(src: string, depth: number, opts: MdOptions): N[] {
     else { list = null; para.push(line.trim()); }
   }
   flush();
-  return out;
+  // a heading with nothing under it (the end, or a heading as high) says nothing: leave it out
+  const level = (n: N | undefined) => (typeof n === 'object' && /^md-h\d$/.test(n.c ?? "") ? Number(n.c!.slice(4)) : 0);
+  return out.filter((n, i) => !level(n) || (out[i + 1] && (!level(out[i + 1]) || level(out[i + 1]) > level(n))));
 }
 
 function toReact(n: N, key: number, opts: MdOptions): ReactNode {

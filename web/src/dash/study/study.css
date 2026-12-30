@@ -89,6 +89,7 @@
 /* ---- a path's page ---- */
 .st4-d { display: grid; gap: 16px; margin-top: 6px; }
 .st4-d-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.st4-d-top > :only-child { grid-column: 1 / -1; } /* no gauge while the path has no concepts */
 .st4-where { display: grid; align-content: start; gap: 8px; padding: 26px; }
 .st4-where p, .st4-where h2 { margin: 0; }
 .st4-where-main { font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }

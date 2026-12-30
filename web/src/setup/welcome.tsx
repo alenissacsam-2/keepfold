@@ -387,7 +387,7 @@ function StepConnect({ d, pin }: { d: D; pin: boolean }) {
     return (
       <>
         <SettingsRow label={t('No AI app found yet')} detail={t('Open one you use once, then Check again.')} actions={<Button onClick={() => void wgLoad()}>{t('Check again')}</Button>} />
-        {copy}<ClaudeScopes d={d} /><WgJob step={2} />
+        {copy}<WgJob step={2} />
       </>
     );
   }
@@ -549,7 +549,8 @@ export default function WelcomeDialog() {
   }, [step]);
   useScrollFades(body, [s.open, step, d]);
   const done = [!!d && d.vault.done, !!d && wgConnected(d), !!d && Object.values(d.imports).some((x) => (x as D).count), !!s.ticks.b][step - 1];
-  const lead = step === 4 ? (d ? t('Two prompts in {a}, then one in {b}.', { a: wgAB(d)[0], b: wgAB(d)[1] }) : '') : LEADS[step - 1];
+  const noApps = step === 2 && !!d && !d.connect.some((x: D) => x.detected || x.connected); // "Keepfold found these" needs something found
+  const lead = step === 4 ? (d ? t('Two prompts in {a}, then one in {b}.', { a: wgAB(d)[0], b: wgAB(d)[1] }) : '') : noApps ? t('Keepfold looks for the AI apps on this computer.') : LEADS[step - 1];
   const connectPending = step === 2 && d && d.connect.some((x: D) => (x.detected || x.connected) && !x.connected);
   // Connect and continue is step 2's one primary while an app is ticked; with none ticked Next leads
   const connecting = !!connectPending && wgTodo(d, s.unticked).length > 0;

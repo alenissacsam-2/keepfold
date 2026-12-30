@@ -191,6 +191,9 @@ def test_the_dock_failures_of_the_app_itself_and_the_nudges_when_nothing_is_set_
         url,
         [
             until(HOME),
+            click(".ks-dock-input"),
+            wait(300),
+            E("idle", "document.querySelector('.hm-answer') === null"),  # focus alone opens nothing
             E("setv", SET),
             E(
                 "http",
@@ -199,19 +202,19 @@ def test_the_dock_failures_of_the_app_itself_and_the_nudges_when_nothing_is_set_
             E("h", ask),
             E("down", "window.__chat = () => { throw new TypeError('Failed to fetch'); }; 1"),
             E("d", ask),
-            click(".hm-answer-foot .k-btn"),
-            click(".ks-dock-input"),
-            U("need", "!!document.querySelector('.hm-need-line')"),
-            E("t", "document.querySelector('.hm-need-line').textContent"),
+            U("need", "!!document.querySelector('.hm-answer > .hm-need-line')"),
+            E("t", "document.querySelector('.hm-answer > .hm-need-line').textContent"),
         ],
         init=app(student(), "window.__stub['/api/chat'] = { missing: ['llm'], loads: null };"),
     )
     v = out["by"]
+    assert v["idle"] is True
     assert v["h"] == "Wait: Indexing is still running." and v["d"] == "The app is not answering."
     assert (
         v["t"]
         == "No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing and study. Set up a local model"
     )
+    ask = f"(async () => {{ window.__setv('q'); document.querySelector('.ks-send').click(); for (let i = 0; i < 400 && !({OUT} && {OUT}.getAttribute('aria-busy') === 'false'); i++) await new Promise((r) => setTimeout(r, 25)); await new Promise((r) => setTimeout(r, 50)); return {OUT}.textContent; }})()"
     loads = run(
         tmp_path,
         url,
@@ -219,10 +222,16 @@ def test_the_dock_failures_of_the_app_itself_and_the_nudges_when_nothing_is_set_
             until(HOME),
             wait(300),
             click(".ks-dock-input"),
-            U("loads", "!!document.querySelector('.hm-need-line')"),
+            E("setv", SET),
+            E(
+                "http",
+                "window.__chat = () => ({ status: 409, json: { error: 'Wait: Indexing is still running.' } }); 1",
+            ),
+            E("h", ask),  # the note comes with the answer to a question
+            U("loads", "!!document.querySelector('.hm-answer > .hm-need-line')"),
             E(
                 "t",
-                "[document.querySelector('.hm-need-line').textContent, document.querySelector('.hm-need-line a').getAttribute('href')]",
+                "[document.querySelector('.hm-answer > .hm-need-line').textContent, document.querySelector('.hm-answer > .hm-need-line a').getAttribute('href')]",
             ),
         ],
         init=app(student(), "window.__stub['/api/chat'] = { missing: [], loads: 'Qwen 2B' };"),
