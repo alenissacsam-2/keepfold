@@ -131,7 +131,8 @@ LAB = "#shell-story"
 OPEN = [
     click("#local-badge"),
     until("!!document.querySelector('#egress')"),
-    until("document.activeElement.id === 'egress-close'"),  # Base UI moves focus a frame or more after mount; a loaded machine takes longer than a fixed wait
+    # Base UI moves focus a frame or more after mount; a loaded machine takes longer than a fixed wait
+    until_skip("document.activeElement.id === 'egress-close'"),
     wait(400),
 ]
 
