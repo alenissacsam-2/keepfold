@@ -9,6 +9,7 @@ escapes it. Pure."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -18,6 +19,30 @@ __all__ = ("SAYS", "MAX", "of", "lines")
 
 SAYS = "Not shown yet. Ask the user about these before you assume anything:"
 MAX = 4  # concepts with a gap per call
+# the Notes line `keepfold_add(track, syllabus=...)` writes on each lesson; since 1.0.1 it carries
+# SUGGESTED and the lesson has no `requires` from the list (tools/track_syllabus.py)
+LESSON = re.compile(r"^Lesson in \[\[([^\]|#^]+)\]\], unit .*$", re.MULTILINE)
+SUGGESTED = "Suggested order"
+
+
+def _body(notes: Mapping[str, dict], cid: str) -> str:
+    return str((notes.get(cid) or {}).get("body") or "")
+
+
+def _hard(cid: str, entry, notes: Mapping[str, dict]) -> list[str]:
+    """The prerequisites of `cid` that are real: a syllabus's lesson order is a suggestion. Before
+    1.0.1 a syllabus also wrote each lesson's `requires` as the lesson before it; those edges are
+    told by the lesson line on both pages (a page with the SUGGESTED line has none to forgive)."""
+    line = LESSON.search(_body(notes, cid))
+    if not line or SUGGESTED in line[0]:
+        return list(entry.requires)
+    mark = f"Lesson in [[{line[1]}]]"
+    return [r for r in entry.requires if mark not in _body(notes, r)]
+
+
+def _worked_on(st) -> bool:
+    """Has the user been taught the concept of state `st`, or answered a question on it?"""
+    return bool(getattr(st, "attempts", 0) or getattr(st, "last_taught_day", None))
 
 
 def of(
@@ -28,14 +53,15 @@ def of(
     sees: Callable[[str], bool],
 ) -> list[str]:
     """The gaps of concept `cid`, in words: asked and never answered, prerequisites never passed
-    (those `sees` may see) and no summary on its page."""
+    (those `sees` may see; only once the user was taught or answered on `cid`) and no summary
+    on its page."""
     st, out = states.get(cid), []
     if n := getattr(st, "asked_not_graded", 0):
         out.append(f"asked {n} time{'s' * (n != 1)}, never answered")
     entry = catalog.entries.get(cid)
     out += [
         f"never passed {render.esc(catalog.entries[r].title, 40)} (needed first)"
-        for r in (entry.requires if entry else ())
+        for r in (_hard(cid, entry, notes) if entry and _worked_on(st) else ())
         if r in catalog.entries
         and sees(r)
         and not getattr(states.get(r), "pass_days", 0)  # no day with a passed answer

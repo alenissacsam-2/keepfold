@@ -69,8 +69,9 @@ def test_twelve_lessons_in_two_units_make_two_areas_twelve_concepts_and_twelve_s
     assert [a.title for a in areas] == ["States and power", "Rights and law"]
     assert len(lessons) == 12
     first, second = lessons[0], lessons[1]
-    assert first.aliases == ["1.1"] and first.requires == [] and second.requires == [first.id]
-    assert lessons[6].requires == [lessons[5].id]  # the first of unit 2 follows the last of unit 1
+    assert first.aliases == ["1.1"]
+    assert all(e.requires == [] for e in lessons)  # the order is a suggestion, no prerequisite
+    assert "Suggested order only" in (root / "concepts" / f"{second.id}.md").read_text("utf-8")
     page = (root / "tracks" / "political-mind.md").read_text(encoding="utf-8")
     assert 'subject: "politics"' in page
     assert page.count("- [ ] [[") == 12 and "## States and power" in page

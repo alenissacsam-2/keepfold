@@ -33,7 +33,7 @@ def entry(*requires, title="Two pointers"):
 
 def test_an_unanswered_question_a_prerequisite_never_passed_and_an_empty_field_are_gaps():
     cat = NS(entries={"tp": entry("ab"), "ab": entry(title="Array basics")})
-    states = {"tp": NS(asked_not_graded=2), "ab": NS(pass_days=0)}
+    states = {"tp": NS(asked_not_graded=2, attempts=1), "ab": NS(pass_days=0)}
     got = topic_gaps.of("tp", states, cat, {"tp": {"fields": {}}}, lambda r: True)
     assert got == [
         "asked 2 times, never answered",
@@ -45,7 +45,7 @@ def test_an_unanswered_question_a_prerequisite_never_passed_and_an_empty_field_a
 def test_a_known_concept_has_no_gap_and_a_hidden_prerequisite_is_not_named():
     cat = NS(entries={"tp": entry("ab"), "ab": entry(title="Array basics")})
     notes = {"tp": {"fields": {"summary": "Two indexes walk an array."}}}
-    states = {"tp": NS(asked_not_graded=0), "ab": NS(pass_days=2)}
+    states = {"tp": NS(asked_not_graded=0, attempts=1), "ab": NS(pass_days=2)}
     assert topic_gaps.of("tp", states, cat, notes, lambda r: True) == []
     states["ab"] = NS(pass_days=0)  # practised, never passed
     assert len(topic_gaps.of("tp", states, cat, notes, lambda r: True)) == 1
@@ -64,6 +64,7 @@ def test_the_singular_and_the_cap_and_the_escaped_title():
 
 
 def test_context_on_a_topic_lists_what_is_known_and_what_is_not(root, monkeypatch):
+    teach(Vault(root), "two-pointers")  # the warning is for a concept the user is working on
     ctx = core(root, monkeypatch).keepfold_context(topic="two pointers")["context"]
     assert "## Topic: two pointers" in ctx
     got = block(ctx, "Gaps")
@@ -140,3 +141,92 @@ def test_recall_adds_the_gaps_for_its_concept_hits_and_none_for_a_check(root, mo
 
 def test_the_catalog_loads_for_the_unit_helper(root):
     assert "two-pointers" in Catalog.load(Vault(root)).entries
+
+
+# ---- a syllabus's lesson order is a suggestion, not a prerequisite (1.0.1) ----------------
+
+LEGACY = "# Lesson\n\n## Notes\nLesson in [[plan]], unit Basics.\n"
+SUGGESTED = f"# Lesson\n\n## Notes\nLesson in [[plan]], unit Basics. {topic_gaps.SUGGESTED} only.\n"
+
+
+def lesson_world(requires, bodies, worked=("b",)):
+    cat = NS(entries={c: entry(*requires.get(c, ()), title=c.upper()) for c in "abc"})
+    states = {c: NS(attempts=int(c in worked), pass_days=0) for c in "abc"}
+    notes = {c: {"fields": {"summary": "s"}, "body": bodies.get(c, "")} for c in "abc"}
+    return states, cat, notes
+
+
+def test_a_lesson_edge_written_before_1_0_1_is_forgiven_but_an_explicit_one_is_not():
+    both = {"b": LEGACY, "a": LEGACY, "c": "# C\n"}
+    states, cat, notes = lesson_world({"b": ["a", "c"]}, both)
+    got = topic_gaps.of("b", states, cat, notes, lambda r: True)
+    assert got == ["never passed C (needed first)"]  # a is the lesson before; c is not a lesson
+
+
+def test_a_new_lesson_page_has_no_edge_to_forgive_so_every_edge_is_explicit():
+    states, cat, notes = lesson_world({"b": ["a"]}, {"b": SUGGESTED, "a": SUGGESTED})
+    assert topic_gaps.of("b", states, cat, notes, lambda r: True) == [
+        "never passed A (needed first)"
+    ]
+
+
+def test_the_warning_waits_until_the_user_works_on_the_concept():
+    states, cat, notes = lesson_world({"b": ["a"]}, {}, worked=())
+    assert topic_gaps.of("b", states, cat, notes, lambda r: True) == []
+    states["b"] = NS(last_taught_day="2026-12-03", pass_days=0)  # taught counts as working on
+    assert len(topic_gaps.of("b", states, cat, notes, lambda r: True)) == 1
+
+
+def syllabus_vault(root, monkeypatch, lessons=4):
+    from conftest import run
+
+    track = {
+        "kind": "track",
+        "title": "Search course",
+        "fields": {"subject": "Searching", "summary": "Searching algorithms"},
+        "syllabus": [{"unit": "Basics", "lessons": [f"Lesson {n}" for n in range(1, lessons + 1)]}],
+    }
+
+    async def body(call):
+        await call("keepfold_add", track)
+
+    run(root, body)
+    v = Vault(root)
+    ids = [
+        e.id
+        for e in Catalog.load(v).entries.values()
+        if e.kind == "concept" and e.domain == "searching"
+    ]
+    return v, ids
+
+
+def teach(v, concept):
+    EventLog(v).append(
+        session="cli",
+        kind="taught",
+        source="tutor",
+        now=datetime(2026, 12, 3, tzinfo=UTC),
+        fields={"object": f"concept:{concept}", "payload": {"kind": "taught", "summary": "s"}},
+    )
+
+
+def test_a_four_lesson_track_with_only_the_first_taught_has_no_needed_first_line(root, monkeypatch):
+    v, ids = syllabus_vault(root, monkeypatch)
+    teach(v, ids[0])
+    got = core(root, monkeypatch)._gap_lines(ids)
+    assert "needed first" not in "\n".join(got)
+    teach(v, ids[2])  # lesson 3 taught with lesson 2 untouched: the order is only a suggestion
+    assert "needed first" not in "\n".join(core(root, monkeypatch)._gap_lines(ids))
+
+
+def test_an_explicit_prerequisite_of_a_lesson_still_warns_once_the_lesson_is_worked_on(
+    root, monkeypatch
+):
+    v, ids = syllabus_vault(root, monkeypatch)
+    cat = Catalog.load(v)
+    hand = cat.add("concept", "Lesson 3 proof", cat.entries[ids[2]].parent, (), [ids[1]], True)
+    got = core(root, monkeypatch)._gap_lines([hand])
+    assert not any("needed first" in x for x in got)  # not taught yet
+    teach(v, hand)
+    got = [x for x in core(root, monkeypatch)._gap_lines([hand]) if "needed first" in x]
+    assert len(got) == 1 and "never passed Lesson 2 (needed first)" in got[0]

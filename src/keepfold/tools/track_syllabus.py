@@ -1,10 +1,15 @@
 """A track's `syllabus`: the units and lessons of a subject, filed in one call.
 
 A mixin of `keepfold.tools.add.AddTools`. Each unit becomes an area under the subject's domain,
-each lesson a concept in it (a lesson that starts with a number gets that number as an alias,
-and requires the lesson before it), and the track body gets `## <unit>` with one
+each lesson a concept in it (a lesson that starts with a number gets that number as an alias),
+and the track body gets `## <unit>` with one
 `- [ ] [[concept]] lesson` step per lesson. A repeat call with the title of an open track appends
 its units to that track, and a lesson already filed under the same domain is linked, not made again.
+
+The lesson order is a suggested sequence (the track's steps), not a prerequisite: a lesson gets no
+`requires` from it, so "needed first" never fires for a lesson the student has not reached. A
+real prerequisite is one the AI app or the user states (a concept's `requires`). Tracks filed
+before 1.0.1 have the lesson-before edge; `keepfold.topic_gaps` forgives it on read.
 """
 
 from __future__ import annotations
@@ -15,6 +20,7 @@ from typing import Any
 from keepfold.catalog import existing_id, page_slug
 from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import SYLLABUS_MAX
+from keepfold.topic_gaps import SUGGESTED
 from keepfold.vault import VaultError, invalid
 
 NUMBER = re.compile(r"(\d+(?:\.\d+)*)[.):]?\s")  # "1.2 Checks and balances": alias "1.2"
@@ -137,13 +143,13 @@ class SyllabusTools(ToolHost):
         body = self.vault.read("track", track).body
         headings = set(UNIT_HEADING.findall(body))
         linked = set(re.findall(r"\[\[([^\]|#^]+)", body))
-        previous, count = None, 0
+        count = 0
         for unit, lessons in units:
             area = self._syllabus_area(domain, unit)
             steps = []
             for lesson in lessons:
-                cid = self._syllabus_concept(domain, area, lesson, previous, (track, unit))
-                previous, count = cid, count + 1
+                cid = self._syllabus_concept(domain, area, lesson, (track, unit))
+                count += 1
                 if cid not in linked:
                     linked.add(cid)
                     steps.append(f"- [ ] [[{cid}]] {lesson}")
@@ -160,11 +166,9 @@ class SyllabusTools(ToolHost):
                 return e.id
         return self.catalog.add("area", unit, domain, force=True)
 
-    def _syllabus_concept(
-        self, domain: str, area: str, lesson: str, previous: str | None, plan: tuple[str, str]
-    ) -> str:
+    def _syllabus_concept(self, domain: str, area: str, lesson: str, plan: tuple[str, str]) -> str:
         """The concept for `lesson`: the one of that name already in `domain`, else a new one
-        under `area` that requires the lesson before it. Its page says which plan it belongs to,
+        under `area`. Its page says which plan it belongs to,
         so a lesson nobody has taught yet is not a pending concept."""
         known = self.catalog.entries.get(existing_id(lesson, self.catalog.entries.__contains__))
         if known and known.kind == "concept" and known.domain == domain:
@@ -175,13 +179,12 @@ class SyllabusTools(ToolHost):
             lesson,
             area,
             [number[1]] if number else [],
-            [previous] if previous else [],
+            (),
             True,  # a title close to another lesson's is still its own lesson
         )
         track, unit = plan
-        self.vault.append_to_section(
-            "concept", cid, "Notes", f"Lesson in [[{track}]], unit {unit}."
-        )
+        line = f"Lesson in [[{track}]], unit {unit}. {SUGGESTED} only, no prerequisite."
+        self.vault.append_to_section("concept", cid, "Notes", line)
         return cid
 
     def _put_unit(self, track: str, unit: str, steps: list[str], exists: bool) -> None:
