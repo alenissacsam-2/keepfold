@@ -49,6 +49,7 @@ PANELS = {
         "correct",
         "forget",
         "verify-forgotten",
+        "verify-proof",
         "retire-key",
         "access",
         "kill",

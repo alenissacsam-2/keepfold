@@ -23,6 +23,7 @@ from keepfold.cli.common import (
     refuse_if_excluded,
 )
 from keepfold.cli.connect import print_mcp_config_snippet
+from keepfold.cli.root import app
 
 sync_app = typer.Typer(no_args_is_help=True, help="Sync between your own devices.")
 
@@ -122,8 +123,10 @@ def export_proof_cmd(
 
     Per topic: its level, the checked passes behind it, the last checked date and your imported
     practice. A topic with no checked pass is never Solid. Private topics stay out."""
+    from importlib.metadata import version
+
+    from keepfold import devicekeys, proof_export, proof_sign
     from keepfold import export_context as ec
-    from keepfold import proof_export
     from keepfold.events import local_day
     from keepfold.vault import VaultError
 
@@ -135,9 +138,43 @@ def export_proof_cmd(
     now = datetime.now(UTC)
     rows, bare = proof_export.build_rows(v, now)
     make = proof_export.markdown if fmt == "md" else proof_export.page
-    target.write_bytes(make(rows, bare, local_day(now)).encode())
-    typer.echo(f"wrote {target} ({len(rows)} topics)")
+    key = devicekeys.own_sign_key()  # the device key that signs log checkpoints
+    kid = devicekeys.my_kid()
+    body = make(rows, bare, local_day(now), proof_export.signed_note(kid))
+    target.write_bytes(proof_sign.sign(body, key, version("keepfold"), now))
+    typer.echo(f"wrote {target} ({len(rows)} topics), signed with key {kid}")
     typer.echo(proof_export.REVIEW_NOTE)
+
+
+@app.command("verify-proof")
+@cli_command
+def verify_proof_cmd(
+    file: Annotated[Path, typer.Argument(help="A proof file from `keepfold export proof`.")],
+    kid: Annotated[
+        str | None, typer.Option(help="The key id the student gave you; any other key fails.")
+    ] = None,
+) -> None:
+    """Check offline that a proof file is unedited, and say who signed it and when.
+
+    Valid means these bytes came unchanged from a Keepfold install holding that key. It does not
+    show the learning is real or who the person is: anyone can run Keepfold, so compare the key
+    id with the one the student gave you (--kid). Exit 0 valid, 1 invalid or changed, 2
+    unreadable."""
+    from keepfold import proof_sign
+
+    try:
+        data = file.read_bytes()
+    except OSError as e:
+        typer.echo(f"cannot read {file}: {e.strerror or type(e).__name__}", err=True)
+        raise typer.Exit(2) from None
+    r = proof_sign.verify(data, kid)
+    typer.echo(("valid: " if r.valid else "INVALID: ") + r.why)
+    if r.kid:
+        typer.echo(f"signed by key {r.kid} with Keepfold {r.version} at {r.created}")
+    if r.valid:
+        typer.echo("This shows the file is unedited. It does not show the learning is real.")
+    else:
+        raise typer.Exit(1)
 
 
 def _check_export_target(v, dest: Path, *, encrypt: bool, passphrase_stdin: bool) -> None:

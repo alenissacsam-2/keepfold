@@ -31,6 +31,14 @@ WORDING = {
 REVIEW_NOTE = "Review it before you share it."
 
 
+def signed_note(kid: str) -> str:
+    """The line a signed proof carries (proof_sign): what the signature does and does not show."""
+    return (
+        f"Signed by Keepfold with key {kid}. `keepfold verify-proof` checks the file is unedited; "
+        "it does not show the learning is real or who the person is."
+    )
+
+
 @dataclass
 class Row:
     title: str
@@ -116,7 +124,7 @@ def _facts(r: Row) -> str:
     return f"checked passes {r.checked}, last checked {last}, imported practice {imported}"
 
 
-def markdown(rows: list[Row], bare: int, day: str) -> str:
+def markdown(rows: list[Row], bare: int, day: str, signed: str = "") -> str:
     lines = [f"# Proof of practice ({day})", "", REVIEW_NOTE, ""]
     for r in rows:
         lines += [
@@ -126,10 +134,12 @@ def markdown(rows: list[Row], bare: int, day: str) -> str:
             "",
         ]
     lines.append(f"{bare} topics are left out: no evidence yet.")
+    if signed:
+        lines += ["", signed]
     return "\n".join(lines) + "\n"
 
 
-def page(rows: list[Row], bare: int, day: str) -> str:
+def page(rows: list[Row], bare: int, day: str, signed: str = "") -> str:
     """The same as HTML: every text escaped, no link, image, script or style."""
     e = html.escape
     items = "".join(
@@ -142,5 +152,6 @@ def page(rows: list[Row], bare: int, day: str) -> str:
         '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'">'
         f"<title>Proof of practice</title></head><body><h1>Proof of practice ({e(day)})</h1>"
         f"<p>{REVIEW_NOTE}</p>{items}<p>{bare} topics are left out: no evidence yet.</p>"
-        "</body></html>\n"
+        + (f"<p>{e(signed)}</p>" if signed else "")
+        + "</body></html>\n"
     )
