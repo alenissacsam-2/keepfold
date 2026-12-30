@@ -784,3 +784,32 @@ nDCG@10 from search alone, unless the row says otherwise. `bm25` is words only (
 Row count: 28 (the Urdu row appears twice because the recall@5 figure is a different metric).
 
 **Re-measure on 29 Dec 2026 (evening, box loaded: whole-PC load 46.5% mean).** The same `scripts/bench_cold.py` with 12 processes per variant, a copy of the pinned snapshot in a throwaway home: import `keepfold.semantic` 795 ms, model load 1,093 ms (p95 1,166), first embed 10 ms, total 1,899 ms, peak 236 MB for `_Light`; the `fastembed` variant 3,523 ms to load and 262 MB. FastEmbed's 0.47 s is not reached (ledger L42; see `ideas-1.0.md`, "L42"). Still not a quiet-box figure.
+
+## Clean paired baseline for Fast, v0.22.0 against main (30 Dec 2026)
+
+The 29 Dec `bench_search` run (`search-20261229-105834`) read Fast (bge-small) at -0.007 [-0.016, +0.001] against a baseline from a dirty tree, so it stood as a candidate fail. This is the clean rerun: the same script, flags and fixture on two clean checkouts, scored per question.
+
+**Command** (both trees, same machine, same local model folder, one process at a time):
+`KEEPFOLD_BENCH_MODELS=<local bench model folder> uv run python scripts/bench_search.py --models bge-small --paths`
+(default modes `weighted,rrf@0`). Old: tag `v0.22.0` (`a11ffd410`). New: `origin/main` at `46652e2a0`. Scored with `scripts/bench_compare.py OLD.json NEW.json --metric <m> --split all|heldout`: paired bootstrap, 10,000 draws, seed 0, the same questions resampled for old and new. Runs: `search-20261230-100216` (old, 6 min) and `search-20261230-100827` (new, 6 min). The new run labels its modes `weighted+off`; that suffix was removed from a scratch copy of its JSON so the two files pair (nothing else was changed).
+
+**n:** 687 questions with a judged answer (692 in the run; 5 have none, so no nDCG), of which 217 are held-out. The fixture is the same for both runs: `tests/fixtures/bench/` gained only `also.jsonl` and `traps/` between the two commits, and `bench_search.py` reads neither.
+
+**Bar:** the 1.0 gate in `docs/design/v12/SEARCH-SOTA-27DEC.md` (section 12): no pooled slice down, 95% lower bound >= -0.005. Read at the looser -0.01 as well.
+
+Shipped search (`weighted`, search alone), old to new, difference [95% interval]:
+
+| metric | all (687) | held-out (217) |
+|---|---|---|
+| R@5 | 0.689 to 0.690, +0.001 [+0.000, +0.002] | 0.822 to 0.822, +0.000 [+0.000, +0.000] |
+| R@10 | 0.728 to 0.730, +0.002 [+0.000, +0.006] | 0.851 to 0.851, +0.000 [+0.000, +0.000] |
+| MRR@10 | 0.691 to 0.691, +0.000 [+0.000, +0.001] | 0.831 to 0.828, -0.002 [-0.007, +0.000] |
+| nDCG@10 | 0.679 to 0.680, +0.001 [-0.000, +0.002] | 0.825 to 0.823, -0.002 [-0.006, +0.000] |
+
+`keepfold_recall` nDCG@10: all 0.683 to 0.685, +0.001 [-0.000, +0.003]; held-out 0.820 to 0.817, -0.002 [-0.006, +0.000] (3 down: `h-01`, `h-02`, `h-sw-03` 1.000 to 0.631; none up). Prime's Related and Chat on all 687 moved by +0.000 and +0.001 (intervals reach -0.000).
+
+`rrf@0` (the other mode the script runs; not the shipped fusion): all 687 R@5 -0.000 [-0.002, +0.001], R@10 +0.000, MRR@10 +0.000, nDCG@10 +0.001 [-0.000, +0.002]; held-out R@5 -0.014 [-0.032, +0.000], MRR@10 -0.004 [-0.011, -0.001], nDCG@10 -0.003 [-0.007, -0.001] (5 questions down, none up).
+
+**Verdict.** The pooled headline metrics of the shipped mode pass the bar: every lower bound on all 687 questions is >= -0.000 (bar -0.005), so the -0.007 of 29 Dec came from the dirty baseline. Not a clean pass on every slice: on the 217 held-out questions the shipped mode's MRR@10 and nDCG@10 lower bounds are -0.007 and -0.006, below -0.005 and above -0.01, with 3 questions down and none up (`h-01` 1.000 to 0.920, `h-02` 0.924 to 0.913, `h-sw-03` 1.000 to 0.631); and `rrf@0` held-out R@5 and MRR@10 lower bounds (-0.032, -0.011) are below -0.01. Read the held-out half as a small drift worth a look (3 questions of 217), not as a regression of the pooled score; no change was tuned on it.
+
+**Limits.** One run per side on a shared machine (the order of ranks does not depend on timing, so the scores are deterministic; latency and RAM columns were not used). bge-small only: bm25 and Best for meaning (gemma2) were not rerun. The 5 no-answer-in-fixture questions and the no-answer set (Empty) are not scored here. The scores are recomputed from each run's ranked ids and the fixture (see `bench_compare.py`).
