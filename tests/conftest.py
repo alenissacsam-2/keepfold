@@ -160,8 +160,10 @@ def pytest_collection_modifyitems(config, items):
     spec = config.getoption("shard")
     if spec:  # `--shard=I/N` (CI splits the suite over N jobs); unset keeps every test
         i, n = (int(x) for x in spec.split("/"))
-        keep = [it for it in items if shard_of(it.nodeid, n) == i]
-        config.hook.pytest_deselected(items=[it for it in items if it not in keep])
+        keep, drop = [], []  # one pass: `it not in keep` was quadratic over ~21k tests
+        for it in items:
+            (keep if shard_of(it.nodeid, n) == i else drop).append(it)
+        config.hook.pytest_deselected(items=drop)
         items[:] = keep
     if os.environ.get("PYTEST_XDIST_WORKER"):
         skip = pytest.mark.skip(reason="timing benchmark: run alone with uv run pytest -m perf")

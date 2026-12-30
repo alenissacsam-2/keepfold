@@ -15,14 +15,20 @@ permissions:
 
 jobs:
   full:
-    name: full (${{ matrix.os }}, ${{ matrix.shard }}/3)
+    # macOS runs as one job (1/1): its arm64 runners are scarce and three shards were left unacquired
+    name: full (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.os == 'macos-latest' && 1 || 3 }})
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
         shard: [1, 2, 3]
+        exclude:
+          - os: macos-latest
+            shard: 2
+          - os: macos-latest
+            shard: 3
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120  # a third of the 50-90 min whole suite, plus the ee/sdk tests
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 180 || 120 }}  # a third of the 50-90 min suite + ee/sdk; macOS whole
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +38,7 @@ jobs:
       - run: uv run ruff check
       # the core suite without the business package installed, as ci.yml runs it (the browser
       # tests of the new build are in it, grouped on one worker by `xdist_group("browser")`)
-      - run: uv run pytest -n auto --dist loadgroup -q --shard=${{ matrix.shard }}/3 --junitxml=junit/core.xml
+      - run: uv run pytest -n auto --dist loadgroup -q --shard=${{ matrix.shard }}/${{ matrix.os == 'macos-latest' && 1 || 3 }} --junitxml=junit/core.xml
       # the business package's tests, as its README runs them; --all-packages installs it.
       # Not sharded (its tests do not load tests/conftest.py): shard 1 of each OS runs them all.
       - if: ${{ !cancelled() && matrix.shard == 1 }}
