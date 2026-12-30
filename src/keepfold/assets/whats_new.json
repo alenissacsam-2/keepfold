@@ -1,12 +1,12 @@
 {
   "1.0.0": {
     "items": [
-      "Type `keepfold` alone in a terminal and it opens a full-screen shell with six tabs (Home, Today, Search, Brain, Hub, Settings) and slash commands. You can grade study cards in it, and Ctrl+K opens a command palette. Without a terminal, the old help still prints.",
-      "You can run Keepfold on your own server and join it from your other computers with `keepfold remote join`. The shell and your AI apps then ask that server. The guide is docs/REMOTE.md. The student edition now shows as Keepfold Tutor; nothing else about it changes.",
+      "Type `keepfold` alone in a terminal. It opens a full-screen shell with six tabs (Home, Today, Search, Brain, Hub, Settings) and slash commands. You can grade study cards there, and Ctrl+K opens a command palette. Without a terminal, the old help still prints.",
+      "You can run Keepfold on your own server and join it from your other computers with `keepfold remote join`. The shell and your AI apps then ask that server. The guide is docs/REMOTE.md. The student edition now shows as Keepfold Tutor. Nothing else about it changes.",
       "Sync can carry your encrypted notes four ways: a sync folder, a USB drive, a git remote, or your own network. `keepfold sync now` uses every way you have set up. Network sync stays off until you turn it on.",
-      "Search finds more: date words such as last year work in nine more languages, a question whose answer is split over two notes finds both, and Urdu-script notes turn up from Hindi and Roman queries.",
+      "Search finds more. Date words such as last year work in nine more languages. A question whose answer is split over two notes finds both notes. Urdu-script notes turn up from Hindi and Roman queries.",
       "Study accepts answers that are equal in algebra, Big-O or boolean form, so 2(x+1) matches 2x+2.",
-      "Hindi and Malayalam now cover the shell, the Remove page, the crash screen and the change words in chat. These are machine drafts, and corrections are welcome."
+      "Hindi and Malayalam now cover the shell, the Remove page, the crash screen, and the change words in chat. These are machine drafts. Corrections are welcome."
     ],
     "do": [
       "Restart Claude and your other AI apps once after updating."
