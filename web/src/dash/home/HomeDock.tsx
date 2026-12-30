@@ -99,7 +99,6 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
   const memory = !!home && !edition(home).studies;
   const [need, setNeed] = useState<ReactNode>(null);
   const [out, setOut] = useState<Out>({ k: 'none' });
-  const [focused, setFocused] = useState(false); // the "no local model" note shows only while the box is in use
   const [hint, setHint] = useState<string | null>(null); // Start here's "Add a test" points the box at an example line, until the box loses focus
   const chat = useRef<string | null>(null), busy = useRef(false), input = useRef<HTMLInputElement>(null);
   const pages = home?.pages ?? [];
@@ -155,16 +154,15 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
   const open = out.k !== 'none';
   const close = (e: KeyboardEvent) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOut({ k: 'none' }); input.current?.focus(); } };
   return (
-    <div className="hm-dockbox" onKeyDown={close} onFocus={() => setFocused(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { setFocused(false); setHint(null); } }}>
-      {(open || (focused && need)) && (
+    <div className="hm-dockbox" onKeyDown={close} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHint(null); }}>
+      {open && (
         <Tile as="section" className="hm-answer" data-open={open || undefined} aria-label={t('Ask your notes')}>
-          <div aria-live="polite" aria-busy={out.k === 'thinking'}>{open ? <AnswerBody out={out} pages={pages} /> : need}</div>
-          {open && (
-            <div className="hm-answer-foot">
-              <a className="hm-open" href="#chat">{t('Open full chat')}</a>
-              {out.k !== 'thinking' && <Btn variant="ghost" sm onClick={() => { setOut({ k: 'none' }); input.current?.focus(); }}>{t('Close')}</Btn>}
-            </div>
-          )}
+          <div aria-live="polite" aria-busy={out.k === 'thinking'}><AnswerBody out={out} pages={pages} /></div>
+          {out.k !== 'thinking' && need /* the model note comes with the answer to a question, never on focus or after a keep */}
+          <div className="hm-answer-foot">
+            <a className="hm-open" href="#chat">{t('Open full chat')}</a>
+            {out.k !== 'thinking' && <Btn variant="ghost" sm onClick={() => { setOut({ k: 'none' }); input.current?.focus(); }}>{t('Close')}</Btn>}
+          </div>
         </Tile>
       )}
       <Dock inputRef={input} placeholder={reading ? t('Ask about this page…') : hint ?? placeholder ?? (memory ? t('Keep a thought, or ask about anything') : t('Ask or keep anything'))} hint urlHint onAsk={ask} onKeep={keep} />
