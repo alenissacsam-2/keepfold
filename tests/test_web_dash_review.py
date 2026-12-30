@@ -336,12 +336,6 @@ def test_home_start_review_opens_the_dialog_keeps_the_digits_and_y_n_s_to_itself
     clean(out)
 
 
-# Press Space until the answer shows: right after a card swap the document's key listener can still be the previous card's (it re-binds in an effect), and a bare key press would be lost.
-REVEAL = until(
-    "(() => { if (!document.querySelector('.st4-rv-a p')) document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); return !!document.querySelector('.st4-rv-a p'); })()"
-)
-
-
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_home_review_to_the_end_rolls_the_count_down_and_says_done_for_today(tmp_path, url):
@@ -354,10 +348,12 @@ def test_home_review_to_the_end_rolls_the_count_down_and_says_done_for_today(tmp
             wait(500),
             E("count0", COUNT),
             *OPEN_HOME[2:],
-            REVEAL,
+            KEYS["space"],  # one press right after a card swap: the one key listener reads the current card
+            until("!!document.querySelector('.st4-rv-a p')"),
             KEYS["3"],
             until("document.querySelector('.st4-rv-n').innerText === 'Card 2 of 2'"),
-            REVEAL,
+            KEYS["space"],  # one press right after a card swap: the one key listener reads the current card
+            until("!!document.querySelector('.st4-rv-a p')"),
             KEYS["4"],
             until("!!document.querySelector('.st4-rv-end')"),
             click(".st4-rv-end .k-btn"),
