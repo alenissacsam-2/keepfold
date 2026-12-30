@@ -2975,6 +2975,7 @@
   "Per deck: card and review counts, recall, and up to 10 leech cards.": "ഓരോ ഡെക്കിൽ നിന്നും: കാർഡ്, റിവിഷൻ എണ്ണം, ഓർമ്മ, പരമാവധി 10 ലീച്ച് കാർഡുകൾ.",
   "Your other cards, your review history line by line, media and sync data.": "നിങ്ങളുടെ മറ്റ് കാർഡുകൾ, വരി വരിയായുള്ള റിവിഷൻ ചരിത്രം, മീഡിയ, സിങ്ക് ഡാറ്റ.",
   "Something went wrong.": "എന്തോ പിശക് സംഭവിച്ചു.",
+  "That did not work. Try again. If it keeps happening, copy the details from Status.": "അത് നടന്നില്ല. വീണ്ടും ശ്രമിക്കുക. ഇത് ആവർത്തിച്ചാൽ സ്ഥിതിയിൽ നിന്ന് വിവരങ്ങൾ പകർത്തുക.",
   "Your notes are safe.": "നിങ്ങളുടെ കുറിപ്പുകൾ സുരക്ഷിതമാണ്.",
   "Reload": "വീണ്ടും ലോഡ് ചെയ്യുക",
   "error ({code}): {message}": "പിശക് ({code}): {message}",

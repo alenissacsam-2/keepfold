@@ -2976,6 +2976,7 @@
   "Per deck: card and review counts, recall, and up to 10 leech cards.": "हर डेक से: कार्ड और रिवीज़न की गिनती, याद रखना, और ज़्यादा से ज़्यादा 10 लीच कार्ड।",
   "Your other cards, your review history line by line, media and sync data.": "आपके बाकी कार्ड, आपका रिवीज़न इतिहास लाइन दर लाइन, मीडिया और सिंक डेटा।",
   "Something went wrong.": "कुछ गड़बड़ हो गई।",
+  "That did not work. Try again. If it keeps happening, copy the details from Status.": "यह नहीं हो पाया। फिर कोशिश करें। अगर ऐसा बार-बार हो, तो स्थिति से ब्योरा कॉपी करें।",
   "Your notes are safe.": "आपके नोट सुरक्षित हैं।",
   "Reload": "फिर से लोड करें",
   "error ({code}): {message}": "त्रुटि ({code}): {message}",

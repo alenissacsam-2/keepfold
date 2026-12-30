@@ -12,6 +12,7 @@ import html
 import json
 import os
 import secrets
+import sys
 import threading
 import unicodedata
 from http.cookies import CookieError, SimpleCookie
@@ -108,6 +109,23 @@ def _upload_stem(name: PurePosixPath) -> str:
         for c in unicodedata.normalize("NFC", name.stem)
         if c.isalnum() or c in "_-" or unicodedata.category(c)[0] == "M"
     )[:40]
+
+
+FAILED = "That did not work. Try again. If it keeps happening, copy the details from Status."
+I18N_KEYS = (FAILED,)  # tests/test_i18n.py reads the keys a module words through a name
+
+
+def _failed(e: Exception, path: str) -> str:
+    """What the learner reads when a request fails inside the app: a plain sentence. The detail
+    (the exception's type and the route, never its message: that could quote a page) goes to the
+    log, which is stderr, app.log for the installed app."""
+    if sys.stderr:
+        print(
+            f"internal error ({type(e).__name__}) on {urlsplit(path).path}",
+            file=sys.stderr,
+            flush=True,
+        )
+    return i18n.t(FAILED)
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -444,7 +462,7 @@ class _Handler(BaseHTTPRequestHandler):
                 {
                     "t": "err",
                     "code": "internal",
-                    "message": f"internal error ({type(e).__name__})",
+                    "message": _failed(e, self.path),
                 }
             )
         finally:
@@ -521,7 +539,7 @@ class _Handler(BaseHTTPRequestHandler):
             if getattr(e, "code", None) == "read_only":  # fixed text, no note text
                 self._send(423, {"error": str(e)})
                 return
-            self._send(500, {"error": f"internal error ({type(e).__name__})"})
+            self._send(500, {"error": _failed(e, self.path)})
 
     def _refuse(self):
         self._send(405, {"error": "method"})
