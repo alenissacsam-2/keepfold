@@ -15,4 +15,4 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: uv sync --locked --extra ann
-      - run: uv run pytest -p no:cacheprovider -q -ra tests/test_web_dash_review.py tests/test_web_egress_dialog.py tests/test_web_ui_regressions_26dec.py
+      - run: uv run pytest -p no:cacheprovider -q -ra tests/test_macdiag_tmp.py tests/test_web_dash_review.py tests/test_web_egress_dialog.py tests/test_web_ui_regressions_26dec.py
