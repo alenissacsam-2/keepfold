@@ -140,3 +140,12 @@ def test_recall_adds_the_gaps_for_its_concept_hits_and_none_for_a_check(root, mo
 
 def test_the_catalog_loads_for_the_unit_helper(root):
     assert "two-pointers" in Catalog.load(Vault(root)).entries
+
+
+def test_a_taught_summary_in_the_page_notes_is_not_a_gap():
+    cat = NS(entries={"tp": entry()})
+    body = "## Notes\n\n2026-12-30: Two indexes walk an array.\n"
+    notes = {"tp": {"fields": {}, "body": body}}
+    assert topic_gaps.of("tp", {}, cat, notes, lambda r: True) == []
+    bare = {"tp": {"fields": {}, "body": "## Notes\n\n"}}
+    assert topic_gaps.of("tp", {}, cat, bare, lambda r: True) == ["no summary written"]
