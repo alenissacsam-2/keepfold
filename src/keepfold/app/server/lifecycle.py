@@ -150,10 +150,10 @@ def _drop_state(app: App) -> None:
     mine.unlink(missing_ok=True)
 
 
-def show_window(url: str) -> bool:
-    """Ask the app at `url` (from running_url) to bring its window up; False when it has no
-    window (the browser app) or does not answer."""
-    return _ask_shown(url, "/api/window/show")
+def show_window(url: str, page: str = "") -> bool:
+    """Ask the app at `url` (from running_url) to bring its window up, on page `page` (an id)
+    when given; False when it has no window (the browser app) or does not answer."""
+    return _ask_shown(url, "/api/window/show", body={"read": page} if page else None)
 
 
 def show_capture(url: str) -> bool:
@@ -174,7 +174,7 @@ def nonce_link(app: App, url: str) -> str:
     return urlunsplit(u._replace(query=urlencode({"o": app.mint_nonce()})))
 
 
-def _ask_shown(url: str, path: str, key: str = "shown") -> bool:
+def _ask_shown(url: str, path: str, key: str = "shown", body: dict | None = None) -> bool:
     import http.client
 
     u = urlsplit(url)
@@ -184,7 +184,7 @@ def _ask_shown(url: str, path: str, key: str = "shown") -> bool:
         c.request(
             "POST",
             path,
-            body=b"{}",
+            body=json.dumps(body or {}).encode(),
             headers={
                 "Host": u.netloc,
                 "X-Keepfold-Token": token,

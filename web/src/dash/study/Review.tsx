@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Btn } from '../../kit';
 import { createStore, useStore } from '../../store';
@@ -117,15 +117,19 @@ function Session({ cards, close }: { cards: Card[]; close: () => void }) {
     swallow.current = false;
     e.preventDefault();
   };
-  // on the document, not the card: while the dialog gives focus to its popup the keys must still reach the card
+  // on the document, not the card: while the dialog gives focus to its popup the keys must still reach the card.
+  // One listener for the screen's life; it calls the handlers of the latest render (set before paint), so a key right after a card swap is never lost to a re-bind.
+  const keys = useRef({ onKeyDown, onKeyUp });
+  useLayoutEffect(() => { keys.current = { onKeyDown, onKeyUp }; });
   useEffect(() => {
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('keyup', onKeyUp);
+    const down = (e: globalThis.KeyboardEvent) => keys.current.onKeyDown(e), up = (e: globalThis.KeyboardEvent) => keys.current.onKeyUp(e);
+    document.addEventListener('keydown', down);
+    document.addEventListener('keyup', up);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('keyup', onKeyUp);
+      document.removeEventListener('keydown', down);
+      document.removeEventListener('keyup', up);
     };
-  });
+  }, []);
 
   return (
     <div className="st4-rv-in">
