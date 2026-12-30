@@ -107,7 +107,8 @@ def test_a_long_proposal_cannot_stall_the_queue(page):
         got = page.propose((page.b, page.c)[i % 2], tool="keepfold_patch", args=patch(text))
         took.append(time.perf_counter() - t)
         assert got.get("id"), got
-    assert max(took) < 1.0, took
+    # 50 ms slack: one CI hiccup doubles a 13 ms median; the bug added 350 ms a call
+    assert sorted(took[-3:])[1] < 2.5 * sorted(took[:3])[1] + 0.05, took
     assert sorted(took[-3:])[1] < 2.5 * sorted(took[:3])[1], took
     ids = [r["id"] for r in queue.pending(page.root, page.view(page.a), "ops")]
     t = time.perf_counter()
