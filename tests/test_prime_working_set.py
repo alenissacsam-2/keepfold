@@ -63,7 +63,14 @@ def _prime_all(root: Path, *, lately: bool) -> list[str]:
         if lately
         else mock.patch.object(prime_blocks, "put_lately", lambda *a, **k: None)
     )
-    with arm:
+    # the embedding budgets are wall-clock seconds (1 s each): a slow CI box cut them in one arm
+    # only and Related lost hits for a reason the block has nothing to do with; the fake embedder
+    # is instant, so lift them and the two arms differ by the block alone
+    with (
+        arm,
+        mock.patch.object(semantic, "RECALL_BUDGET", 600.0),
+        mock.patch.object(semantic, "HEAD_BUDGET", 600.0),
+    ):
         c = _core(root)
         return [c("p", "keepfold_prime", prompt=g["prompt"])["context"] for g in GOLDEN["prompts"]]
 
