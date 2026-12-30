@@ -820,7 +820,9 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # welcome, brain frame):
 # 1,227,677 measured, cap +2 KB.
 # 27 Dec UI rows and the int2 merge: 1,235,327 measured, cap +2 KB.
-CODE_CAP = 1_237_400
+# 30 Dec RC fixes (Start review hint, Study paths lobe, welcome lead, friendly errors): 1,237,524
+# measured, cap +2 KB.
+CODE_CAP = 1_239_600
 # P1-04: snapshot 1,336,008 measured, cap +2 KB.
 # Wave Z: snapshot 1,338,956 measured, cap +2 KB.
 # P1-14: snapshot 1,350,400 measured, cap +2 KB.
@@ -828,7 +830,8 @@ CODE_CAP = 1_237_400
 # welcome, brain frame):
 # 1,404,213 measured, cap +2 KB.
 # 27 Dec UI rows and the int2 merge: 1,411,863 measured, cap +2 KB.
-SNAPSHOT_CAP = 1_413_900
+# 30 Dec RC fixes: snapshot 1,414,097 measured, cap +2 KB.
+SNAPSHOT_CAP = 1_416_100
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -872,7 +875,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # welcome, brain frame):
 # 1,802,763 measured, cap +2 KB.
 # 27 Dec UI rows and their Hindi terms (int2 merge): 1,812,940 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_815_000
+# 30 Dec RC fixes and their Hindi strings: 1,815,437 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_817_500
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
