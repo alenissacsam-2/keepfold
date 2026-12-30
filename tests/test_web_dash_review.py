@@ -348,11 +348,11 @@ def test_home_review_to_the_end_rolls_the_count_down_and_says_done_for_today(tmp
             wait(500),
             E("count0", COUNT),
             *OPEN_HOME[2:],
-            KEYS["space"],  # one press right after a card swap: the one key listener reads the current card
+            KEYS["space"],  # one press after a card swap: one listener reads the current card
             until("!!document.querySelector('.st4-rv-a p')"),
             KEYS["3"],
             until("document.querySelector('.st4-rv-n').innerText === 'Card 2 of 2'"),
-            KEYS["space"],  # one press right after a card swap: the one key listener reads the current card
+            KEYS["space"],  # one press after a card swap: one listener reads the current card
             until("!!document.querySelector('.st4-rv-a p')"),
             KEYS["4"],
             until("!!document.querySelector('.st4-rv-end')"),
