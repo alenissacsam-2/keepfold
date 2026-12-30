@@ -18,6 +18,10 @@
     "one": "{n} പേജ് മാറി",
     "other": "{n} പേജുകൾ മാറി"
   },
+  "Added to today's journal {hhmm}": "ഇന്നത്തെ ഡയറിയിൽ ചേർത്തു {hhmm}",
+  "Already saved today.": "ഇന്ന് ഇതിനകം സൂക്ഷിച്ചു.",
+  "Already saved: {title}": "ഇതിനകം സൂക്ഷിച്ചിട്ടുണ്ട്: {title}",
+  "Link saved": "ലിങ്ക് സൂക്ഷിച്ചു",
   "Accent": "ആക്സന്റ് നിറം",
   "Applications": "അപേക്ഷകൾ",
   "Areas": "മേഖലകൾ",
@@ -2341,6 +2345,7 @@
   "These chats are tiny, or copies of another chat.": "ഈ ചാറ്റുകൾ വളരെ ചെറുതാണ്, അല്ലെങ്കിൽ മറ്റൊരു ചാറ്റിന്റെ പകർപ്പാണ്.",
   "These chats could go under more than one topic.": "ഈ ചാറ്റുകൾ ഒന്നിലധികം വിഷയങ്ങൾക്ക് കീഴിൽ പോകാം.",
   "These chats share a theme that has no topic yet.": "ഈ ചാറ്റുകൾക്ക് ഒരു പൊതു തീം ഉണ്ട്, അതിന് ഇതുവരെ വിഷയം ഇല്ല.",
+  "It is in Needs you.": "അത് “നിങ്ങൾക്കായി” എന്നതിലുണ്ട്.",
   "They are in Needs you.": "അവ “നിങ്ങൾക്കായി” എന്നതിലുണ്ട്.",
   "This line has not been confirmed in a while.": "ഈ വരി കുറേ നാളായി ഉറപ്പിച്ചിട്ടില്ല.",
   "This line matched what you asked to forget.": "ഈ വരി നിങ്ങൾ മറക്കാൻ പറഞ്ഞതുമായി യോജിക്കുന്നു.",
