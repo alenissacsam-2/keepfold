@@ -481,16 +481,20 @@ def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, 
         url,
         p,
         [
-            # the animations the slide starts, in order: a fixed wait reads a stalled frame on a loaded runner (the old screen's wg-out
-            # holds its end state until the swap, which a late timer delays past 200 ms), so the steps follow the events instead
+            # the phases the slide goes through, in order: a fixed wait reads a stalled frame on a loaded runner (the old screen's wg-out
+            # holds its end state until the swap, which a late timer delays past 200 ms), so the steps follow the events instead.
+            # The out phase is recorded as the app's data-out mark (a microtask after the commit, so it is first); the wg-out animation
+            # itself starts at the next frame, and on a stalled frame the 110 ms swap timer wins: the screen swaps and wg-out never starts
             {
                 "op": "eval",
-                "js": "window.__wg = []; document.addEventListener('animationstart', (e) => { if (e.animationName.startsWith('wg-')) window.__wg.push(e.animationName); }, true); 0",
+                "js": "window.__wg = []; document.addEventListener('animationstart', (e) => { if (e.animationName.startsWith('wg-')) window.__wg.push(e.animationName); }, true); new MutationObserver((ms) => ms.forEach((m) => { if (m.target.hasAttribute('data-out')) window.__wg.push('data-out'); })).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-out'] }); 0",
                 "skip": True,
             },
             NEXT,
             until_skip("window.__wg.includes('wg-fwd')", 5000),
-            ev("window.__wg[0]"),  # first the old screen fades out (wg-out) ...
+            ev(
+                "window.__wg.join()"
+            ),  # first the old screen fades out (data-out, then wg-out when a frame ran) ...
             ev(
                 "[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, window.__wg.includes('wg-fwd')]"
             ),  # ... then the new one slides in
@@ -508,7 +512,7 @@ def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, 
     )
     clean(out)
     assert (
-        out["v"][0] == "wg-out"
+        out["v"][0] in ("data-out,wg-out,wg-fwd", "data-out,wg-fwd")
         and out["v"][1][:2] == ["f", "wg-fwd"]
         and out["v"][2] == []
         and out["v"][3] == "b"
