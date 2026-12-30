@@ -196,7 +196,7 @@ def put(con: sqlite3.Connection, items: dict) -> None:
         g = _bump(con, "gen")
         con.executemany(
             _UPSERT,
-            [
+            (  # a generator: one row's bytes at a time, not a copy of every row of the slice
                 (
                     i,
                     m,
@@ -207,7 +207,7 @@ def put(con: sqlite3.Connection, items: dict) -> None:
                     g,
                 )
                 for i, (m, full, s, v) in items.items()
-            ],
+            ),
         )
 
 

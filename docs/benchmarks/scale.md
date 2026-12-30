@@ -989,3 +989,37 @@ final stack is the same before and after (`1339fb96...`). The search bench (`bge
 4,900 ranked lists over both modes) gives the same ids, the same order and the same scores before
 and after, so the ranking bar holds with nothing to bound. Verdict: bar met at the default slice
 (-34.4 % on the peak). Not measured at 1M: whether the 8 GB cap now holds there.
+
+## The first fill's peak, second pass (VEC16B, 30 Dec 2026)
+
+VEC16 left a peak of about 2,927 bytes a page at 50,000 pages. Bar, written before any
+measurement: a further drop of at least 20 % in the `tracemalloc` peak per page at 50,000 pages,
+and every ranked list on the search bench (`bge-small --paths --dump`, paired against the commit
+before) equal, with the largest score difference reported.
+
+Per phase (same synthetic vault and harness as VEC16; peak above the start of the phase, MB at
+50,000 pages):
+
+| phase | before | after |
+|---|---|---|
+| embed heads | 76.7 | 59.5 |
+| embed tails (the whole-fill peak) | 146.4 | 112.1 |
+| save and read-back | 120.3 | 101.3 |
+| publish | 126.5 | 111.7 |
+| whole fill, per page | 2,927 B | 2,241 B (-23.4 %) |
+
+Three changes, each on a transient, none on the rows held:
+- `vecstore.put` hands `executemany` a generator, so a slice's float16 bytes are made a row at a
+  time and not as a second copy of the slice (the embed-phase peak: 146.4 to 112.1).
+- `vector_fill._save_slice` advances the pass's store stamp when its own put was the only change
+  to the store (gen up by at most one, epoch and dels the same), so the read-back no longer reads
+  back every row the pass just wrote (it parsed a manifest and held a bytes copy of each). Another
+  writer in the gap moves gen by two, the stamp stays, and the read-back reads as before.
+- `vecmap.Matrix._load` reads `matseg` a segment at a time instead of `fetchall`, and
+  `_sync_in_tx` appends 256 pages at a time, not 2,048 (the publish peak).
+
+Ranking: 4,900 ranked lists over both modes, the dump is byte-identical to the commit before (max
+score difference 0). Fingerprint of the top 10 of 20 random queries over the final stack is the
+same (`1339fb96...`). The bar is met. Not measured at 1M, so whether the 8 GB cap now holds there
+is still open; the rows held during the fill (about 2 KB a page) are untouched, so what is left
+at 1M is that held set plus one slice.

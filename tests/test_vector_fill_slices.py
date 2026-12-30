@@ -13,7 +13,7 @@ from conftest import FakeEmbed, note
 from keepfold import semantic, vecstore
 from keepfold.catalog import Catalog
 from keepfold.index import Index
-from keepfold.semantic import vector_fill
+from keepfold.semantic import vector_cache, vector_fill
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -66,3 +66,41 @@ def test_saved_rows_are_held_as_float16_until_read_back(idx, monkeypatch):
     with closing(vecstore.connect(idx.vault.root / semantic.CACHE, create=False)) as conn:
         stored = {i: v for i, _, _, _, v in vecstore.rows(conn, 4)}
     assert all(np.array_equal(v, stored[i]) for i, v in held.items())
+
+
+def _rows_read(monkeypatch) -> list:
+    """The ids `vecstore.rows` yields from now on: what a pass reads back from the store."""
+    read, real = [], vecstore.rows
+
+    def spy(conn, dim, since=None):
+        for row in real(conn, dim, since):
+            read.append(row[0])
+            yield row
+
+    monkeypatch.setattr(vecstore, "rows", spy)
+    return read
+
+
+def test_a_fill_that_alone_wrote_the_store_reads_no_row_back(idx, monkeypatch):
+    monkeypatch.setattr(vector_fill, "SAVE_SLICE", 4)
+    read = _rows_read(monkeypatch)
+    ids = semantic.vectors(idx, FakeEmbed(), 4)[0]
+    assert ids and read == []  # the copy already holds what its saves wrote
+
+
+def test_a_row_another_writer_saved_in_the_gap_is_still_read_back(idx, monkeypatch):
+    monkeypatch.setattr(vector_fill, "SAVE_SLICE", 4)
+    read = _rows_read(monkeypatch)
+    real, foreign = vector_cache._save, []
+
+    def save(conn, cache, changed, gone, alive=None):
+        if not foreign:  # a second process saves between this pass's two stamp reads
+            foreign.append(1)
+            vecstore.put(
+                conn, {"other": ('["x.md", 1, 1]', True, [0], np.ones((1, 4), np.float16))}
+            )
+        real(conn, cache, changed, gone, alive)
+
+    monkeypatch.setattr(vector_cache, "_save", save)
+    semantic.vectors(idx, FakeEmbed(), 4)
+    assert read  # the gen jumped by two, so the read-back reads every row saved since
