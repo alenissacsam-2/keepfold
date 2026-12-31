@@ -183,7 +183,7 @@ _DECIDE_ALL = re.compile(
 _ASSESSMENT = re.compile(
     rf"\b(?:tests?|exams?|interviews?|oa|assessments?|quiz(?:zes)?)\b"
     rf"|\b(?:mid-?terms?|finals|pareeksha|pariksha|imtihan|imtehan)\b"
-    rf"|{_B}(?:परीक्षा|परीक्षाएं|इम्तिहान|इम्तेहान|इंटरव्यू|പരീക്ഷ|ഇന്റർവ്യൂ){_E}",
+    rf"|{_B}(?:परीक्षा|परीक्षाएं|इम्तिहान|इम्तेहान|इंटरव्यू|പരീക്ഷ|ഇന്റർവ്യൂ|امتحان|انٹرویو){_E}",
     re.IGNORECASE,
 )
 # "when" about such a page (with `_ASSESSMENT`): the question is the date, so the dated assessments
@@ -227,7 +227,8 @@ class Query(NamedTuple):
     span: tuple[int, int] | None = None
     end: str | None = None  # the range's last day as named, which `hi` cuts at today
     kind: str | None = None  # the kind of page a bare question names ("which test ...")
-    when: bool = False  # asks when such a page is ("exam kab hai"): the dated ones lead
+    # asks when such a page is ("exam kab hai") or dates it ahead ("kal pariksha hai"): dated lead
+    when: bool = False
 
     @property
     def between(self) -> tuple[str, str] | None:
@@ -403,5 +404,5 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
         span,
         end,
         "assessment" if cue else None,
-        bool(cue and _WHEN_ASK.search(rest)),
+        bool(cue and (future or _WHEN_ASK.search(rest))),
     )

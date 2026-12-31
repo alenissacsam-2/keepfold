@@ -64,3 +64,54 @@ def test_a_bare_final_is_not_an_exam_word():
     today = date(2026, 12, 30)
     assert query.parse("my final draft last week", today).kind is None
     assert query.parse("finals next week", today).kind == "assessment"
+
+
+# "kal" is tomorrow or yesterday by tense (dates._kal): an exam that "is" tomorrow is the
+# question's date, so the dated assessments lead without a "kab" (30 Dec 2026: prime said
+# "Searched: <yesterday>" and listed no exam)
+KAL = [  # prompt, the day it names (offset from today), whether the dated assessments lead
+    ("kal pariksha hai", (1, 1), True),
+    ("kal exam hai", (1, 1), True),
+    ("कल परीक्षा है", (1, 1), True),
+    ("کل امتحان ہے", (1, 1), True),
+    ("parson interview hai", (2, 2), True),
+    ("kal test tha", (-1, -1), False),
+    ("kal kya padha", (-1, -1), False),
+    ("कल क्या पढ़ा था", (-1, -1), False),
+    ("کل امتحان تھا", (-1, -1), False),
+    ("kal", (-1, 1), False),
+]
+
+
+@pytest.mark.parametrize(("prompt", "days", "lead"), KAL)
+def test_kal_reads_by_tense_and_a_dated_exam_ahead_leads(prompt, days, lead):
+    from datetime import date, timedelta
+
+    from keepfold import query
+
+    today = date(2026, 12, 5)
+    q = query.parse(prompt, today)
+    day = lambda n: (today + timedelta(days=n)).isoformat()  # noqa: E731
+    assert q.when is lead
+    if days[0] > 0:
+        assert q.future and (q.lo, q.end) == (day(days[0]), day(days[1]))
+    else:
+        assert not q.future and (q.lo, q.hi) == (day(days[0]), min(day(days[1]), day(0)))
+
+
+@pytest.mark.parametrize("query", ["kal pariksha hai", "कल परीक्षा है", "کل امتحان ہے"])
+def test_prime_puts_tomorrows_exam_first_for_kal_pariksha_hai(vault, query):
+    from datetime import date, timedelta
+
+    note(
+        vault,
+        "4-knowledge/assessments/ds-viva.md",
+        'id: "ds-viva"\ntitle: "DS viva"\n'
+        f'date: "{(date.today() + timedelta(days=1)).isoformat()}"\nkind: "test"\n'
+        'summary: "Viva tomorrow"\nexposed: true\noutcome: "pending"\n',
+        "# DS viva\n\n## Notes",
+    )
+    got = Keepfold(Vault(vault)).keepfold_prime(query)
+    related = got["context"].split("## Related")[1]
+    assert related.index("[[ds-viva]]") < related.index("[[dsa-midterm]]")
+    assert "Searched" not in got.get("explain", "")
