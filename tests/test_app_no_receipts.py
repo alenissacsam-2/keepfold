@@ -3,6 +3,8 @@ owner's clicks, not a chat with an AI app, so they leave no session receipt page
 "session ambient: N changes" journal line. The events (the source of truth, and what `keepfold
 undo` reads) are still written and still carry the close."""
 
+from datetime import datetime
+
 import pytest
 from test_app import _serve, call
 
@@ -44,3 +46,25 @@ def test_app_keeps_write_no_receipt_page_or_journal_line(app, root_committed):
     assert _journal_noise(root_committed) == []
     new = [e for e in EventLog(Vault(root_committed)).iter_events() if e["id"] not in ev]
     assert [e for e in new if e["kind"] == "close"], "the close event is the undo handle"
+
+
+def _shown(root) -> set[str]:
+    from keepfold import dashboard
+
+    return {
+        p["id"] for p in dashboard.build_data(Vault(root), now=datetime.now().astimezone())["pages"]
+    }
+
+
+def test_each_app_keep_adds_one_memory_and_no_receipt_to_the_brain(app, root_committed):
+    shown = _shown(root_committed)
+    keeps = [
+        ("/api/capture", {"text": "https://example.org/photosynthesis"}),
+        ("/api/study/path", {"title": "Photosynthesis basics", "kind": "coursework"}),
+    ]
+    for url, body in keeps:
+        assert call(app, "POST", url, body)[0] == 200
+        now = _shown(root_committed)
+        assert len(now - shown) == 1, now - shown  # the new page, no "Chat with an AI app"
+        assert not [i for i in now if "-ambient-" in i]
+        shown = now
