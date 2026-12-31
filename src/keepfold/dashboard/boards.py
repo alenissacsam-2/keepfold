@@ -164,6 +164,16 @@ def _event_group(event: dict, kind, asked: dict[str, bool]) -> str | None:
     return None
 
 
+def _repeat_open(e: dict, kind: object, opened: set[str]) -> bool:
+    """True for a repeat `open` of a counted session (keepfold_start opens an adopted one again)."""
+    if kind != "open" or not (sid := e.get("session")):
+        return False
+    if sid in opened:
+        return True
+    opened.add(sid)
+    return False
+
+
 def _count_events(events: list[dict], cut: str, out: dict, new: dict) -> None:
     """Add each event to its group's count in `out` (and in `new`, when dated after `cut`)."""
     asked: dict[str, bool] = {}  # client name -> a coding app's
@@ -175,10 +185,8 @@ def _count_events(events: list[dict], cut: str, out: dict, new: dict) -> None:
             if str(e.get("day") or "") > cut:
                 recent_taught += 1
             continue
-        if kind == "open" and (sid := e.get("session")):
-            if sid in opened:
-                continue
-            opened.add(sid)
+        if _repeat_open(e, kind, opened):
+            continue
         if (group := _event_group(e, kind, asked)) is None:
             continue
         out[group] += 1
