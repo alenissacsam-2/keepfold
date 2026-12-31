@@ -128,9 +128,9 @@ step erv0-s8-keepfold uv run python -m memlife.adapters.s8_scan keepfold
 bench_step search-main "$SEARCH_GLOB" \
   uv run python scripts/bench_search.py --models bm25,bge-small,gemma2 --paths
 bench_step search-bm25-dump "$SEARCH_GLOB" \
-  uv run python scripts/bench_search.py --models bm25 --paths --dump "$OUT/rank-bm25.jsonl"
+  uv run python scripts/bench_search.py --models bm25 --modes weighted --paths --dump "$OUT/rank-bm25.jsonl"
 bench_step search-fake-dump "$SEARCH_GLOB" \
-  uv run python scripts/bench_search.py --models fake --paths --dump "$OUT/rank-fake.jsonl"
+  uv run python scripts/bench_search.py --models fake --modes weighted --paths --dump "$OUT/rank-fake.jsonl"
 step compare-all uv run python scripts/bench_compare.py "$BASE" "$OUT/search-main.json" --split all
 step compare-heldout uv run python scripts/bench_compare.py "$BASE" "$OUT/search-main.json" \
   --split heldout
