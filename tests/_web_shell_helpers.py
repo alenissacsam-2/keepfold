@@ -125,7 +125,7 @@ def days_init(tz: str, h: int) -> str:
   const yday = new Date(); yday.setDate(yday.getDate() - 1); yday.setHours(0, 0, 0, 0); // local yesterday at midnight: always 24 h or more ago (a run at 00:04 local saw "23 hours ago" with 00:05), except across a 23-hour DST day
   const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
   const n = (a, b) => Math.round((Date.UTC(...day(a).split('-').map((x, i) => x - (i === 1))) - Date.UTC(...day(b).split('-').map((x, i) => x - (i === 1)))) / 864e5);
-  window.__days = { old: old.toISOString(), yday: yday.toISOString(), localOld: day(old), utcOld: old.toISOString().slice(0, 10), nOld: n(new Date(), old), zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  window.__days = { old: old.toISOString(), yday: yday.toISOString(), localOld: day(old), utcOld: old.toISOString().slice(0, 10), nOld: n(new Date(), old), localToday: day(new Date()), zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 })();""" % (json.dumps(tz), h)  # noqa: UP031
 
 

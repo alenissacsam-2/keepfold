@@ -629,7 +629,9 @@ def test_the_wide_read_warning_names_the_local_day_far_from_utc_and_yesterday_by
     clean(out)
     d, warns = out["v"]
     old = datetime.strptime(d["localOld"], "%Y-%m-%d")  # past a week: "10 Dec"
-    said = f"{old.day} {old:%b}" + ("" if old.year == datetime.now().year else f" {old.year}")
+    said = f"{old.day} {old:%b}" + (
+        "" if old.year == int(d["localToday"][:4]) else f" {old.year}"
+    )  # the page's year, not the runner's (Auckland reaches 1 Jan first)
     assert d["zone"] == tz and d["localOld"] != d["utcOld"]
     assert [w[: w.index(" Chats rarely")] for w in warns] == [
         f"Claude Code read 64 pages in 15 minutes on {said}.",
