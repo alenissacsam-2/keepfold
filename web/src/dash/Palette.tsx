@@ -4,7 +4,6 @@ import { FileText, type LucideIcon } from 'lucide-react';
 import * as m from 'motion/react-m';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { setRecall } from '../eyes';
-import { toast } from '../feedback';
 import { t } from '../i18n';
 import Tip from '../Tip';
 import { useStore } from '../store';
@@ -14,6 +13,7 @@ import { marked } from '../title';
 import { SPRING, canMove } from '../motion';
 import { morphClose, morphOpen } from '../morph';
 import { copyText } from './copy';
+import { copyReview } from './copyReview';
 import { hasWord } from './aliases';
 import { closePalette, palette } from './layers';
 import { show } from './route';
@@ -99,10 +99,7 @@ function quiet(home: Home, theme: { day: boolean; toggle: () => void }): Group[]
 
 // The two actions: copy the review prompt, switch the theme. Both are listed on an empty query and found by their words (aliases.ts) on any other.
 function actionRows(theme: { day: boolean; toggle: () => void }): Row[] {
-  const review: Row = { value: 'act:review', title: t('Start review'), right: '', icon: ITEMS.study.icon, run: async () => {
-    if (await copyText('/keepfold review')) toast.ok(t('Copied /keepfold review. Paste it into Claude or another AI app to start.'));
-    else toast.error(t('Could not copy. Type /keepfold review in your AI app.'));
-  } };
+  const review: Row = { value: 'act:review', title: t('Start review'), right: '', icon: ITEMS.study.icon, run: copyReview };
   const theming: Row = { value: 'act:theme', title: theme.day ? t('Switch to the night theme') : t('Switch to the day theme'), right: '', icon: theme.day ? MoonGlyph : SunGlyph, run: theme.toggle };
   return [review, theming];
 }
