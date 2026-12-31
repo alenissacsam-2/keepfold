@@ -325,7 +325,6 @@ class RecallTools(ToolHost):
                     "origin": og(h["id"]),
                     **self._when(h["id"]),
                     **({"ask": call.asks[h["id"]][0]} if h["id"] in call.asks else {}),
-                    **({"why": tags[h["id"]][7:-1]} if tags[h["id"]] else {}),
                 }
                 for h in hits
             ],

@@ -109,7 +109,10 @@ class TidyTools(ToolHost):
             {**r, "section": _wrap("claim", r["section"]), "text": _wrap("claim", r["text"])}
             for r in sv["claims"]
         ]
-        sv["changes"] = [{**c, "target": _wrap("change", c["target"])} for c in sv["changes"]]
+        sv["changes"] = [  # `undo` is `keepfold undo <session>`: the row's `session` says it
+            {**{k: v for k, v in c.items() if k != "undo"}, "target": _wrap("change", c["target"])}
+            for c in sv["changes"]
+        ]
         out["spot_check"] = [
             {
                 **r,
@@ -121,6 +124,8 @@ class TidyTools(ToolHost):
         out["splits"] = self._split_pack()
         # dogfood r4 #12: reflect.md's 5-minute default, not every part; in a harvest, step 2
         harvesting = getattr(self.session, "mode", None) == "history"
+        if not out["portrait"]["due"]:  # the pack only drafts a due portrait (~270 tokens)
+            out["portrait"] = {"due": False}
         return {
             **out,
             "next": REFLECT_HARVEST_NEXT
