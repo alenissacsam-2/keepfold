@@ -226,7 +226,8 @@ def check_table(code: str, table: dict, known: set[str], gloss: list[dict]) -> l
             rest = re.sub(
                 r"\{\w+\}|\d+|" + "|".join(re.escape(w) for w in keep_words) + r"|\W|\|", "", plain
             )
-            if s == plain and rest:
+            # "English" is its own name in its own script, so the value is the key (language chips)
+            if s == plain and rest and k != "English":
                 bad.append(f"7: untranslated {k!r}")
         text = " ".join(strings)
         for g in gloss:
