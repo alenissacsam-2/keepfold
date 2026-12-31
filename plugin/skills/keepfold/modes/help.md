@@ -85,6 +85,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `correct "<wrong>" --to "<right>"` (`--propose`) | List every place one wrong fact lives (pages, about-me lines, goals, lessons, plans) and the fixed line for each; `--propose` sends the about-me fixes to Review, where you Approve them |
 | `verify-forgotten` | After a forget, check that no copy of the text is left in the notes folder or in ~/.keepfold (read-only; the report never shows the text) |
 | `retire-key` | Give up a forget key that is lost for good, so restores and imports are no longer refused for it; text forgotten under it can come back |
+| `verify-proof <file>` (`--kid`) | Check offline that a proof file from `export proof` is unedited and see which key signed it; compare the key id with the one the student gave you |
 | `doctor` / `lint` / `relink` | Health check / notes folder problems / fix Obsidian links |
 | `status` (`--json`) / `version` (`--json`) | How Keepfold stands here (notes folder, search, sync, app; changes nothing) / the version, Python, edition and install mode |
 | `remote` (`join`, `leave`, `status`, `test`, `app`) | Use a Keepfold vault on your own server over ssh from this computer's AI apps (see docs/REMOTE.md) |
