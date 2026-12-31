@@ -47,7 +47,7 @@ def test_start_review_copies_the_command_only_and_a_due_row_carries_no_colour_do
             until(HOME),
             wait(300),
             click(".hm-due .hm-start"),
-            U("toast", f"({TOAST}).startsWith('Copied /keepfold review')"),
+            U("toast", f"({TOAST}).startsWith('Copied.')"),
             E("copied", "window.__copied"),
             E(
                 "dots",

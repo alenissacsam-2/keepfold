@@ -29,6 +29,7 @@ test('a search hit reads the sentence that matched, never the header lines', () 
   assert.equal(sentenceAround(text, ['heap']), 'What is a heap?');
   assert.equal(searchText('- 2026-09-02 chat-2026-09-02-what-is-a-heap-bd0efe What is a heap?'), 'What is a heap?'); // a digest line
   assert.equal(sentenceAround('One. Two three four. Five.', ['three']), 'Two three four.');
+  assert.equal(sentenceAround('Intro. Water and CO2 make glucose, F = ma too. End.', ['co2']), 'Water and CO2 make glucose, F = ma too.'); // the note's own case, only the match is blind
   assert.equal(sentenceAround('nothing here', ['zzz']), '');
   const long = sentenceAround('alpha '.repeat(40) + 'needle ' + 'omega '.repeat(40), ['needle'], 60);
   assert.ok(long.includes('needle') && long.length <= 64 && long.startsWith('…') && long.endsWith('…'));

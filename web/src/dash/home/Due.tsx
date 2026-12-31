@@ -5,6 +5,7 @@ import { toast } from '../../feedback';
 import { t, tn, tr } from '../../i18n';
 import { dapi } from '../api';
 import { copyText } from '../copy';
+import { copyReview } from '../copyReview';
 import { readerBus } from '../reader/bus';
 import { show } from '../route';
 import { pollNow } from '../store';
@@ -40,12 +41,6 @@ function Row({ r, open }: { r: DueRow; open: boolean }) {
   return open
     ? <button type="button" className="hm-dr" onClick={(e) => readerBus.open(r.id, e.currentTarget)}>{body}</button>
     : <div className="hm-dr">{body}</div>;
-}
-
-/** Put the review command on the clipboard, for an AI app to run. */
-async function copyReview() {
-  if (await copyText('/keepfold review')) toast.ok(t('Copied /keepfold review. Paste it into Claude or another AI app to start.'));
-  else toast.error(t('Could not copy. Type /keepfold review in your AI app.'));
 }
 
 /** The morning prompt for an AI app: today's plan, a 90-second card, the confirmed profile. */

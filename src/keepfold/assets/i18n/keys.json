@@ -3003,8 +3003,8 @@
       "dash"
     ],
     "files": [
+      "src/dash/copyReview.ts",
       "src/dash/home/Start.tsx",
-      "src/dash/study/StartReview.tsx",
       "src/screens/connect.tsx"
     ],
     "plural": false
@@ -3200,17 +3200,6 @@
     ],
     "plural": false
   },
-  "Copied /keepfold review. Paste it into Claude or another AI app to start.": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/Palette.tsx",
-      "src/dash/home/Due.tsx"
-    ],
-    "plural": false
-  },
   "Copied to the clipboard.": {
     "where": [
       "app"
@@ -3255,7 +3244,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/StartReview.tsx"
+      "src/dash/copyReview.ts"
     ],
     "plural": false
   },
@@ -3265,7 +3254,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/StartReview.tsx"
+      "src/dash/copyReview.ts"
     ],
     "plural": false
   },
@@ -3608,23 +3597,21 @@
     ],
     "plural": false
   },
+  "Could not change whether Keepfold starts when you sign in. Nothing changed. Try again from the tray menu, or leave it as it is.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "Could not copy. Try again.": {
     "where": [
       "app",
       "dash"
     ],
     "files": [
-      "src/dash/home/Due.tsx"
-    ],
-    "plural": false
-  },
-  "Could not copy. Type /keepfold review in your AI app.": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/Palette.tsx",
       "src/dash/home/Due.tsx"
     ],
     "plural": false

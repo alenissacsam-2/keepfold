@@ -4,7 +4,7 @@ import { Btn, Icon } from '../../kit';
 import { langOf, t, tn } from '../../i18n';
 import { useStore } from '../../store';
 import { DUR, keyInput } from '../../motion';
-import { copyText } from '../copy';
+import { copyReview } from '../copyReview';
 import { readerBus } from '../reader/bus';
 import { kindWord } from '../search';
 import type { BrainData } from './data';
@@ -58,7 +58,7 @@ function ClusterCard({ D, c }: { D: BrainData; c: number }) {
         </>
       )}
       <div className="bk-acts">
-        {due > 0 && <Btn variant="primary" data-sound="keep" aria-describedby="bk-review-note" onClick={() => void copyText('/keepfold review')}>{t('Start review')}</Btn>}
+        {due > 0 && <Btn variant="primary" data-sound="keep" aria-describedby="bk-review-note" onClick={() => void copyReview()}>{t('Start review')}</Btn>}
         <Btn onClick={() => openCluster(C.id)}>{t('Open')}</Btn>
       </div>
       {due > 0 && <p id="bk-review-note" className="bk-note">{t('Copies /keepfold review')}</p>}

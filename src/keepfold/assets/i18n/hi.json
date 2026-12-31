@@ -418,7 +418,6 @@
   "Continue anyway": "फिर भी आगे बढ़ें",
   "Conversation": "बातचीत",
   "Copied": "कॉपी हो गया",
-  "Copied /keepfold review. Paste it into Claude or another AI app to start.": "/keepfold review कॉपी हो गया। शुरू करने के लिए इसे Claude या किसी और AI ऐप में पेस्ट करें।",
   "Copied to the clipboard.": "क्लिपबोर्ड पर कॉपी हो गया।",
   "Copied {n} playbook. | Copied {n} playbooks.": {
     "one": "{n} प्लेबुक कॉपी हुई।",
@@ -452,7 +451,6 @@
   "Core lines": "कोर लाइनें",
   "Corrections you repeat": "आप जो सुधार दोहराते हैं",
   "Could not be read; close that browser and scan again.": "पढ़ा नहीं जा सका; उस ब्राउज़र को बंद करें और फिर से स्कैन करें।",
-  "Could not copy. Type /keepfold review in your AI app.": "कॉपी नहीं हो सका। अपने AI ऐप में /keepfold review टाइप करें।",
   "Could not keep it. Try again.": "रख नहीं सका। फिर से कोशिश करें।",
   "Count": "गिनती",
   "Counted all {matched} matches in {read} items read": "{read} पढ़े गए आइटम में सभी {matched} मैच गिने गए",
@@ -3605,5 +3603,6 @@
   "Uninstalling Keepfold": "Keepfold अनइंस्टॉल हो रहा है",
   "Updating Keepfold": "Keepfold अपडेट हो रहा है",
   "Upgrading the notes": "नोट्स अपग्रेड हो रहे हैं",
-  "Not counted": "गिनती में नहीं"
+  "Not counted": "गिनती में नहीं",
+  "Could not change whether Keepfold starts when you sign in. Nothing changed. Try again from the tray menu, or leave it as it is.": "Keepfold साइन-इन पर चालू होगा या नहीं, यह बदला नहीं जा सका। कुछ नहीं बदला। ट्रे मेनू से दोबारा कोशिश करें, या जैसा है वैसा रहने दें।"
 }
