@@ -110,7 +110,7 @@ def test_an_old_vault_with_removed_kinds_still_loads(root):
 
 
 def test_removed_log_kinds_get_a_clear_refusal(root):
-    """An old client sending a removed kind gets the SDK's validation error, which lists the
+    """An old client sending a removed kind gets Keepfold's invalid_argument error, which lists the
     kinds there are; no crash, and nothing is written."""
     from mcp import Client
 
@@ -130,8 +130,9 @@ def test_removed_log_kinds_get_a_clear_refusal(root):
                 "sent",
             ):
                 r = await c.call_tool("keepfold_log", {"kind": kind, "payload": {"text": "x"}})
-                text = r.content[0].text
-                assert r.is_error and "Input should be" in text and "'touch'" in text, text
+                err = r.structured_content
+                assert err["error"] == "invalid_argument", err
+                assert "'kind' must be one of" in err["message"] and "'touch'" in err["message"], err
 
     before = len(events(root))
     anyio.run(main)

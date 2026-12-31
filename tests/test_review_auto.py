@@ -221,7 +221,8 @@ def test_the_tidy_has_its_own_session_mode(root):
             assert "tidy" not in tool.input_schema["properties"]["mode"]["enum"]
             return await c.call_tool("keepfold_start", {"mode": "tidy"})
 
-    assert anyio.run(start_tidy).is_error
+    # Keepfold's own invalid_argument error (is_error false, like every tool error here)
+    assert anyio.run(start_tidy).structured_content["error"] == "invalid_argument"
 
 
 def test_sweep_is_bounded(root, monkeypatch):
