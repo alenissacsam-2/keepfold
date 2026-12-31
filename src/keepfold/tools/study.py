@@ -202,7 +202,7 @@ class StudyTools(ToolHost):
         paper = mode == "mock" and (topic or "").lower().split()[:1] == ["paper"]
         _check_minutes_use(minutes, mode, paper)
         minutes = planner.check_minutes(minutes, planner.PAPER_PRESETS if paper else None)
-        s = self.sessions.start(mode, topic, model)
+        s = self.sessions.start(mode, topic, model, adopt=True)
         self.session = s
         self._reset()
         today_s = local_day(s.started)

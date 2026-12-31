@@ -122,12 +122,28 @@ class SessionManager:
             self.expose(t)
 
     def start(
-        self, mode: str = "learn", topic: str | None = None, model: str | None = None
+        self,
+        mode: str = "learn",
+        topic: str | None = None,
+        model: str | None = None,
+        *,
+        adopt: bool = False,
     ) -> session_model.Session:
         """Open a session in `mode` (closing the current one first). `topic` and `model` are
-        what the caller says it is about and which model runs it."""
+        what the caller says it is about and which model runs it. `adopt` (keepfold_start): an
+        open ambient session of this chat, opened by its first write, becomes the new mode's
+        session instead of closing, so the end receipt counts the whole chat's work."""
         if mode not in MODES:
             raise VaultError("invalid_argument", f"mode must be one of {', '.join(sorted(MODES))}.")
+        if adopt and self._adoptable(mode):
+            s = self.current
+            assert s is not None
+            self.served.clear()
+            s.mode, s.topic, s.model = mode, topic, model or s.model
+            s.exposed = s.exposed or mode == "capture"
+            # a second `open` marks the new mode (home boundary, sweep) in the same session
+            self._append_open(s, self._now())
+            return s
         if self.current is not None:
             self.close(summary="auto-closed: new session started")
         self.served.clear()  # a new session is never a harvest in progress
@@ -145,14 +161,23 @@ class SessionManager:
             mark=self.vault.writes,
             exposed=mode == "capture" or recent,
         )
-        # an event so a sweep can find (and close and commit) a session that wrote no others;
-        # the pid lets a sweep close it as soon as this server process has gone; `client` (the
-        # MCP handshake's name, never tool input) names the AI app for the app's Tonight tab
+        self._append_open(self.current, now)
+        return self.current
+
+    def _adoptable(self, mode: str) -> bool:
+        """Is the open session this chat's own ambient one, which a keepfold_start continues?"""
+        s = self.current
+        return s is not None and s.mode == "ambient" and mode != "ambient" and self.receipts
+
+    def _append_open(self, s: session_model.Session, now: datetime) -> None:
+        """The `open` event: so a sweep can find (and close and commit) a session that wrote no
+        others; the pid lets a sweep close it as soon as this server process has gone; `client`
+        (the MCP handshake's name, never tool input) names the AI app for the app's Tonight tab."""
         self.log.append(
-            session=self.current.id,
+            session=s.id,
             kind="open",
             source="tutor",
-            mode=mode,
+            mode=s.mode,
             fields={
                 "payload": {
                     "pid": os.getpid(),
@@ -161,7 +186,6 @@ class SessionManager:
             },
             now=now,
         )
-        return self.current
 
     def require(self, tool: str, label: str | None = None) -> session_model.Session | None:
         """The open session for `tool`. With none (or after an idle close), a read gets None
