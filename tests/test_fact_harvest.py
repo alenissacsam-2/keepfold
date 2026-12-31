@@ -387,7 +387,7 @@ def test_an_ai_app_cannot_start_a_harvest_session(root):
             assert "harvest" not in tool.input_schema["properties"]["mode"]["enum"]
             return await c.call_tool("keepfold_start", {"mode": "harvest"})
 
-    # a refused value is Keepfold's own invalid_argument error (is_error false, like every tool error here)
+    # a refused value is Keepfold's invalid_argument error (is_error false, like any tool error)
     assert anyio.run(start).structured_content["error"] == "invalid_argument"
 
 

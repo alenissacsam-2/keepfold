@@ -132,7 +132,8 @@ def test_removed_log_kinds_get_a_clear_refusal(root):
                 r = await c.call_tool("keepfold_log", {"kind": kind, "payload": {"text": "x"}})
                 err = r.structured_content
                 assert err["error"] == "invalid_argument", err
-                assert "'kind' must be one of" in err["message"] and "'touch'" in err["message"], err
+                assert "'kind' must be one of" in err["message"], err
+                assert "'touch'" in err["message"], err
 
     before = len(events(root))
     anyio.run(main)
