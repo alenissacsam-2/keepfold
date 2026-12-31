@@ -281,7 +281,8 @@
     const acts = el("div", { class: "acts" });
     const t = el("div", { class: "t" },
       el("div", { class: "line1" }, el("span", { class: "ttl", text: it.who }), el("span", { class: "val", text: kindOf(it.tool) })),
-      ...fieldsOf(it.args).map((f) => el("span", { class: "sub", text: f })));
+      ...fieldsOf(it.args).map((f) => el("span", { class: "sub", text: f })),
+      ...(it.decisions || []).map((d) => el("span", { class: "sub", text: "Decision: " + clip(d.title) + " (" + [d.date, d.status].filter(Boolean).join(", ") + ")" })));
     const rowEl = el("div", { class: "brow" }, t, acts);
     const inputs = {};
     let editor = null;
