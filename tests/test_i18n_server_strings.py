@@ -73,3 +73,9 @@ def test_interview_saved_line_is_worded(lang, tmp_path, home):
     english = "Studies or works on:"
     assert english in _table(lang)
     assert f"{_table(lang)[english]} B.Tech biotech" in tiers(root)
+
+
+def test_language_chips_name_each_language_in_its_own_script(lang):
+    own = {"en": "English", "hi": "हिन्दी", "ml": "മലയാളം", "bn": "বাংলা", "ta": "தமிழ்"}
+    shown = {c["code"]: c["name"] for c in languages.offered()}
+    assert {k: shown[k] for k in own} == own
