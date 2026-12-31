@@ -27,13 +27,11 @@
   <img src="docs/images/hero-loop.webp" width="1000" alt="The Keepfold paper-box mascot on three legs: a paper slip flutters into the slot in its lid, and a folded card listing 2nd-year CS, prefers Python and exam 12 Jan slides out onto a short stack.">
 </p>
 
-<p align="center"><b>Keepfold Tutor: a tutor that remembers what you know.</b></p>
+<p align="center"><b>Tell Claude once. Open Cursor, and it already knows.</b></p>
 
-**Keepfold Tutor is for studying. It keeps what you know and what you don't, picks your next question from what is due, and builds reviews and study plans around your exams. Ask it in any AI app you connect, such as Claude, Cursor or Codex.**
+**Keepfold is one memory for all your AI apps. What you tell them, your notes and your decisions are kept as plain files on your own computer, and Claude, Cursor, Codex, Gemini CLI and any other app you connect read from it and add to it. A new chat starts from what you already told the last one.**
 
-Under it sits Keepfold, the memory. Keepfold keeps everything as plain files on your own computer, and every AI app you connect reads from it and adds to it. A new chat starts from what you already told the last one.
-
-Not studying? The same Keepfold works as one memory for your own life and work, or for a team. See [Who it is for](#who-it-is-for).
+Studying? Keepfold Tutor uses the same memory to keep what you know and what you don't, pick your next question from what is due, and build reviews and study plans around your exams. The same Keepfold also works for a team. See [Who it is for](#who-it-is-for).
 
 <p align="center">
   <b><a href="https://github.com/alenissacsam-2/keepfold/releases/latest/download/KeepfoldSetup.exe">Download for Windows</a></b>
