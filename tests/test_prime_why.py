@@ -97,11 +97,11 @@ def test_a_page_touched_lately_says_so(root, monkeypatch):
     assert "[why:" in line
 
 
-def test_a_recall_hit_carries_the_reason_in_its_line_and_row(root, monkeypatch):
+def test_a_recall_hit_carries_the_reason_in_its_line_only(root, monkeypatch):
     _motor(root, 1)
     out = _core(root, monkeypatch).keepfold_recall("how does the motor work")
     row = next(h for h in out["hits"] if h["id"] == "motor-0")
-    assert row["why"] == "matches motor work"
+    assert "why" not in row  # the line says it: a row copy cost ~7 tokens a hit
     line = next(ln for ln in out["text"].splitlines() if "[[motor-0]]" in ln)
     assert " [why: matches motor work]" in line
 

@@ -14,6 +14,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Changed
 
+- `keepfold_recall` rows no longer repeat each hit's `why` (it stays in the `text` line as `[why: ...]`), and `keepfold_reflect` leaves out the portrait data pack when no portrait is due and the `undo` text of its `saved.changes` rows (the row's `session` says it): a recall of 8 hits is about 40 tokens shorter and a default reflect about 300.
 - The first `keepfold_prime` after the server starts does about half the work: date rules compile only for a text that holds one of their words, the language packs' Latin list is read once, and the update check's TLS setup waits for its first request. The start-up warm-up also loads the browse, toolkit and query code a prime imports.
 - The three editions are named Keepfold Tutor, Keepfold Personal and Keepfold Teams (for Teams and Enterprise plans) in public text. The stored settings (`edition: student`, `personal`, `business`) are unchanged.
 - A track's lessons are a suggested order, not prerequisites. Gaps no longer say you "never passed" a lesson you have not reached; a lesson is named as a prerequisite only once you were taught or graded on it, or when the track says so. Tracks filed earlier read the same way, and no page is rewritten.
