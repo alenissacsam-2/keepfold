@@ -55,9 +55,9 @@ def _write_run(out: Path, ranks: Path, **knob) -> None:
         bad = {"mode": "weighted", "model": "bm25", "question": "q1", "ids": ["b", "a"]}
         (out / "rank-bm25.jsonl").write_text(json.dumps(bad) + "\n", "utf-8")
     lower = knob.get("lower", 0.0)
-    (out / "compare-all.txt").write_text(
+    (out / "compare-all.log").write_text(
         "nDCG@10, all questions\n\nmodel surface old new delta interval\n"
-        f"bm25 search 0.500 0.510 +0.010 [{lower:+.3f}, +0.020] 1/0/0 2\n",
+        f"bm25 search weighted+off 0.500 0.510 +0.010 [{lower:+.3f}, +0.020] 1/0/0 2\n",
         "utf-8",
     )
     fa_ub = knob.get("fa_ub", 0.4)

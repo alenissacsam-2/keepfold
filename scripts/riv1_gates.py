@@ -47,7 +47,7 @@ MEMLIFE_KEYS = ("bm25", "bge-small", "gemma2")
 SPLITS = ("dev", "heldout")
 ROUNDS = (1, 2, 3)
 COMPARE_ROW = re.compile(
-    r"^(\S+)\s+(\S+)\s+\d+\.\d+\s+\d+\.\d+\s+"
+    r"^(\S+)\s+(\S.*?)\s+\d+\.\d+\s+\d+\.\d+\s+"
     r"([+-]\d+\.\d+)[* ]\s*\[([+-]\d+\.\d+), ([+-]\d+\.\d+)\]",
     re.MULTILINE,
 )
@@ -198,7 +198,7 @@ def gate_compare(out: Path, steps: dict[str, int]) -> Gate:
     """No pooled slice down: every model and surface has a paired 95% lower bound >= -0.005."""
     name = "no pooled slice down (all questions)"
     ok, why = steps_ok(steps, ["compare-all"])
-    path = out / "compare-all.txt"
+    path = out / "compare-all.log"
     rows = compare_rows(path.read_text("utf-8")) if path.exists() else []
     if not rows:
         return Gate(name, False, f"{why}; no compare rows")
