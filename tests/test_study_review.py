@@ -132,6 +132,7 @@ def test_a_rating_writes_one_grade_with_server_stamped_fields(
     assert {"id", "ts", "day", "predicted_p", "source"} <= set(g)
     got = call(served, "GET", "/api/study/review")[1]["cards"]
     assert got == []  # graded today: not due again
+    assert not [n.id for n in Vault(root).iter_notes("session")]  # no "Chat with an AI app" page
 
 
 def test_forged_fields_are_refused_and_write_nothing(root, served):
