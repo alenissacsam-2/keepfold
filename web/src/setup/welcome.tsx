@@ -13,7 +13,7 @@ import Mascot, { type MascotState } from '../Mascot';
 import { Row as SettingsRow } from '../kit';
 import { job, post, setEdition } from '../actions';
 import { api, embedded } from '../api';
-import { announce, confirmDialog, savePulse } from '../feedback';
+import { announce, confirmDialog, savePulse, toast } from '../feedback';
 import { reduced, useMedia } from '../hooks';
 import { t, tn, tr } from '../i18n';
 import { jobLabel } from '../jobnames';
@@ -190,10 +190,16 @@ export function openWelcome(at = 1, d?: D) {
   if (d) { wgSet(d); return null; }
   return wgLoad();
 }
+/** The sign-in box could not be applied (the server's answer is a bare error): say what failed and what to do, not the exception. */
+async function setAutostart(enabled: boolean) {
+  try { await api('/api/app/autostart', { enabled }); } catch {
+    toast.error(t('Could not change whether Keepfold starts when you sign in. Nothing changed. Try again from the tray menu, or leave it as it is.'));
+  }
+}
 // the two boxes, only as the user left them (D-11: nothing starts at login without a close or Finish with the box ticked)
 function wgSwitches() {
   const s = S(), sw = s.d && s.d.switches;
-  if (sw && sw.autostart.supported && (s.autostart !== sw.autostart.enabled || !sw.autostart.asked)) void post('/api/app/autostart', { enabled: s.autostart });
+  if (sw && sw.autostart.supported && (s.autostart !== sw.autostart.enabled || !sw.autostart.asked)) void setAutostart(!!s.autostart);
   if (sw && s.updates !== sw.update_check) void post('/api/app/update-check', { enabled: s.updates });
 }
 // Finish, Skip for now, Esc, the corner button, or a page opened from the guide: never by itself again, and the boxes as they stand
