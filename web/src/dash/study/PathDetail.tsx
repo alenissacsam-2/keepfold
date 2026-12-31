@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Btn, Ring, Seg, State, Tile } from '../../kit';
 import { useMedia } from '../../hooks';
 import { t, tn } from '../../i18n';
@@ -14,6 +14,8 @@ import { STATES, companiesOf, stageOf, countsLine, coursesOf, pathConcepts, shee
 import { dayWord, inDays, isEnded, nextTest, shortDay, stageWord, stepsTicked, testName, whereLine } from './pathwords';
 import StartReview from './StartReview';
 import { Label, WeekTile } from './Tiles';
+import UnsureTile, { UnsureControl } from './Unsure';
+import { loadUnsure } from './unsureStore';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // One learning path's page (#study/<id>): the readiness gauge, where the person is, for coursework the courses, the phases, for placement the companies, and
@@ -258,7 +260,12 @@ function ConceptRow({ c, today, known }: { c: any; today: string; known: boolean
       <span className="st4-cdue t-data t-soft">{due}</span>
     </>
   );
-  return <li>{known ? <button type="button" className="st4-crow" onClick={(e) => readerBus.open(c.id, e.currentTarget)}>{inner}</button> : <div className="st4-crow">{inner}</div>}</li>;
+  return (
+    <li className="st4-cwrap">
+      {known ? <button type="button" className="st4-crow" onClick={(e) => readerBus.open(c.id, e.currentTarget)}>{inner}</button> : <div className="st4-crow">{inner}</div>}
+      <UnsureControl id={c.id} title={c.title} />
+    </li>
+  );
 }
 
 function Concepts({ h, p, today }: { h: Home; p: PathRow; today: string }) {
@@ -321,10 +328,11 @@ export default function PathDetail({ h, p }: { h: Home; p: PathRow }) {
   const courses = p.kind === 'coursework' && coursesOf(p).courses.length > 0;
   const has: Sec[] = [...(courses ? ['courses' as const] : []), ...(p.phases.length || placement ? ['phases' as const] : []), ...(placement ? ['companies' as const] : []), ...(placement && p.mock?.sections.length ? ['paper' as const] : []), 'concepts'];
   const [pick, setPick] = useState<Sec>(has[0]);
+  useEffect(() => { void loadUnsure(); }, [h]); // the dashboard data moved: a checked pass may have cleared a topic
   const on = (s: Sec) => has.includes(s) && (!phone || pick === s);
   return (
     <div className="st4-d">
-      <div className="st4-d-top"><GaugeTile p={p} /><WhereTile p={p} today={today} /></div>
+      <div className="st4-d-top"><GaugeTile p={p} /><WhereTile p={p} today={today} /><UnsureTile concepts={p.concepts} /></div>
       {phone && has.length > 1 && (
         <Seg label={t('Show')} value={pick} onChange={(v) => setPick(v as Sec)} items={has.map((s) => ({ id: s, label: s === 'courses' ? t('Courses') : s === 'phases' ? t('Phases') : s === 'companies' ? t('Companies') : s === 'paper' ? t('Paper') : t('Concepts') }))} />
       )}

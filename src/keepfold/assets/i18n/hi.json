@@ -3604,5 +3604,14 @@
   "Updating Keepfold": "Keepfold अपडेट हो रहा है",
   "Upgrading the notes": "नोट्स अपग्रेड हो रहे हैं",
   "Not counted": "गिनती में नहीं",
-  "Could not change whether Keepfold starts when you sign in. Nothing changed. Try again from the tray menu, or leave it as it is.": "Keepfold साइन-इन पर चालू होगा या नहीं, यह बदला नहीं जा सका। कुछ नहीं बदला। ट्रे मेनू से दोबारा कोशिश करें, या जैसा है वैसा रहने दें।"
+  "Could not change whether Keepfold starts when you sign in. Nothing changed. Try again from the tray menu, or leave it as it is.": "Keepfold साइन-इन पर चालू होगा या नहीं, यह बदला नहीं जा सका। कुछ नहीं बदला। ट्रे मेनू से दोबारा कोशिश करें, या जैसा है वैसा रहने दें।",
+  "Added to your unsure list": "आपकी अनिश्चित सूची में जोड़ा गया",
+  "Marking a topic never changes your progress. It leaves this list when you pass a checked answer on it.": "किसी विषय को चिह्नित करने से आपकी प्रगति नहीं बदलती। जब आप उस पर जाँचा गया सही उत्तर देते हैं, तब वह इस सूची से हट जाता है।",
+  "Not sure": "पक्का नहीं",
+  "Not sure / Skip for now": "पक्का नहीं / अभी छोड़ें",
+  "Not sure / Skip for now: {title}": "पक्का नहीं / अभी छोड़ें: {title}",
+  "On your unsure list": "आपकी अनिश्चित सूची में",
+  "Remove {title} from the unsure list": "{title} को अनिश्चित सूची से हटाएँ",
+  "Removed from your unsure list": "आपकी अनिश्चित सूची से हटाया गया",
+  "Unsure and skipped": "अनिश्चित और छोड़े गए"
 }

@@ -752,6 +752,16 @@
     ],
     "plural": false
   },
+  "Added to your unsure list": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/unsureStore.ts"
+    ],
+    "plural": false
+  },
   "Added {name}.": {
     "where": [
       "app"
@@ -9716,6 +9726,16 @@
     ],
     "plural": false
   },
+  "Marking a topic never changes your progress. It leaves this list when you pass a checked answer on it.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Unsure.tsx"
+    ],
+    "plural": false
+  },
   "Matched \"{word}\"": {
     "where": [
       "app"
@@ -11473,6 +11493,36 @@
     ],
     "plural": false
   },
+  "Not sure": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Unsure.tsx"
+    ],
+    "plural": false
+  },
+  "Not sure / Skip for now": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Unsure.tsx"
+    ],
+    "plural": false
+  },
+  "Not sure / Skip for now: {title}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Unsure.tsx"
+    ],
+    "plural": false
+  },
   "Not syncing yet": {
     "where": [
       "app"
@@ -12145,6 +12195,16 @@
     ],
     "files": [
       "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
+  "On your unsure list": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Unsure.tsx"
     ],
     "plural": false
   },
@@ -14119,6 +14179,7 @@
       "src/chat/Composer.tsx",
       "src/dash/home/needsView.ts",
       "src/dash/remove.tsx",
+      "src/dash/study/Unsure.tsx",
       "src/makers.tsx",
       "src/screens/about.tsx",
       "src/screens/browse.tsx",
@@ -14166,6 +14227,16 @@
     ],
     "plural": false
   },
+  "Remove {title} from the unsure list": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Unsure.tsx"
+    ],
+    "plural": false
+  },
   "Remove “{title}” from Keepfold?": {
     "where": [
       "app",
@@ -14191,6 +14262,16 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Removed from your unsure list": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/unsureStore.ts"
     ],
     "plural": false
   },
@@ -16431,9 +16512,11 @@
   },
   "Skipped": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/study/Unsure.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -19135,6 +19218,7 @@
       "src/chat/Message.tsx",
       "src/dash/home/People.tsx",
       "src/dash/reader/Reader.tsx",
+      "src/dash/study/unsureStore.ts",
       "src/feedback.tsx",
       "src/makers.tsx",
       "src/screens/appearance.tsx",
@@ -19452,6 +19536,16 @@
     "files": [
       "src/dash/store.ts",
       "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Unsure and skipped": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Unsure.tsx"
     ],
     "plural": false
   },
@@ -24852,7 +24946,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/reader/Reader.tsx"
+      "src/dash/reader/Reader.tsx",
+      "src/dash/study/Unsure.tsx"
     ],
     "plural": true
   },

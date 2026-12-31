@@ -425,11 +425,11 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
     ]
     assert v["groups"] == ["Systems 1 of 3 solid", "Networks 1 of 1 solid"]
     assert v["stack"][0] == "1 solid, 1 learning, 1 not started"
-    assert v["rows"] == [
-        "Paging Not started",
-        "Deadlocks Learning Due today",
-        "Scheduling Solid Due 20 Dec",
-    ]  # weakest first
+    assert v["rows"] == [  # weakest first; each row ends with its "Not sure / Skip for now" control
+        "Paging Not started Not sure / Skip for now",
+        "Deadlocks Learning Due today Not sure / Skip for now",
+        "Scheduling Solid Due 20 Dec Not sure / Skip for now",
+    ]
     assert (
         v["week"]
         == ["This week on this path 77 min this week 10 25 18 7 12 5 Mon Tue Wed Thu Fri Sat Sun"]

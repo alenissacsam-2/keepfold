@@ -98,10 +98,13 @@ Type these in a Claude chat. The word after `/keepfold` is the mode; anything af
 
 #### The teacher moments
 
-The teaching contract (`keepfold brief` prints it) tells the chat how to teach you. Three moments change what the chat does:
+The teaching contract (`keepfold brief` prints it) tells the chat how to teach you. Four moments change what the chat does:
 - **"Teach me X"** (or "let's study X"): the chat finds your study plan for X, or makes one for a whole subject. It asks one cold question first, with how sure you are (1 to 4), teaches only the gap, checks with one new question, and saves what it taught.
 - **"I don't get X", "why does...", "stuck"**: the chat says in one line what it thinks you are missing, explains only that part with a new example, and records the sticking point. It offers a check and never forces one.
+- **"Skip this", "not sure about X"**: the chat does not push. It adds the topic to your unsure list, says "Added to your unsure list" and offers Undo.
 - **Ordinary talk**: the chat answers what you asked. It fixes a wrong statement that your card's Watch line names, mentions at most one due item, once, and only when it fits. It never starts a quiz or a lesson unasked.
+
+**The unsure list.** Mark a topic "Not sure" or "Skip for now" when you are planning, with the button on a concept of a study plan in the Study tab, or when you get stuck, by telling your chat. The Study tab shows "Unsure and skipped" beside the plan's progress, with a Remove button on each topic; pressing the button, or a chat doing it for you, says "Added to your unsure list" and offers Undo. The list is never part of the progress: marking a topic changes no level and no percentage. A topic stays on the list until you pass a checked answer on it after you marked it (one that matched its answer key, or that you confirmed yourself; an answer only the AI judged does not count), or until you undo or remove it. Your chat also sees the list and offers to come back to those topics. It is worked out from your answers each time; nothing about it is stored in your notes.
 
 **Exit check.** In the Student edition, a concept taught in a chat that Keepfold logs gets one check question if it is still unchecked two of your later messages on. The chat asks it once per concept, and not if you were graded on that concept since.
 

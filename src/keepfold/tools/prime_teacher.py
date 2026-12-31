@@ -142,6 +142,8 @@ def facts(core, cid: str, p, *, full: bool) -> teacher.Facts:
 def _unsure(core, p) -> str:
     """The card's unsure line: the topics the student left unsure or skipped that this client
     may see (visible, not muted), "" for none. A fold of the events (`planner.unsure`)."""
+    if not any(map(unsure.is_mark, p.evs)):  # nearly every prime: nothing to fold
+        return ""
     entries = core.catalog.entries
     titles = [
         _text(entries[m.concept].title, 30)

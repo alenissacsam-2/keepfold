@@ -378,3 +378,18 @@ html[data-input="key"] .st4-rv-card { animation: none; }
     }
   }
 }
+
+/* the unsure list (Unsure.tsx): beside the progress tiles on its own row, and one control at the end of each concept row */
+.st4-unsure { grid-column: 1 / -1; }
+.st4-unsure li + li { border-top: 1px solid var(--hair); }
+.st4-unsure-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 6px 24px; }
+.st4-unsure-row .st4-ctitle { flex: 1 1 12ch; min-width: 0; }
+.st4-unsure-why { font-size: 13px; }
+.st4-cwrap { display: flex; flex-wrap: wrap; align-items: center; padding-inline-end: 16px; }
+.st4-cwrap .st4-crow { flex: 1 1 24ch; width: auto; min-width: 0; }
+.st4-unsure-btn { flex: none; }
+.st4-unsure-on { flex: none; font-size: 13px; }
+@media (max-width: 559.98px) {
+  .st4-unsure-row { padding-inline: 16px; }
+  .st4-cwrap { padding-inline: 8px 8px; }
+}

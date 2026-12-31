@@ -73,7 +73,10 @@ def open_marks(
 ) -> list[Mark]:
     """The concepts on the list now, newest mark first. Voids, regrades and remaps apply as in
     the levels fold."""
-    evs, items, resolver = levels._stream(list(events), problem_concepts)
+    events = events if isinstance(events, list) else list(events)
+    if not any(map(is_mark, events)):  # nearly every prime: no mark, so no fold of the whole log
+        return []
+    evs, items, resolver = levels._stream(events, problem_concepts)
     open_: dict[str, Mark] = {}
     for ev, item in zip(evs, items, strict=True):
         if is_mark(ev):

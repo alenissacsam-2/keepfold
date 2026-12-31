@@ -255,10 +255,10 @@ def test_the_concepts_view_switches_by_topic_left_and_due_and_a_row_opens_the_re
     v = out["by"]
     assert v["seg"] == [["By topic", "true"], ["Left", "false"], ["Due", "false"]]
     assert v["left"] == [
-        "Paging Not started",
-        "Deadlocks Learning Due today",
-    ]  # not solid, weakest first
-    assert v["due"] == ["Deadlocks Learning Due today"]
+        "Paging Not started Not sure / Skip for now",
+        "Deadlocks Learning Due today Not sure / Skip for now",
+    ]  # not solid, weakest first; each row ends with its "Not sure / Skip for now" control
+    assert v["due"] == ["Deadlocks Learning Due today Not sure / Skip for now"]
     assert v["reader"] and v["plain"] == 3  # c/b has a page (a button); the others are plain rows
     clean(out)
 

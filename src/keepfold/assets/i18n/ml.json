@@ -3603,5 +3603,14 @@
   "Updating Keepfold": "Keepfold അപ്ഡേറ്റ് ചെയ്യുന്നു",
   "Upgrading the notes": "നോട്ടുകൾ അപ്ഗ്രേഡ് ചെയ്യുന്നു",
   "Not counted": "എണ്ണത്തിൽ ഇല്ല",
-  "Could not change whether Keepfold starts when you sign in. Nothing changed. Try again from the tray menu, or leave it as it is.": "സൈൻ ഇൻ ചെയ്യുമ്പോൾ Keepfold തുടങ്ങണോ എന്നത് മാറ്റാൻ കഴിഞ്ഞില്ല. ഒന്നും മാറിയിട്ടില്ല. ട്രേ മെനുവിൽ നിന്ന് വീണ്ടും ശ്രമിക്കുക, അല്ലെങ്കിൽ ഇതുപോലെ വിടുക."
+  "Could not change whether Keepfold starts when you sign in. Nothing changed. Try again from the tray menu, or leave it as it is.": "സൈൻ ഇൻ ചെയ്യുമ്പോൾ Keepfold തുടങ്ങണോ എന്നത് മാറ്റാൻ കഴിഞ്ഞില്ല. ഒന്നും മാറിയിട്ടില്ല. ട്രേ മെനുവിൽ നിന്ന് വീണ്ടും ശ്രമിക്കുക, അല്ലെങ്കിൽ ഇതുപോലെ വിടുക.",
+  "Added to your unsure list": "നിങ്ങളുടെ ഉറപ്പില്ലാത്തവയുടെ പട്ടികയിൽ ചേർത്തു",
+  "Marking a topic never changes your progress. It leaves this list when you pass a checked answer on it.": "ഒരു വിഷയം അടയാളപ്പെടുത്തുന്നത് നിങ്ങളുടെ പുരോഗതിയെ മാറ്റില്ല. അതിൽ പരിശോധിച്ച ശരിയായ ഉത്തരം നൽകുമ്പോൾ അത് ഈ പട്ടികയിൽ നിന്ന് മാറും.",
+  "Not sure": "ഉറപ്പില്ല",
+  "Not sure / Skip for now": "ഉറപ്പില്ല / ഇപ്പോൾ ഒഴിവാക്കുക",
+  "Not sure / Skip for now: {title}": "ഉറപ്പില്ല / ഇപ്പോൾ ഒഴിവാക്കുക: {title}",
+  "On your unsure list": "ഉറപ്പില്ലാത്തവയുടെ പട്ടികയിൽ",
+  "Remove {title} from the unsure list": "{title} ഉറപ്പില്ലാത്തവയുടെ പട്ടികയിൽ നിന്ന് നീക്കം ചെയ്യുക",
+  "Removed from your unsure list": "ഉറപ്പില്ലാത്തവയുടെ പട്ടികയിൽ നിന്ന് നീക്കം ചെയ്തു",
+  "Unsure and skipped": "ഉറപ്പില്ലാത്തതും ഒഴിവാക്കിയതും"
 }
