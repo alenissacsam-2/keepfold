@@ -389,7 +389,7 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
         - _GENERIC_IN
         - kinds
         - plain
-        - cue
+        - (cue if got or sort or named else set())  # "exam" alone is a word to find, not a kind
     )
     return Query(
         text,
