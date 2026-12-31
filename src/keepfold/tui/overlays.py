@@ -215,6 +215,7 @@ def draw_toast(canvas: Canvas, shell, row: int, now: float) -> None:
     if age > TOAST_FOR:
         shell.toast = None
         return
+    canvas.put(0, row, " " * canvas.w)  # the hints come back when the toast clears
     label = f" {text} "
     slide = round((1 - ease(age / TOAST_IN)) * (text_width(label) + 3))
     x = canvas.w - 3 - text_width(label) + slide

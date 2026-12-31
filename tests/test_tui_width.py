@@ -396,14 +396,17 @@ def test_footer_keeps_help_and_quit_at_60_by_20(language, code):
 
 @pytest.mark.parametrize("code", ["en", "hi", "ml"])
 @pytest.mark.parametrize(("cols", "rows"), [(60, 20), (80, 24), (120, 40)])
-def test_a_toast_never_sits_on_a_page_row(language, code, cols, rows):
+def test_a_toast_covers_the_footer_only_while_it_shows(language, code, cols, rows):
     language(code)
     shell = _search_shell()
+    plain = _rows(shell.canvas(cols, rows, NOW))
     shell.toast_at("TOASTMARK", NOW)
     shown = _rows(shell.canvas(cols, rows, NOW + 1))
-    toast_row = next(y for y, r in enumerate(shown) if "TOASTMARK" in r)
-    assert toast_row > chrome.grid(shell.canvas(cols, rows, NOW)).bot  # below every page row
-    assert chrome.grid(Canvas(cols, rows)).bot < rows - 6
+    assert "TOASTMARK" in shown[-1]
+    assert shown[:-1] == plain[:-1]  # no page row, input row or popup row is touched
+    assert chrome.grid(Canvas(cols, rows)).bot == rows - 6  # pages keep their full height
+    later = _rows(shell.canvas(cols, rows, NOW + 10))  # past 2.5 s the toast clears itself
+    assert later == plain
 
 
 def test_a_toast_is_cleared_when_the_page_changes():

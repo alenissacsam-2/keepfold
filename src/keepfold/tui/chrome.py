@@ -1,8 +1,9 @@
 """The frame around every page: header bar, tabs, page title row, input box, slash popup, status.
 
 Layout (rows from the top): 0 header, 1 tabs, 2 rule with the active tab's vermilion underline,
-3 free, 4 page title row, 6.. page content, then the toast row, the 3-row input box and the
-status line on the last row. Pages draw inside the `Grid` and never touch these rows.
+3 free, 4 page title row, 6.. page content, the 3-row input box and the status line on the last
+row (a toast covers its hints while it shows). Pages draw inside the `Grid` and never touch
+these rows.
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ class Grid(NamedTuple):
 
 def grid(canvas: Canvas) -> Grid:
     width = min(canvas.w - 4, MAX_CONTENT_W)
-    return Grid((canvas.w - width) // 2, width, 6, canvas.h - 7)  # row h-6 is the toast row
+    return Grid((canvas.w - width) // 2, width, 6, canvas.h - 6)
 
 
 def too_small(w: int, h: int) -> Canvas:
