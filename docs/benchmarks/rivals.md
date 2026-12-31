@@ -183,6 +183,28 @@ Provenance:
 - Run times (one run at a time, a loaded Windows machine shared with other jobs, so the times are not comparable with the table above): bm25 652 s (12 dev worlds) and 1258 s (24 new); Fast 943 s and 1905 s; Best 3925 s and 11186 s.
 - SHA-256 of the output files (dev part, new part): bm25 `65a85ec2453044c931908ab0d3f89f75d79d888483f3435fa3452807a0b67bdb`, `f0c5f9b987a0e7dfbeb4dd9f0e9389ae3ca668f5e9c42a0aeb92614ccd828c64`; Fast `a50a09097a871cb316297a1a2f78911e04ccd860853c26456ffe941be312ee9b`, `b9e448d219b6947d2b8443a23849ccfb115d34342ca11bd28c907450ba30d6c0`; Best `820ad567eea0f6c820160f2111e182c930d6a949d1117762fa30fd8a0e27d76e`, `6d8a17116e700fc10c1db93edf9cbabfc8dbaf407e45e7640e69e7e071598ae6`. The output files are not committed.
 
+## E-RIV-1: the shipped configs rerun on dev and on new held-out worlds (31 Dec 2026)
+
+Code at `721d57243` (before 1.0.0). MemLife v5, `memlife run --system keepfold --split dev|heldout --data-version 5 --runs 5 --ingests 1 --model <key>`, 24 worlds and 1,296 questions per file, 0 failed calls; `memlife verify` accepted all six files. pass^5 in percent from `memlife report`. The held-out rows are 24 worlds in `memlife/data/v5/heldout` that are not the 36 of the section above, so the two tables do not compare cell by cell. Code also changed between the 27 Dec run and this one; S18 in particular is higher here (dev Best 81.2 against 66.7).
+
+Dev (24 worlds):
+
+| config | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bm25 | 97.9 | 97.5 | 100.0 | 100.0 | 99.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 95.8 | 97.2 |
+| Fast (bge-small) | 97.9 | 95.8 | 98.3 | 97.9 | 99.0 | 100.0 | 100.0 | 99.0 | 100.0 | 100.0 | 90.6 | 95.8 |
+| Best (gemma2) | 96.9 | 95.0 | 97.9 | 99.0 | 96.9 | 100.0 | 100.0 | 100.0 | 96.9 | 100.0 | 81.2 | 97.2 |
+
+Held-out (24 worlds):
+
+| config | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bm25 | 97.9 | 100.0 | 99.2 | 96.9 | 97.9 | 100.0 | 100.0 | 100.0 | 91.7 | 100.0 | 97.9 | 100.0 |
+| Fast (bge-small) | 95.8 | 99.2 | 97.5 | 95.8 | 95.8 | 97.9 | 100.0 | 100.0 | 89.6 | 100.0 | 90.6 | 100.0 |
+| Best (gemma2) | 95.8 | 99.2 | 97.5 | 96.9 | 96.9 | 97.9 | 100.0 | 99.0 | 90.6 | 100.0 | 87.5 | 98.6 |
+
+The Keepfold byte scan for S8 (`python -m memlife.adapters.s8_scan keepfold`) exited 0. The search-side gates of the same run are in `search.md` (E-RIV-1).
+
 ## E-S17: write-time trigger phrases (27 Dec 2026)
 
 Experiment E-S17 asks whether constraints can come back without a shared word if the writing AI adds a few task phrases (`applies_to`) when it saves a note. Pre-registration: commit `262bb0ce` (`docs/benchmarks/prereg/E-S17.md`), amended once in `b2cfd434` before any score of the changed design was read. Code: `62b9d04c` and `a3b43042` on branch `lead/s17`. Only `bm25` was run; Fast (`bge-small`) and Best (`gemma2`) were not. The arm code was not merged to main: the `applies_to` field, `semantic/triggers.py`, and the `bench_s17 --agent-factor` flag named below exist only on `lead/s17`.
