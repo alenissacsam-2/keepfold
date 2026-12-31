@@ -412,3 +412,14 @@ def test_a_toast_is_cleared_when_the_page_changes():
     shell.goto("search", NOW)
     assert shell.toast is None
 
+
+def test_the_preview_of_a_long_note_is_capped(language, tmp_path):
+    language("en")
+    shell = _search_shell()
+    shell.ctx.root = tmp_path
+    st_ = search.state(shell)
+    st_.results = [Hit("a", "Long", None, "note", 10**18, 0, "word " * 400, "x")]
+    shown = _rows(shell.canvas(120, 40, NOW))
+    preview = [r for r in shown if "word word" in r.split("\u2502")[-1]]
+    assert 0 < len(preview) <= search.PREVIEW_LINES
+    assert preview[-1].rstrip().endswith("\u2026")
