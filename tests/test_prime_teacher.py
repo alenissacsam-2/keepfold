@@ -125,7 +125,7 @@ def test_a_mixed_prompt_is_unknown_not_a_guess():
 
 
 def test_every_script_is_at_most_three_lines_and_leaves_the_card_room():
-    for moment in (T, C, K):
+    for moment in (T, C, K, teacher.SKIP):
         for five in (False, True):
             text = teacher.script(moment, five)
             assert 1 <= len(text.splitlines()) <= 3
@@ -248,7 +248,7 @@ def test_an_unknown_moment_gets_a_one_line_card(world, prompt):
 def test_the_unknown_moment_has_no_script(world):
     out = prime(world, "Dijkstra")
     assert out["teach"] == {"moment": "unknown", "concept": "dijkstra", "next_calls": []}
-    for moment in (T, C, K):
+    for moment in (T, C, K, teacher.SKIP):
         assert teacher.script(moment, False) not in out["next"]
 
 

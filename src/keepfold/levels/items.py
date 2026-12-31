@@ -197,6 +197,8 @@ class _Items:
         raw = ev.get("payload")
         payload: dict = raw if isinstance(raw, dict) else {}
         pkind = payload.get("kind") if kind == "log" else None
+        if pkind == "unsure":  # the unsure list (planner.unsure) is no evidence and moves no level
+            return None
         if pkind not in EVIDENCE_LOG_KINDS:
             pkind = None  # touch, need, journal...: never taught, verdict or problem evidence
         problem = ev.get("problem", payload.get("problem"))

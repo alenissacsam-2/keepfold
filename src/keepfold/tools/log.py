@@ -13,7 +13,6 @@ import logging
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, Literal, TypeGuard
 
@@ -44,7 +43,7 @@ from keepfold.events import (
 from keepfold.prime import teacher
 from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
 from keepfold.skill_use import skill_use_payload
-from keepfold.tools import prime_teacher
+from keepfold.tools import prime_teacher, unsure_log
 from keepfold.tools.framing import _pin_day, _same_company, served_title
 from keepfold.tools.hints import MORE_NEXT, TAGS_NEXT
 from keepfold.tools.host import ToolHost
@@ -56,20 +55,11 @@ from keepfold.tools.limits import (
     VERDICTS,
     WHY_MAX,
 )
+from keepfold.tools.logged import _concept_id, _Logged
 from keepfold.vault import ENUMS, ID_RE, VaultError, invalid, is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
-
-
-@dataclass
-class _Logged:
-    """What one `keepfold_log` kind wrote: the line to show, the concept it concerns (None:
-    none, or one parked in the inbox) and the extra result fields (the new row's `id`)."""
-
-    line: str
-    cid: str | None = None
-    extra: dict[str, Any] = field(default_factory=dict)
 
 
 def _is_id_list(value: Any, most: int, least: int = 0) -> TypeGuard[list[str]]:
@@ -87,11 +77,6 @@ def _check_hints(hints: Any) -> None:
         isinstance(hints, bool) or not isinstance(hints, int) or not 0 <= hints <= 3
     ):
         raise invalid("hints must be a whole number from 0 to 3.")
-
-
-def _concept_id(obj: str) -> str | None:
-    """The concept id of a log object ('concept:<id>'); None for one parked in the inbox."""
-    return obj.split(":", 1)[1] if obj.startswith("concept:") else None
 
 
 def _journal_text(payload: dict) -> str:
@@ -134,6 +119,7 @@ class LogTools(ToolHost):
             "self_report",
             "taught",
             "stuck",
+            "unsure",
             "problem_status",
             "capture",
             "journal",
@@ -174,7 +160,7 @@ class LogTools(ToolHost):
             "recorded": 1,
             **logged.extra,
             "display_line": logged.line,
-            "next": self._next(MORE_NEXT) + hint + plan,
+            "next": self._next(MORE_NEXT) + hint + plan + logged.say,
         }
 
     def _own_results(
@@ -197,6 +183,7 @@ class LogTools(ToolHost):
             "self_report": lambda: self._log_self_report(payload, key),
             "taught": lambda: self._log_taught(payload, key),
             "stuck": lambda: self._log_stuck(payload, key),
+            "unsure": lambda: unsure_log.log_unsure(self, payload, key),
             "capture": lambda: self._log_capture(payload),
             "chat_saved": lambda: self._log_chat_saved(payload, key),
             "resurfaced": lambda: self._log_resurfaced(payload, key),

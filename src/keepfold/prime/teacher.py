@@ -1,10 +1,11 @@
-"""The teacher: which of three moments a message is, and the card and script that go with it.
+"""The teacher: which of four moments a message is, and the card and script that go with it.
 
-An AI app in the Student edition teaches in three moments: the student asks to be taught, says
-they are lost, or just talks. `moment` tells them apart with a small regex table and says
-UNKNOWN rather than guess (a mixed or unmatched message gets no script, only the card). The card
-is what Keepfold knows about the concept the message names; the script is what to do next. All
-pure: `keepfold.tools.prime_teacher` gathers the facts from the vault. Part of `keepfold.prime`.
+An AI app in the Student edition teaches in four moments: the student asks to be taught, says
+they are lost, says to skip a topic or that they are not sure of it, or just talks. `moment` tells
+them apart with a small regex table and says UNKNOWN rather than guess (a mixed or unmatched
+message gets no script, only the card). The card is what Keepfold knows about the concept the
+message names, and the topics the student left unsure; the script is what to do next. All pure:
+`keepfold.tools.prime_teacher` gathers the facts from the vault. Part of `keepfold.prime`.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ __all__ = [
     "TEACH",
     "CLARIFY",
     "TALK",
+    "SKIP",
     "UNKNOWN",
     "CARD_MAX",
     "ONE_LINE_MAX",
@@ -34,7 +36,7 @@ __all__ = [
     "STYLE_SLOTS",
 ]
 
-TEACH, CLARIFY, TALK, UNKNOWN = "teach", "clarify", "talk", "unknown"
+TEACH, CLARIFY, TALK, SKIP, UNKNOWN = "teach", "clarify", "talk", "skip", "unknown"
 CARD_MAX = 500  # the Teacher block, heading and wrapper included
 TOTAL_MAX = 950  # the card and the script together
 ONE_LINE_MAX = 160  # the card's one line in a talk or unknown moment
@@ -81,6 +83,16 @@ RULES: tuple[tuple[str, re.Pattern, bool], ...] = (
             r"\bsam(?:a)?jh\w* (?:nahi|nhi|nahin)\b",  # hi
             r"\bconfuse ho\b|\bclear (?:nahi|nhi)\b",  # hi
             r"\bmanass?ilaa?y?i?ll?a\b|\bmanass?ilaakunnilla\b",  # ml
+        ),
+        False,
+    ),
+    (
+        SKIP,
+        _any(
+            r"\bskip (?:this|it|that)\b|\blet'?s skip\b|\bskip (?:for now|the rest)\b",
+            r"\bnot (?:really |too )?sure (?:about|of|on)\b|\bi'?m unsure\b",
+            r"\bskip (?:kar|karo|karna)\b|\b(?:chhod|chod)(?:o| do)\b|\bpakka nahi\b",  # hi
+            r"\bskip (?:cheyy\w*|aakk\w*)\b|\burappilla\b",  # ml
         ),
         False,
     ),
@@ -134,6 +146,13 @@ SCRIPTS: dict[str, tuple[str, str]] = {
         "Log it: keepfold_log(kind='stuck', payload={'concept': <it>, 'why': <one line>}).\n"
         f"Then check with one question and record it: {_SELF}.",
     ),
+    SKIP: (
+        "Teacher: they set this aside, so do not push or re-explain it.\n"
+        "Log it: keepfold_log(kind='unsure', payload={'concept': <it>, 'reason': "
+        "'skipped' or 'unsure'}).\n"
+        "Say 'Added to your unsure list' and offer Undo (the reply's `undo`), then move on.",
+    )
+    * 2,
     TALK: (
         "Teacher: just answer what they asked.\n"
         f"If you teach something or they show they know it, log it once: {_TAUGHT}.",
@@ -149,6 +168,7 @@ CALLS: dict[str, tuple[list[str], list[str]]] = {
         ["keepfold_log(kind='stuck')", "keepfold_ask", "keepfold_grade"],
         ["keepfold_log(kind='stuck')", "keepfold_log(kind='self_report')"],
     ),
+    SKIP: (["keepfold_log(kind='unsure')"],) * 2,
     TALK: (["keepfold_log(kind='taught')"],) * 2,
 }
 
@@ -179,6 +199,7 @@ class Facts:
     times: int = 0  # taught events since the last check
     checked_ever: bool = True
     style: str = ""  # the way the student likes to be taught
+    unsure: str = ""  # the open unsure/skipped topics (`unsure_line`), already safe
 
 
 def _ago(days: int) -> str:
@@ -203,18 +224,41 @@ def card_lines(f: Facts) -> list[str]:
             kind = "not checked since" if f.checked_ever else "never checked"
             when += f" (taught {f.times} time{'s' * (f.times != 1)}, {kind})"
         out.append(f"{when}: {f.taught[1]}")
+    if f.unsure:
+        out.append(f.unsure)
     if f.style:
         out.append(f"Style: {f.style}")
     return out
 
 
+UNSURE_SHOWN = 3  # topics the unsure line names before "+n more"
+
+
+def unsure_line(titles: list[str]) -> str:
+    """The one line naming the topics the student left unsure or skipped, so the AI app comes
+    back to them ("" for none). `titles` are already safe."""
+    if not titles:
+        return ""
+    more = len(titles) - UNSURE_SHOWN
+    names = ", ".join(titles[:UNSURE_SHOWN]) + (f" (+{more} more)" if more > 0 else "")
+    return f"Left unsure or skipped, offer a return: {names}"
+
+
 def card(f: Facts, full: bool, room: int = CARD_MAX) -> str:
     """The card's text (to be put as the Teacher block), whole lines only and within `room`
     characters of block; one line when not `full`; "" when not even that fits."""
-    lines = card_lines(f)[: None if full else 1]
+    lines = card_lines(f)
+    if not full:  # the one line, and the unsure line: it is not about the concept asked
+        lines = lines[:1] + ([f.unsure] if f.unsure else [])
     while lines and _block_size(lines) > min(room, CARD_MAX):
         lines.pop()
     return "\n".join(lines)
+
+
+def unsure_block(line: str, room: int = CARD_MAX) -> str:
+    """`line` alone as the Teacher block's text (a message that names no concept); "" when the
+    block would not fit in `room`."""
+    return line if line and _block_size([line]) <= min(room, CARD_MAX) else ""
 
 
 def _block_size(lines: list[str]) -> int:

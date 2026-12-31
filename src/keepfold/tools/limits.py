@@ -180,7 +180,8 @@ HARVEST_NO_LOG = frozenset(levels.EVIDENCE_LOG_KINDS) | {
     "assessment_result",
     "spot_check",
     "stuck",
-}  # evidence kinds, and the confusion record, which a harvest has no student to make
+    "unsure",
+}  # evidence kinds, and the confusion and unsure records, which a harvest has no student to make
 
 HUB_GENERATED = (
     "## Sub-topics",

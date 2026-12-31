@@ -357,7 +357,11 @@ class PrimeTools(ToolHost):
         moment's script (keepfold.prime.teacher) and the one ask this chat gets (a test or plan to
         settle, else a retrieval question)."""
         script = teacher.script(teach["moment"], prime_teacher.five(self)) if teach else ""
-        asks_itself = bool(teach) and teach["moment"] in (teacher.TEACH, teacher.CLARIFY)
+        asks_itself = bool(teach) and teach["moment"] in (
+            teacher.TEACH,
+            teacher.CLARIFY,
+            teacher.SKIP,
+        )
         offer = "" if asks_itself else offer  # their scripts open with a question of their own
         return (
             self._next(

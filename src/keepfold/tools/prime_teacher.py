@@ -27,7 +27,7 @@ from keepfold import (
     xray,
 )
 from keepfold.events import local_day
-from keepfold.planner import remedial
+from keepfold.planner import remedial, unsure
 from keepfold.prime import teacher
 from keepfold.prime.memo import fold_ctx
 
@@ -139,6 +139,18 @@ def facts(core, cid: str, p, *, full: bool) -> teacher.Facts:
     return f
 
 
+def _unsure(core, p) -> str:
+    """The card's unsure line: the topics the student left unsure or skipped that this client
+    may see (visible, not muted), "" for none. A fold of the events (`planner.unsure`)."""
+    entries = core.catalog.entries
+    titles = [
+        _text(entries[m.concept].title, 30)
+        for m in unsure.open_marks(p.evs, levels.problem_concepts(core.vault))
+        if m.concept in entries and m.concept in p.notes and m.concept not in p.xs["mute"]
+    ]
+    return teacher.unsure_line(titles)
+
+
 def put_teacher(core, p) -> None:
     """The Teacher block (a full card for a teach or clarify message, one line for any other)
     and `xr["teach"]`, the moment as a field the AI app can act on. Nothing for another
@@ -146,11 +158,17 @@ def put_teacher(core, p) -> None:
     if not active(core):
         return
     m, cid = teacher.moment(p.prompt), first_concept(core, p.hits, p.notes, p.xs["mute"])
+    line = _unsure(core, p)
+    text = ""
     if cid:
         full = m in (teacher.TEACH, teacher.CLARIFY)
-        text = teacher.card(facts(core, cid, p, full=full), full, p.left[0])
-        if text:
-            p.put("Teacher", text, "teacher", teacher.CARD_MAX)
+        f = facts(core, cid, p, full=full)
+        f.unsure = line
+        text = teacher.card(f, full, p.left[0])
+    elif line:  # no concept named: the unsure line alone
+        text = teacher.unsure_block(line, p.left[0])
+    if text:
+        p.put("Teacher", text, "teacher", teacher.CARD_MAX)
     dropped = p.xr.pop("style", [])  # written by _style while the card was built
     if field := teach_field(core, m, cid):
         p.xr["teach"] = {**field, **({"style_dropped": dropped} if dropped else {})}

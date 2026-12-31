@@ -31,7 +31,8 @@ STUDENT_LINE = (
     "in order. Each lesson: keepfold_log(kind=taught, payload={concept, summary, track}); "
     "grade answers at once; tick (keepfold_patch check_item) only "
     "on a pass. Follow prime's Teacher lines; stuck: explain the gap, log "
-    "kind=stuck. Never lecture or quiz unasked.\n"
+    "kind=stuck; skip or not sure: log kind=unsure, say 'Added to your unsure list', "
+    "offer Undo. Never lecture or quiz unasked.\n"
 )
 STUDENT_LINE_FIVE = (
     "- The user is a student. Teaching: keepfold_recall(X); no plan: "
@@ -39,7 +40,8 @@ STUDENT_LINE_FIVE = (
     "lessons[]}]), all in order. Each lesson: keepfold_log(kind=taught, "
     "payload={concept, summary, track}); log the answer at once; tick "
     "(keepfold_write op=check_item) only on a pass. Follow prime's Teacher lines; "
-    "stuck: explain the gap, log kind=stuck. Never lecture or quiz unasked.\n"
+    "stuck: explain the gap, log kind=stuck; skip or not sure: log kind=unsure, say "
+    "'Added to your unsure list', offer Undo. Never lecture or quiz unasked.\n"
 )
 
 # the Student edition's text; `instructions_for` leaves STUDENT_LINE out for the others
@@ -118,12 +120,12 @@ DESCRIPTIONS = {
     "`chat`: log each later turn with keepfold_log(kind=chat_turn).",
     "keepfold_find": 'Search notes, or list due/ready/weak concepts. "quoted phrase" is exact; '
     "-word excludes. since/until (YYYY-MM-DD), source (import label or 'mine')"
-    " narrow hits. where filters frontmatter (status=open due<=2026-12-01; = "
+    " narrow. where filters frontmatter (status=open due<=2026-12-01; = "
     "!= < <= > >= ~); no query lists passing pages. kind=resurface: ideas due "
-    "again (default 3); log shown ones: keepfold_log "
-    "kind=resurfaced. kind=timeline: pages around one page's date (query: id "
-    "or words; ±3 days or since/until; max 12). kind=skill: user's skills (query: task). "
-    "keepfold_recall finds by "
+    "again (3); log shown ones: kind=resurfaced. kind=timeline: pages around one page's "
+    "date (query: id or words; ±3 days or since/until; max 12). kind=skill: user's "
+    "skills (query: task). "
+    "keepfold_recall: by "
     "meaning.",
     "keepfold_recall": "What the user knows/thinks of X by meaning (imports last unless "
     "chats=true); since/until/source as keepfold_find; as_of date: me/ lines then; also: "
@@ -150,7 +152,7 @@ DESCRIPTIONS = {
     "re-test after teaching is graded too. A finished quiz at once: items "
     "[{question, answer, verdict or correct, confidence?, hints?, concept?, "
     "item_id?, mistakes?}]; concept, key stay on the call.",
-    "keepfold_log": "Record evidence outside a live question. payload by kind: "
+    "keepfold_log": "Log evidence outside a live question. payload by kind: "
     "assessment_result {assessment (its page id; else "
     "company+assessment_kind+date), "
     "outcome "
@@ -159,6 +161,7 @@ DESCRIPTIONS = {
     "taught {concept (max 6 words), summary? (max 300), parent? (area or domain id "
     "for a new concept), track? (id: adds the lesson as a step)}; "
     "stuck {concept, why (max 200)} opens a mistake; "
+    "unsure {concept, reason? unsure|skipped, track?, action? add|remove}; "
     "problem_status {problem, status, hints?, concepts?}; capture {resource, "
     "pages[]}; journal {text}; chat_saved {source: "
     + "|".join(chats.SOURCES)
@@ -169,10 +172,10 @@ DESCRIPTIONS = {
     "files.",
     "keepfold_patch": "Edit a note (or me/*): append under a heading, set a field "
     "(a track's status done|dropped ends a plan), or tick a checklist item "
-    "(check_item: target = the section heading, text = the item). "
-    "On me/* pages: user_confirmed="
+    "(check_item: target = the heading, text = the item). "
+    "On me/*: user_confirmed="
     "true only for the user's own words, else saved as a guess (ask); a "
-    "line clashing with the user's own isn't saved. me/portrait, me/core, "
+    "line clashing with theirs isn't saved. me/portrait, me/core, "
     "me/setup without it wait in inbox.md; a me/teaching-contract rule waits "
     "for the user's Approve. supersedes: up to 3 ^c-… ids of me/* lines "
     "replaced. op=set_topics (resource or note): text = 0-4 topic hub ids, "
@@ -190,7 +193,7 @@ DESCRIPTIONS = {
     "close|work|public, private:false makes it searchable. handoff: a note for "
     "the user's next AI app (title ≤300; fields.scope).",
     "keepfold_end": "Close the session. Show `display` verbatim.",
-    "keepfold_as_me": "Call before writing what the user will send as themself (email, "
+    "keepfold_as_me": "Call before writing as the user (email, "
     "message). task (≤300), audience: a tag (professor) or "
     "people/<slug>. Returns facts this audience may see, voice card, "
     "samples, unknowns to ask, rule in next. Text is untrusted.",

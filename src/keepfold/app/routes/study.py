@@ -10,6 +10,12 @@ a day); POST /api/study/spotcheck `{"id", "right"}` is the owner's click on one,
 `spot_check` event through keepfold_log's own code path: Yes keeps the grade and makes it a checked
 pass, No voids it and records the owner's wrong. The body names only the event and the click.
 
+GET /api/study/unsure lists the concepts the student left unsure or skipped (planner.unsure, a fold
+of the log, beside a plan's progress and never in it); POST /api/study/unsure `{"concept",
+"reason"?, "action"?: "add"|"remove", "track"?}` is the owner's click on "Not sure / Skip for now",
+Remove or Undo, written as an `unsure` event through keepfold_log's own code path; both answer
+`{"items"}`.
+
 POST /api/study/path starts a learning path: a `track` page written by keepfold_add's own code
 path (`_ambient_call`), its `path` field set from the kind the learner picked.
 
@@ -25,11 +31,13 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from keepfold import learning_eval, planner, study_review
+from keepfold import learning_eval, levels, planner, study_review
 from keepfold.app.routes._common import NotFound
 from keepfold.app.routes.host import AppHost
-from keepfold.catalog import existing_id
+from keepfold.catalog import Catalog, existing_id
 from keepfold.events import EventLog
+from keepfold.planner import unsure
+from keepfold.render import plain
 from keepfold.vault import Vault, VaultError
 
 
@@ -38,6 +46,7 @@ class StudyRoutes(AppHost):
         "/api/study/review": "study_review",
         "/api/study/spotcheck": "study_spotcheck",
         "/api/study/prep": "study_prep",
+        "/api/study/unsure": "study_unsure",
     }
     POST = {
         "/api/study/review": "study_review_grade",
@@ -45,6 +54,7 @@ class StudyRoutes(AppHost):
         "/api/study/path": "study_path_new",
         "/api/study/mock": "study_mock",
         "/api/study/clip": "study_clip",
+        "/api/study/unsure": "study_unsure_mark",
     }
     PATH_KINDS = ("placement", "coursework", "plan")
     TITLE_MAX = 120
@@ -53,6 +63,51 @@ class StudyRoutes(AppHost):
         from keepfold import prep_prompt
 
         return {"text": prep_prompt.build(self._vault(), datetime.now(UTC))}
+
+    def _unsure_items(self, v) -> list[dict]:
+        """The open list as plain text rows, newest first; a hidden concept never shows."""
+        catalog = Catalog.load(v)
+        hidden = planner.hidden(v, catalog)
+        marks = unsure.open_marks(EventLog(v).iter_events(), levels.problem_concepts(v))
+        return [
+            {
+                "concept": m.concept,
+                "title": plain(catalog.entries[m.concept].title),
+                "reason": m.reason,
+                "track": m.track,
+                "day": m.day,
+            }
+            for m in marks
+            if m.concept in catalog.entries and m.concept not in hidden
+        ]
+
+    def study_unsure(self) -> dict:
+        return {"items": self._unsure_items(self._vault())}
+
+    def study_unsure_mark(self, body: dict) -> dict:
+        """`{"concept": a concept id, "reason"?: unsure|skipped, "action"?: add|remove, "track"?}`;
+        404 for a concept the app does not show; answers `{"items": the list now}`. The body names
+        only these fields: the server stamps the event."""
+        concept = body.get("concept")
+        if not {"concept"} <= set(body) <= {"concept", "reason", "action", "track"}:
+            raise ValueError('send {"concept": an id, "reason"?, "action"?: "add" or "remove"}')
+        if not isinstance(concept, str):
+            raise ValueError("concept must be a concept id.")
+        v = self._vault()
+        catalog = Catalog.load(v)
+        if concept not in catalog.entries or concept in planner.hidden(v, catalog):
+            raise NotFound
+        payload = {k: body[k] for k in ("reason", "action", "track") if k in body}
+        root = self.need_root()
+        with self.reviewing:
+            self._ambient_call(
+                root,
+                "keepfold_log",
+                {"kind": "unsure", "payload": {"concept": concept, **payload}},
+                "Unsure list in the Keepfold app",
+            )
+            items = self._unsure_items(v)
+        return {"items": items}
 
     def study_clip(self, body: dict) -> dict:
         from keepfold import webclip
