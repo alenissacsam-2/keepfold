@@ -4,9 +4,36 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- `keepfold export proof` signs the file with this device's key, and `keepfold verify-proof FILE` checks it offline: it prints `valid` or `INVALID` with the key id, and `--kid ID` accepts only that key. It shows the file is unedited and who signed it, not that the learning is real (guide: "Signed proof").
+- `KEEPFOLD_HOME` moves everything Keepfold keeps under `~/.keepfold` (settings, backups, this computer's state, brains, logs, models) to a folder you choose, so a second profile or a test run never touches your real settings. With it set, Keepfold never moves an old `~/.cortex` folder.
+- A question about when a test or exam is leads with your dated assessments, without a model. A bare "final" is no exam word ("my final draft last week" stays a date question); "finals" still is.
+- In a Teams vault, a proposed edit to a shared page shows the recorded decisions that bear on it.
+- E-RIV-1 benchmark docs: the MemLife v5 and 24 held-out world results, with five of seven search gates met and the LoCoMo false-absent rate (3.12%) shown as a miss.
+
 ### Changed
 
 - The first `keepfold_prime` after the server starts does about half the work: date rules compile only for a text that holds one of their words, the language packs' Latin list is read once, and the update check's TLS setup waits for its first request. The start-up warm-up also loads the browse, toolkit and query code a prime imports.
+- The three editions are named Keepfold Tutor, Keepfold Personal and Keepfold Teams (for Teams and Enterprise plans) in public text. The stored settings (`edition: student`, `personal`, `business`) are unchanged.
+- A track's lessons are a suggested order, not prerequisites. Gaps no longer say you "never passed" a lesson you have not reached; a lesson is named as a prerequisite only once you were taught or graded on it, or when the track says so. Tracks filed earlier read the same way, and no page is rewritten.
+- A track's subject is searched with its words: `keepfold_find` for "data structures" finds a track called "DSA exam prep". Stores re-derive once after the upgrade.
+- Hindi and Urdu "kal" and "parson" follow the tense: ahead with "hai" or "hoga", back with "tha" or "gaya", and both when nothing decides. Urdu forms are covered. Stores re-derive once after the upgrade.
+- A tool result's text block is compact JSON, not an indented dump.
+- A bad argument value returns Keepfold's structured `invalid_argument` error, the `refused_exposed` message is clearer, and the log schema no longer lists the removed kinds `need` and `need_skip`.
+- Tool descriptions are shorter. `keepfold_log` shows the `skill_use` payload shape, `keepfold_patch` says `check_item` takes the heading and names a note's headings when one is missing, and an unknown note id says it is not a page id and points to `keepfold_find`. `keepfold_as_me` says it returns the facts this audience may see.
+- `me/` pages are named by the id `keepfold_read` takes (`profile`, not `me/profile`).
+- `keepfold_grade` treats a weak answer key (one or two characters, or a number beside a variable or operator) as no match: "n" no longer matches inside "n^2" or a hedged answer. The reply says the answer awaits you.
+- `keepfold_prime`'s offer and next question follow the concept in its Teacher lines. Coming up names a test without a company by its title and says "1 lesson". A summary written when a concept was taught no longer reads as "no summary written".
+- `keepfold_start` in the middle of a chat continues that chat's session, so the end receipt counts the work done before it.
+- The shell's keys overlay fits short screens and the footer keeps quit and `?`. Settings values show in Hindi and Malayalam (machine drafts), the model hint is calmer, a long echo is cut with an ellipsis, and a search snippet comes from the matching line.
+- The welcome screen's Finish opens Home when the page behind it is Setup or Status; a page you opened yourself stays. Setup's Try it step says "Not counted", so the five segments and six listed steps agree (Hindi and Malayalam machine drafts).
+- Backup's restore-test stamp is kept per vault (`backup.verified_vaults`); an old single stamp reads as the configured vault's.
+
+### Fixed
+
+- The app's own clicks leave no memory in the dashboard: their session receipts no longer count in the Brain total, Just kept or Wrap-up. An AI chat's receipt still counts. Only the view changes; pages and events are untouched.
+- A session's open event is counted once on the boards, so a session adopted into another no longer counts twice.
 
 ## [1.0.0] - 2026-12-31
 
