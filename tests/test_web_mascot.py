@@ -35,7 +35,7 @@ const proc = spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', 
   '--disable-background-networking', '--mute-audio', '--enable-unsafe-swiftshader', '--window-size=1000,700', 'about:blank'], { stdio: 'ignore' });
 process.on('exit', () => { try { proc.kill(); } catch (e) { /* gone */ } });  // every exit path, the fatal ones too: a POSIX browser outlives its parent
 setTimeout(() => { try { proc.kill(); } catch (e) {}
-  process.stdout.write(JSON.stringify({ fatal: 'watchdog: 90 s' }) + '\n', () => process.exit(3)); }, 90000).unref();
+  process.stdout.write(JSON.stringify({ fatal: 'watchdog: 180 s' }) + '\n', () => process.exit(3)); }, 180000).unref();
 (async () => {
   let port = null;
   for (let i = 0; i < 1200 && !port; i++) {
@@ -353,7 +353,7 @@ def test_reduced_motion_a_tap_swaps_the_expression_and_plays_the_sound_with_no_m
         tmp_path,
         _page(live),
         reduced=True,
-        init=COUNT + "localStorage.setItem('keepfold-sound', 'subtle');",
+        init=COUNT + HOLD + "localStorage.setItem('keepfold-sound', 'subtle');",
         steps=[
             {"at": [PET, "click"]},
             until(
@@ -361,6 +361,7 @@ def test_reduced_motion_a_tap_swaps_the_expression_and_plays_the_sound_with_no_m
                 face,
             ),
             until("window.__ac >= 1", "window.__ac"),
+            RELEASE,
             until(f"!{REACT}", face),
             {"ev": face},
         ],
@@ -371,7 +372,7 @@ def test_reduced_motion_a_tap_swaps_the_expression_and_plays_the_sound_with_no_m
         s[1][3] in ("none", "matrix(1, 0, 0, 1, 0, 0)") and s[1][4] == "none"
     )  # ...and the body still
     assert s[2] == 1  # the tap sound still plays: its AudioContext was made by that gesture
-    assert s[3][0] == ""  # a second later the reaction is over
+    assert s[4][0] == ""  # and once its timer runs, the reaction is over
 
 
 @pytest.mark.slow
@@ -427,9 +428,21 @@ def until(cond: str, value: str | None = None, ms: int = 5000) -> dict:
     """Poll the JS expression `cond` every 30 ms (up to `ms`), then evaluate `value` (by default `cond` itself). A loaded
     machine draws its frames late, so a transition or an animation is waited for, not timed."""
     return {
-        "ev": "new Promise((r) => { const t0 = performance.now(); "
-        f"const f = () => ({cond}) || performance.now() - t0 > {ms} ? r({value or cond}) : setTimeout(f, 30); f(); }})"
+        "ev": "new Promise((r) => { const t0 = Date.now(); "
+        f"const f = () => ({cond}) || Date.now() - t0 > {ms} ? r({value or cond}) : setTimeout(f, 30); f(); }})"
     }
+
+
+# A reaction, a mood or a yawn is held by a page timer of 0.3 to 1.8 s, and a starved renderer stalls for a second at a
+# time: a value read after a fixed wait, or one polled for, can be gone before it is read. HOLD keeps those timers until
+# the test lets them go (window.__release), so the state it asks about stays put and the clear is waited for after.
+HOLD = """
+  window.__held = []; window.__hold = true;
+  { const st = window.setTimeout.bind(window);
+    window.setTimeout = (f, ms, ...a) => (window.__hold && [300, 900, 1000, 1100, 1600, 1800].includes(ms)) ? (window.__held.push(() => f(...a)), 0) : st(f, ms, ...a); }
+  window.__release = () => { window.__hold = false; window.__held.splice(0).forEach((f) => f()); };
+"""
+RELEASE = {"ev": "window.__release(); 0"}
 
 
 SOUND_BUILT = until(
@@ -454,6 +467,7 @@ def _page(live) -> str:
 @pytest.mark.xdist_group("browser")
 def test_the_eyes_follow_the_pointer_within_the_cap(tmp_path, live):
     tilt = f"[...document.querySelectorAll('{IDLE_FULL}')].map((m) => parseFloat(m.style.getPropertyValue('--tilt')))"
+    turn = f"getComputedStyle(document.querySelector('{IDLE_EYES} .mk-eyes')).transform"
     out = _story(
         tmp_path,
         _page(live),
@@ -461,7 +475,9 @@ def test_the_eyes_follow_the_pointer_within_the_cap(tmp_path, live):
             {"move": [980, 10]},
             SETTLE,
             {"ev": GAZE},
-            {"ev": f"getComputedStyle(document.querySelector('{IDLE_EYES} .mk-eyes')).transform"},
+            until(
+                f"{turn} !== 'matrix(1, 0, 0, 1, 0, 0)'", turn
+            ),  # the transition runs on frames: wait for it
             {"ev": tilt},
         ],
     )
@@ -486,7 +502,9 @@ def test_the_lid_cracks_in_curiosity_only_when_the_pointer_is_close(tmp_path, li
             {"at": [PET, "move"]},
             SETTLE,
             {"ev": crack},
-            {"ev": lid},
+            until(
+                f"{lid} !== 'matrix(1, 0, 0, 1, 0, 0)'", lid
+            ),  # the lid's transition runs on frames: wait for it
         ],
     )
     far, near, matrix = out["steps"][2], out["steps"][5], out["steps"][6]
@@ -515,7 +533,9 @@ def test_a_blurred_window_and_an_off_screen_mascot_pause_everything_and_focus_wa
         steps=[
             {"ev": breath},
             {"ev": "window.dispatchEvent(new Event('blur')); 0"},
-            {"wait": 400},
+            until(
+                f"{paused}.every(Boolean)"
+            ),  # the pause lands after a render: count only once it has
             RESET,
             {"wait": 900},
             COUNTS,
@@ -523,13 +543,11 @@ def test_a_blurred_window_and_an_off_screen_mascot_pause_everything_and_focus_wa
             {"ev": running},
             {"ev": breath},
             {"ev": "window.dispatchEvent(new Event('focus')); 0"},
-            {"wait": 900},
-            {"ev": "window.__t"},
-            {"ev": paused},
-            {"ev": breath},
+            until("window.__t >= 1", "window.__t"),
+            until(f"!{paused}.some(Boolean)", paused),
+            until(f"{breath}.every((b) => b === 'running')", breath),
             {"ev": "document.querySelector('.mk-panel').style.display = 'none'; 0"},
-            {"wait": 300},
-            {"ev": paused},
+            until(f"{paused}.filter(Boolean).length === 10", paused),
         ],
     )
     s = out["steps"]
@@ -537,10 +555,10 @@ def test_a_blurred_window_and_an_off_screen_mascot_pause_everything_and_focus_wa
     assert s[5] == [0, 0]  # no new timer and no frame while the window has no focus
     assert all(s[6]) and s[7] == 0  # every mascot paused, no animation running
     assert s[8] == ["paused"] * 2  # and the breath with them
-    assert s[11] >= 1 and not any(s[12])  # focus again: timers resume, nothing is paused
-    assert s[13] == ["running"] * 2
+    assert s[10] >= 1 and not any(s[11])  # focus again: timers resume, nothing is paused
+    assert s[12] == ["running"] * 2
     assert (
-        s[16] == [True] * 10 + [False] * 10
+        s[14] == [True] * 10 + [False] * 10
     )  # the hidden panel's ten are off-screen, the other ten are not
 
 
@@ -558,20 +576,21 @@ def test_a_hidden_page_pauses_every_mascot_and_stops_its_timers(tmp_path, live):
         init=COUNT,
         steps=[
             {"ev": flip % "true"},
-            {"wait": 400},
+            until(
+                f"{paused}.every(Boolean)"
+            ),  # the pause lands after a render: count only once it has
             RESET,
             {"wait": 900},
             COUNTS,
             {"ev": paused},
             {"ev": flip % "false"},
-            {"wait": 900},
-            {"ev": "window.__t"},
-            {"ev": paused},
+            until("window.__t >= 1", "window.__t"),
+            until(f"!{paused}.some(Boolean)", paused),
         ],
     )
     s = out["steps"]
     assert s[4] == [0, 0] and all(s[5])
-    assert s[8] >= 1 and not any(s[9])
+    assert s[7] >= 1 and not any(s[8])
 
 
 @pytest.mark.slow
@@ -598,13 +617,14 @@ def test_a_tap_squishes_then_reacts_then_clears_and_never_blocks_the_click(tmp_p
     out = _story(
         tmp_path,
         _page(live),
-        init=COUNT,
+        init=COUNT + HOLD,
         steps=[
             {"ev": seen},
             {"at": [PET, "down"]},
             until(f"{act} === 'matrix(1.08, 0, 0, 0.9, 0, 0)'", f"[{PRESS}, {act}]"),
             {"at": [PET, "up"]},
             {"ev": f"[{PRESS}, {REACT}]"},
+            RELEASE,
             until(f"!{REACT}", REACT),
             {"ev": "window.__seen"},
         ],
@@ -612,10 +632,10 @@ def test_a_tap_squishes_then_reacts_then_clears_and_never_blocks_the_click(tmp_p
     s = out["steps"]
     assert s[2] == ["true", "matrix(1.08, 0, 0, 0.9, 0, 0)"]  # pressed: squished from the feet
     assert s[4] == ["", "hop"]  # released: the press ends, the hop begins
-    assert s[5] == ""  # and a moment later the react state has cleared
+    assert s[6] == ""  # and once its timer runs, the react state has cleared
     # the page saw every event, none of them cancelled: a mascot inside a link or a button never swallows the click
-    assert [e[0] for e in s[6]] == ["pointerdown", "pointerup", "click"]
-    assert not any(e[1] for e in s[6])
+    assert [e[0] for e in s[7]] == ["pointerdown", "pointerup", "click"]
+    assert not any(e[1] for e in s[7])
 
 
 @pytest.mark.slow
@@ -623,9 +643,16 @@ def test_a_tap_squishes_then_reacts_then_clears_and_never_blocks_the_click(tmp_p
 def test_five_quick_taps_make_it_flustered_then_taps_only_squish_for_a_while(tmp_path, live):
     tab = f"getComputedStyle(document.querySelector('{PET} .mascot .tab')).opacity"
     click = {"at": [PET, "click"]}
+    # the streak and the cool-down are measured on performance.now, which a starved driver stretches: the page's clock is
+    # a manual one that stands still for the five taps and then only `at(ms)` moves it (ms after the fifth tap)
+    clock = """
+      { let now = 1e6; performance.now = () => now; window.__t5 = now; window.__at = (ms) => { now = window.__t5 + ms; }; }
+    """
+    at = lambda ms: {"ev": f"window.__at({ms}); 0"}  # noqa: E731
     out = _story(
         tmp_path,
         _page(live),
+        init=HOLD + clock,
         steps=[
             click,
             click,
@@ -634,20 +661,22 @@ def test_five_quick_taps_make_it_flustered_then_taps_only_squish_for_a_while(tmp
             {"ev": REACT},
             click,
             until(f"{tab} === '1'", f"[{REACT}, {tab}]"),  # the tab out like a little tongue
-            {"wait": 1250},  # the rattle (1.1 s) is over: it straightened up
-            {"ev": REACT},
+            RELEASE,  # the rattle (1.1 s) is over: it straightened up
+            until(f"!{REACT}", REACT),
+            at(1300),
             click,  # inside the 1.5 s cool-down: it squishes, nothing more
-            {"wait": 50},
             {"ev": REACT},
-            {"wait": 1700},  # the cool-down is over
+            RELEASE,
+            until(f"!{REACT}", REACT),
+            at(2800),  # the cool-down is over
+            {"ev": "window.__hold = true; 0"},
             click,
-            {"wait": 50},
             {"ev": REACT},
         ],
     )
     s = out["steps"]
     assert s[4] == "hop" and s[6] == ["flustered", "1"]
-    assert s[8] == "" and s[11] == "" and s[15] == "hop"
+    assert s[8] == "" and s[11] == "" and s[13] == "" and s[17] == "hop"
 
 
 @pytest.mark.slow
@@ -657,6 +686,7 @@ def test_a_new_tap_retargets_the_running_reaction_and_taps_never_queue(tmp_path,
     out = _story(
         tmp_path,
         _page(live),
+        init=HOLD,
         steps=[
             {"at": [PET, "click"]},
             until(
@@ -669,6 +699,7 @@ def test_a_new_tap_retargets_the_running_reaction_and_taps_never_queue(tmp_path,
                 f"{anim} && !{anim}.pending && {anim}.startTime > window.__t1",
                 f"{anim}.startTime > window.__t1",
             ),
+            RELEASE,
             until(
                 f"!{REACT}",
                 f"[{REACT}, document.querySelector('{PET} .mascot .act').getAnimations().length]",
@@ -677,7 +708,7 @@ def test_a_new_tap_retargets_the_running_reaction_and_taps_never_queue(tmp_path,
     )
     s = out["steps"]
     assert s[1] > 0 and s[3] is True
-    assert s[4] == ["", 0]  # one reaction ran, and nothing is waiting behind it
+    assert s[5] == ["", 0]  # one reaction ran, and nothing is waiting behind it
 
 
 @pytest.mark.slow
@@ -688,21 +719,22 @@ def test_enter_and_space_on_the_pettable_button_are_one_tap_each(tmp_path, live)
     out = _story(
         tmp_path,
         _page(live),
+        init=HOLD,
         steps=[
             {"ev": focus},
             {"ev": label},
             {"key": "Enter"},
-            {"wait": 80},
             {"ev": REACT},
+            RELEASE,
             until(f"!{REACT}", REACT),
+            {"ev": "window.__hold = true; 0"},
             {"key": " "},
-            {"wait": 80},
             {"ev": REACT},
         ],
     )
     s = out["steps"]
     assert s[0] is True and s[1] == ["Say hi to Keepfold", "button"]
-    assert s[4] == "hop" and s[5] == "" and s[8] == "hop"  # Enter and Space are each one tap
+    assert s[3] == "hop" and s[5] == "" and s[8] == "hop"  # Enter and Space are each one tap
 
 
 @pytest.mark.slow
@@ -716,16 +748,18 @@ def test_the_eye_crops_only_swap_the_expression_and_flash_the_dog_ear(tmp_path, 
     out = _story(
         tmp_path,
         _page(live),
+        init=HOLD,
         steps=[
             {"ev": probe},
             {"at": [crop, "click"]},
             until(f"{ear} === '1' && {glad} === '1'", probe),
+            RELEASE,
             until(f"!{react}", probe),
         ],
     )
     s = out["steps"]
     assert (
-        s[0] == ["", "0", "0"] and s[2] == ["glad", "1", "1"] and s[3][0] == ""
+        s[0] == ["", "0", "0"] and s[2] == ["glad", "1", "1"] and s[4][0] == ""
     )  # and it lets go again
 
 
@@ -740,6 +774,8 @@ def test_at_night_it_yawns_then_rests_and_a_tap_wakes_it_for_a_stretch(tmp_path,
     out = _story(
         tmp_path,
         _page(live),
+        # the yawn must end by itself: the stretch's timer is held from the tap on
+        init=HOLD + "window.__hold = false;",
         steps=[
             {"ev": "document.documentElement.dataset.sky = 'night'; 0"},
             until(
@@ -747,9 +783,10 @@ def test_at_night_it_yawns_then_rests_and_a_tap_wakes_it_for_a_stretch(tmp_path,
             ),  # the yawn first: standing, not yet resting
             until(f"{rest}.every((m) => m[1] === 'true')", rest),  # then the crouched rest
             until(f"{sink} === '0px 12px'", sink),  # the body sits lower on its half-folded legs
+            {"ev": "window.__hold = true; 0"},
             {"at": [PET, "click"]},
-            {"wait": 80},
             {"ev": REACT},
+            RELEASE,
             until(
                 f"!{REACT}",
                 f"[{REACT}, document.querySelector('{PET} .mascot').dataset.rest || '']",
@@ -760,7 +797,7 @@ def test_at_night_it_yawns_then_rests_and_a_tap_wakes_it_for_a_stretch(tmp_path,
     assert all(y == "true" and r == "" for y, r in s[1])
     assert all(y == "" and r == "true" for y, r in s[2])
     assert s[3] == "0px 12px"
-    assert s[6] == "stretch" and s[7] == [
+    assert s[6] == "stretch" and s[8] == [
         "",
         "true",
     ]  # a tap wakes it for a stretch, then back to rest
@@ -824,9 +861,10 @@ def test_a_drop_that_an_existing_zone_takes_is_a_chomp(tmp_path, live):
     out = _story(
         tmp_path,
         _page(live),
-        steps=[{"ev": zone}, {"ev": drop}, {"wait": 100}, {"ev": REACT}, until(f"!{REACT}", REACT)],
+        init=HOLD,
+        steps=[{"ev": zone}, {"ev": drop}, {"ev": REACT}, RELEASE, until(f"!{REACT}", REACT)],
     )
-    assert out["steps"][3] == "chomp" and out["steps"][4] == ""
+    assert out["steps"][2] == "chomp" and out["steps"][4] == ""
 
 
 @pytest.mark.slow
@@ -855,9 +893,17 @@ def test_night_rests_a_keep_folds_and_typing_listens(tmp_path, live):
         "document.body, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-twitch'] }); 0"
     )
     twitch = "window.__tw"
+    # a fold lasts 300 ms and a starved page can read it a second late: every mood the idle mascots take is logged as it is set
+    # (one snapshot per change, after React has set them all) and the steps wait for the log
+    moods = (
+        "window.__moods = []; document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => { "
+        f"const m = {MOODS}; if (m.some(Boolean)) window.__moods.push(m); "
+        "}).observe(document.getElementById('root'), { subtree: true, attributes: true, attributeFilter: ['data-mood'] })); "
+    )
     out = _story(
         tmp_path,
         _page(live),
+        init=moods,
         steps=[
             {"ev": "document.documentElement.dataset.sky = 'night'; 0"},
             {"wait": 200},
@@ -866,18 +912,16 @@ def test_night_rests_a_keep_folds_and_typing_listens(tmp_path, live):
             {"ev": KEEP_BUTTON},
             {"ev": dock + "; " + watch},
             {"ev": press},
-            {"wait": 100},
-            {"ev": MOODS},
+            until("window.__moods.length >= 1", "window.__moods[0]"),
             {"ev": "document.querySelector('button[data-sound]').click(); 0"},
-            {"wait": 100},
-            {"ev": MOODS},
-            {"wait": 600},
-            {"ev": MOODS},
+            until("window.__moods.length >= 2", "window.__moods[1]"),
+            until(f"{MOODS}.every((m) => !m)", MOODS),
             typed("ab", "b"),
-            {"wait": 100},
-            {"ev": MOODS},
+            until("window.__moods.length >= 3", "window.__moods[2]"),
             {"ev": gx},
-            {"ev": ear},
+            until(
+                f"{ear} !== 'matrix(1, 0, 0, 1, 0, 0)'", ear
+            ),  # the lid's transition runs on frames: wait for it
             {"ev": "window.__tw = 0; " + typed("ab cd", " ")["ev"]},
             {"wait": 60},
             {"ev": twitch},
@@ -894,16 +938,16 @@ def test_night_rests_a_keep_folds_and_typing_listens(tmp_path, live):
     s = out["steps"]
     assert out["errors"] == []
     assert s[2] and set(s[2]) == {"idle"}  # night: only the calm idle mascots rest
-    assert set(s[8]) == {"anticipate"} and set(s[11]) == {"fold"} and set(s[13]) == {""}
-    assert set(s[16]) == {"listen"}
-    assert all(-4 <= g < -3 for g in s[17])  # a short text: the eyes at the far left
-    assert s[18] not in (
+    assert set(s[7]) == {"anticipate"} and set(s[9]) == {"fold"} and set(s[10]) == {""}
+    assert set(s[12]) == {"listen"}
+    assert all(-4 <= g < -3 for g in s[13])  # a short text: the eyes at the far left
+    assert s[14] not in (
         "none",
         "matrix(1, 0, 0, 1, 0, 0)",
     )  # the lid cracks open like a perked ear
-    assert s[21] >= 1  # a space twitches the lid
-    assert all(g == 4 for g in s[24])  # a long text: the eyes at the far right, never past the cap
-    assert set(s[27]) == {""}
+    assert s[17] >= 1  # a space twitches the lid
+    assert all(g == 4 for g in s[20])  # a long text: the eyes at the far right, never past the cap
+    assert set(s[23]) == {""}
 
 
 @pytest.mark.slow
@@ -969,8 +1013,8 @@ def test_the_shots_page_shows_every_state_and_reaction_in_both_themes(tmp_path, 
         " return [c.dataset.cell, m.dataset.state, m.dataset.react || '', m.dataset.fidget || '', m.dataset.hungry || '',"
         " m.dataset.mood || '', m.dataset.rest || '', m.dataset.press || '', m.dataset.yawn || '']; })"
     )
-    # read soon after the mascots mount: a held reaction lapses after 1 s (the still plays each once), and the headless page now mounts 42 mascots late
-    out = _story(tmp_path, url, wait=100, steps=[{"ev": names}, {"ev": attrs}])
+    # a held reaction lapses after 1 s (the still plays each once), and the headless page mounts 42 mascots late: HOLD keeps them
+    out = _story(tmp_path, url, wait=100, init=HOLD, steps=[{"ev": names}, {"ev": attrs}])
     assert out["errors"] == []
     light, dark = out["steps"][0]
     assert light == dark and len(light) == 21
