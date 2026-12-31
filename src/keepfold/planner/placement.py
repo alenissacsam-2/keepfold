@@ -78,8 +78,10 @@ def _why_unsettled(outcome: str, day: date | None, today: date) -> str | None:
 
 def label(a) -> str:
     """An assessment's name from its company and kind: "Acme OA", the kind said once
-    ("Practice OA" + oa), else its id."""
+    ("Practice OA" + oa); with no company its title, else its kind or id."""
     company, kind = str(a.get("company") or ""), str(a.get("kind") or "")
+    if not company and a.get("title"):
+        return str(a["title"])
     if kind.lower() in company.lower().split():
         kind = ""
     elif kind.lower() == "oa":

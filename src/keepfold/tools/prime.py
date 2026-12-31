@@ -115,6 +115,13 @@ def _gated_ids(core, p, ids: list[str], semantic) -> list[str]:
     return [i for i in ids if i in p.xs["pin"]] if got.drop_related else ids
 
 
+def _teacher_hits(hits: list[dict], teach: dict | None) -> list[dict]:
+    """The hits an offer or a next question may use: only the Teacher block's concept when it
+    names one, so `next` never asks about a concept the block did not."""
+    cid = (teach or {}).get("concept")
+    return [h for h in hits if h["id"] == cid] if cid else hits
+
+
 def _new_ground(core, xr: dict, chat: str | None) -> bool:
     """Whether the gate found new ground (`_gated_ids`); that chat's later turns get the save
     reminder sooner (delta.ENCODE_EVERY)."""
@@ -277,8 +284,9 @@ class PrimeTools(ToolHost):
             )
             touch = xr["served"]["hub"]
             new_ground = _new_ground(self, xr, chat)
-            attempt, offer = self._prime_attempt_or_offer(prompt, parts, hits, related_only)
             teach = xr.get("teach")  # the moment; set only for the Student edition (prime_teacher)
+            hits = _teacher_hits(hits, teach)
+            attempt, offer = self._prime_attempt_or_offer(prompt, parts, hits, related_only)
             return self._said(
                 self._query(prompt),
                 {  # what a date or an order was read as

@@ -182,6 +182,11 @@ class SyllabusTools(ToolHost):
             (),
             True,  # a title close to another lesson's is still its own lesson
         )
+        self.sessions.note(  # the app's write: the page reads [AI], not typed by the user
+            "added",
+            cid,
+            change={"tool": "add", "id": cid, "kind": "concept", "op": "create", "target": None},
+        )
         track, unit = plan
         line = f"Lesson in [[{track}]], unit {unit}. {SUGGESTED} only, no prerequisite."
         self.vault.append_to_section("concept", cid, "Notes", line)

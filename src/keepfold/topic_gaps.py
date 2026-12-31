@@ -45,6 +45,9 @@ def _worked_on(st) -> bool:
     return bool(getattr(st, "attempts", 0) or getattr(st, "last_taught_day", None))
 
 
+_TAUGHT_LINE = re.compile(r"^\d{4}-\d{2}-\d{2}: \S", re.MULTILINE)  # `taught` appends this to Notes
+
+
 def of(
     cid: str,
     states: Mapping[str, Any],
@@ -67,7 +70,11 @@ def of(
         and not getattr(states.get(r), "pass_days", 0)  # no day with a passed answer
     ]
     note = notes.get(cid)
-    if note is not None and not str(note["fields"].get("summary") or "").strip():
+    if (
+        note is not None
+        and not str(note["fields"].get("summary") or "").strip()
+        and not _TAUGHT_LINE.search(note.get("body") or "")  # a taught summary counts
+    ):
         out.append("no summary written")
     return out
 

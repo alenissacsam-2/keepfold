@@ -230,3 +230,12 @@ def test_an_explicit_prerequisite_of_a_lesson_still_warns_once_the_lesson_is_wor
     teach(v, hand)
     got = [x for x in core(root, monkeypatch)._gap_lines([hand]) if "needed first" in x]
     assert len(got) == 1 and "never passed Lesson 2 (needed first)" in got[0]
+
+
+def test_a_taught_summary_in_the_page_notes_is_not_a_gap():
+    cat = NS(entries={"tp": entry()})
+    body = "## Notes\n\n2026-12-30: Two indexes walk an array.\n"
+    notes = {"tp": {"fields": {}, "body": body}}
+    assert topic_gaps.of("tp", {}, cat, notes, lambda r: True) == []
+    bare = {"tp": {"fields": {}, "body": "## Notes\n\n"}}
+    assert topic_gaps.of("tp", {}, cat, bare, lambda r: True) == ["no summary written"]

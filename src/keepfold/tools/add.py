@@ -85,7 +85,7 @@ PLAN_HINT = (
 # A track's path groups plans (a name such as placement); the hint says where it went
 TRACK_PATH_HINT = "No path yet: set fields.path (a short name) to group this plan with others. "
 SYLLABUS_NEXT = (
-    "Filed {n} lessons in order; each is a concept and a step of [[{track}]]. Teach the first "
+    "Filed {n} lesson{s} in order; each is a concept and a step of [[{track}]]. Teach the first "
     "now: keepfold_log taught {{concept, summary, track: '{track}'}}, then keepfold_ask. "
 )
 # fields.kind spellings seen in a vault, folded to the four an assessment takes
@@ -385,7 +385,9 @@ class AddTools(SyllabusTools):
         else:
             out = self._added("track", nid, title, fields, left)
         out["syllabus"] = {"lessons": lessons, "appended": appended}
-        out["next"] = SYLLABUS_NEXT.format(n=lessons, track=nid) + out["next"]
+        out["next"] = (
+            SYLLABUS_NEXT.format(n=lessons, s="s" * (lessons != 1), track=nid) + out["next"]
+        )
         return out
 
     def _add_fleeting(self, title: str, left: str) -> dict[str, Any]:

@@ -485,3 +485,15 @@ def test_the_card_carries_the_slots_and_prime_explains_the_drops(world):
     out = prime(world, "Teach me Dijkstra")
     assert "Style: " in teacher_block(out)
     assert [d["why"] for d in out["teach"]["style_dropped"]] == [teacher.OVER_LIMIT]
+
+
+def test_the_offer_in_next_follows_the_teacher_concept(world):
+    _grade(world, "sorting", "wrong", "Why is merge sort stable?")  # due, a confident miss
+    out = prime(world, "Dijkstra and sorting")  # both hit; one is the Teacher block's concept
+    cid = out["teach"]["concept"]
+    asked = [
+        c
+        for c in ("dijkstra", "sorting")
+        if f"offer one closed-book question on {c}" in out["next"]
+    ]
+    assert asked in ([], [cid])  # never a question on the concept the Teacher block did not name
