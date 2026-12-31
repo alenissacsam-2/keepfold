@@ -113,7 +113,7 @@ def test_the_gate_imports_only_the_stdlib_and_taint():
         "print(sorted(m for m in sys.modules if m.split('.')[0] in "
         "{'typer', 'rich', 'click', 'keepfold'} and m not in "
         "{'keepfold', 'keepfold.taint', 'keepfold.tui', 'keepfold.tui.gate', "
-        "'keepfold.file_guard'}))"
+        "'keepfold.file_guard', 'keepfold.kfhome'}))"
     )
     out = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True

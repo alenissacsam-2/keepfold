@@ -357,7 +357,13 @@ def test_brain_client_imports_no_ruamel(home):
     got = json.loads(r.stdout)
     assert got == {
         "out": None,
-        "mods": ["keepfold", "keepfold.brain_client", "keepfold.brain_proto", "keepfold.pids"],
+        "mods": [
+            "keepfold",
+            "keepfold.brain_client",
+            "keepfold.brain_proto",
+            "keepfold.kfhome",  # stdlib only, by design (its docstring)
+            "keepfold.pids",
+        ],
     }
 
 
