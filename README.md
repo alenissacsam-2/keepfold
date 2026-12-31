@@ -44,12 +44,17 @@ Not studying? The same Keepfold works as one memory for your own life and work, 
   Free. One file. No account. Windows 10 and 11, macOS 14+ on Apple silicon, Ubuntu 24.04+.
 </p>
 
-Keepfold's maker uses it every day. Please [open an issue](https://github.com/alenissacsam-2/keepfold/issues) when something breaks. Questions, ideas and your setup go in [Discussions](https://github.com/alenissacsam-2/keepfold/discussions), which also has a Students section (Hindi, Malayalam and English welcome).
+<p align="center">Or in a terminal: <code>uv tool install keepfold</code>, then <code>keepfold setup</code> (<a href="#install-on-macos-and-linux">details</a>).</p>
+
+Keepfold's maker uses it every day. Please [open an issue](https://github.com/alenissacsam-2/keepfold/issues) when something breaks. Questions, ideas and your setup go in [Discussions](https://github.com/alenissacsam-2/keepfold/discussions), which also has a Students section (Hindi, Malayalam and English welcome). Short films are on [YouTube](https://www.youtube.com/@Keepfold), and news goes out on [X](https://x.com/alenissacsam).
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
 > **New in 1.0.0, the current release.** Type `keepfold` alone in a terminal to open a full-screen shell with six tabs and slash commands. You can grade study cards in it. You can run Keepfold on your own server and join it from your other computers with `keepfold remote join`. The student edition shows as Keepfold Tutor. Sync moves your encrypted notes through a sync folder, a USB drive, a git remote or your own network. Network sync is off until you turn it on. Search reads date words in more languages and finds an answer split over two notes. `keepfold forget --dry-run` shows what a forget would change before anything changes. Hindi and Malayalam screens are machine drafts. Corrections are welcome.
->
+
+<details>
+<summary>Earlier releases, 0.8.0 to 0.21.0</summary>
+
 > **0.21.0:** Home shows your goals of the last two weeks and what you did on them. Chat takes `//pref`, `//fact` and `//forget` lines, and in Claude Code you can say "forget that" in plain words; a forget runs only after you say yes. The Brain has a Look menu and a calmer Galaxy, Appearance adds skies by the time of day, and Wrap-up has an activity grid and a local year card. You can stop trusting an AI app, check your history with `keepfold verify log`, export a proof of what you know and add previous-year papers to Review. A crash in the middle of a save is now rolled back.
 >
 > **0.20.0:** The Brain gets a "What to look at" tile (this week, orphans, gaps, due and wanted pages) with a one-click Link it, a Slice and hide menu, and rings round the pages an AI app just read. A window that hits a bug shows a Reload page instead of going blank, `keepfold doctor` checks disk space and writes a redacted bug report with `--export`, and a failed install says why. The README has a new look and the benchmark numbers show their intervals.
@@ -77,13 +82,20 @@ Windows may say it "protected your PC", because the installer is not code-signed
 > **0.9.0: AI apps search your memory better.** Anything marked *(0.9.0)* is from that release. A date in a question is a soft range, so a note from the day after "last week" still shows, marked as outside it. On the 142 answerable questions of a 150-question sample from the public LongMemEval benchmark, `keepfold_recall` finds a chat holding the answer in its top 10 for 94% of them with keyword search and 96% with Fast, and on LoCoMo's 1,536 questions it puts 90% of the evidence in its top 10. Chinese search works, and a search no longer waits while new pages are embedded. Night filing sorts your chats into topics, the app shows what each AI app saved to your memory with Undo on each, and ID numbers such as Aadhaar and PAN are hidden from cloud AI apps. The numbers are in [How well it works](#how-well-it-works).
 >
 > **0.8.0 rebuilt search.** Keepfold reads the dates ("last week", "in May", "the first time"), sites ("on YouTube") and lists or counts in a question before it searches, in English, Hindi and Malayalam, typed in their own script or in English letters. You can also choose the search model in Setup: **Fast** (the default, English first) or **Best for meaning** (better at meaning and at Hindi and Malayalam, with a bigger download). The numbers are in [Search quality](#search-quality), and a [one-minute film](https://youtu.be/QB6aCrqcx60) shows how it all fits together.
->
+
+</details>
+
+<details>
+<summary>Known issues</summary>
+
 > **Known issues:**
 > - Spelling variants still miss sometimes. "biriyani" finds "biryani" and "video" finds "वीडियो". *(0.9.0)* 93 common loanwords such as "radio" also find their Hindi and Malayalam spellings, but a word not on that list, like "keyboard", does not find "कीबोर्ड". When your notes have both "biryani" and "biriyani", each spelling finds only its own pages.
 > - *(0.11.0)* Thai, Lao, Khmer and Burmese text is matched by letter pairs, not real word breaks, so a word inside a longer run is found, but a short word can also match inside a longer one. Chinese has no list of common words such as 的 and 了 yet, and no Chinese dates such as 上周.
 > - Search by meaning skips pages that score under its floor, so a question whose answer scores low and that matches nothing else comes back empty. *(0.9.0)* A search over chats that finds at least one page fills the rest of its list with the closest pages ([Long chat histories](#long-chat-histories)).
 > - An AI app waits about 3 seconds for Keepfold after starting it, and most of that is Keepfold's own imports ([Start-up and indexing](#start-up-and-indexing)).
 > - Keepfold's developer wrote the search benchmark's questions, so your own data will score differently.
+
+</details>
 
 *Keepfold was called Cortex before 0.6.2. Version 0.6.2 moves your settings, your vault folder and your AI-app connections over by itself the first time it runs; see [Coming from Cortex](docs/INSTALL.md#coming-from-cortex).*
 
