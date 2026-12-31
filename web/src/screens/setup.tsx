@@ -238,7 +238,7 @@ function StepBoard({ id, num, done, skipped, first, d, desc, children }: { id: s
           <div className="step-h"><h2 id={`step-${id}-h`} className="t-title">{title}</h2>{optional && <Tag>{t('Optional')}</Tag>}</div>
           <p className="step-d">{desc || STEP_DESC[id]}</p>
         </div>
-        <span className="st-note step-note">{done ? t('Done') : skipped ? t('Skipped') : null}</span>
+        <span className="st-note step-note">{done ? t('Done') : skipped ? t('Skipped') : id === 'finish' ? t('Not counted') : null}</span>
         {collapsed ? (
           <Button aria-label={done ? t('Edit: {title}', { title }) : t('Open: {title}', { title })} onClick={() => { setOpened(id, true); return id === 'connect' ? skip(id, false, was) : undefined; }}>{done ? t('Edit') : t('Open')}</Button>
         ) : !done && id !== 'finish' && !skipped ? (

@@ -78,7 +78,9 @@ def test_setup_shows_numbered_steps_with_a_stepped_progress_bar_one_open_step_an
     assert [s["mark"] for s in zero["steps"]] == ["1", "2", "3", "4", "5", "6"] and [
         s["open"] for s in zero["steps"]
     ] == [True] + [False] * 5
-    assert [s["note"] for s in zero["steps"]] == [""] * 6
+    assert [s["note"] for s in zero["steps"]] == [""] * 5 + [
+        "Not counted"
+    ]  # Try it is the sixth step and never counts
     assert [s["btns"] for s in zero["steps"]][0] == [["Skip", "Skip: Notes folder", True]] and zero[
         "steps"
     ][1]["btns"] == [
@@ -88,7 +90,7 @@ def test_setup_shows_numbered_steps_with_a_stepped_progress_bar_one_open_step_an
     assert [s["mark"] for s in two["steps"]] == ["", "", "3", "4", "5", "6"] and [
         s["done"] for s in two["steps"]
     ][:2] == [True, True]  # the filled glyph, not a number
-    assert [s["note"] for s in two["steps"]] == ["Done", "Done", "", "", "", ""]
+    assert [s["note"] for s in two["steps"]] == ["Done", "Done", "", "", "", "Not counted"]
     assert [s["open"] for s in two["steps"]] == [False, False, True, False, False, False]
     assert [s["optional"] for s in two["steps"]] == [False, False, False, True, True, False]
     assert two["steps"][0]["btns"] == [["Edit", "Edit: Notes folder", False]]

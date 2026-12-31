@@ -18,7 +18,7 @@ import { reduced, useMedia } from '../hooks';
 import { t, tn, tr } from '../i18n';
 import { jobLabel } from '../jobnames';
 import { jobs, onJobEnd, useJobWait, type Job } from '../job';
-import { show } from '../route';
+import { route, show } from '../route';
 import { app } from '../state';
 import { AppLogo } from '../logos';
 import EditionCards from './editions';
@@ -213,10 +213,16 @@ function wgGo(s: string) { // a page from the guide: close it, then open the pag
   else show(s, true);
 }
 // Finish: the sheet folds shut; closing applies the two boxes
+// Finish ends the first run: the page behind it is Setup or Status (boot's landing), so the student lands on Home; a page they went to stays
+function wgDone() {
+  const here = route.get().current;
+  wgClose();
+  if (where.get().g === 'app' && (here === 'setup' || here === 'status')) location.hash = '#home';
+}
 function wgFinish() {
-  if (reduced()) { wgClose(); return; }
+  if (reduced()) { wgDone(); return; }
   saving(); // the mascot saves, then the sheet folds shut
-  window.setTimeout(wgClose, 350);
+  window.setTimeout(wgDone, 350);
 }
 function wgMove(by: number) {
   const s = S(), step = Math.min(WG_N, Math.max(1, s.step + by));
