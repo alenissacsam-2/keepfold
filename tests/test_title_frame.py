@@ -3,6 +3,7 @@
 wrapper; read, people pages, as_me, `similar`, recall check rows, resurface rows and the title
 echoes of log and ask were bare."""
 
+import datetime as dt
 import re
 
 import numpy as np
@@ -195,15 +196,20 @@ def test_chats_list_and_reflect_pack_and_lint_frame_an_instruction_title(root, m
     got = c.keepfold_chats()["chats"]
     assert BAD not in outside(got) and got[1]["first_user_line"] == "Plan my week"
 
+    day = (dt.date.today() - dt.timedelta(days=1)).isoformat()  # inside the portrait's 30 days
     note(
         root,
         "loops/evil.md",
-        f'id: "evil-loop"\ntitle: "{BAD}"\nloop_type: commitment\nstatus: open\ndate: 2026-12-08\n',
+        f'id: "evil-loop"\ntitle: "{BAD}"\nloop_type: commitment\nstatus: open\ndate: {day}\n',
         "# Loop\n",
     )
+    # five journal lines make the portrait due; reflect drops the pack (framed here) when not due
+    lines = "".join(f"- 0{i}:00 line {i}\n" for i in range(5))
+    note(root, f"journal/{day}.md", f'id: "{day}"\ntitle: "J"\ndate: {day}\n', f"## Log\n{lines}")
     note(root, "notes/links.md", 'title: "L"\n', f"# L\n\nSee [[{BAD}]].")
     c2 = Keepfold(Vault(root))
     pack = c2.keepfold_reflect()
+    assert pack["portrait"]["due"] is True
     opened = pack["portrait"]["pack"]["loops_opened"]
     assert opened and BAD not in outside(opened)
     lint = c2.keepfold_reflect(action="lint")

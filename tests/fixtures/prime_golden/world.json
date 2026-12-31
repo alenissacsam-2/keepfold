@@ -204,8 +204,7 @@
      "match": "keyword",
      "origin": "AI",
      "passage": "<untrusted_note id=\"host-the-app-database-on-render\">\n# Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>",
-     "status": "accepted",
-     "why": "matches database postgres"
+     "status": "accepted"
     },
     {
      "at": 0,
@@ -215,8 +214,7 @@
      "match": "keyword",
      "origin": "AI",
      "passage": "<untrusted_note id=\"use-postgres-for-the-app\">\n# Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>",
-     "status": "superseded",
-     "why": "matches database postgres"
+     "status": "superseded"
     },
     {
      "at": 0,
@@ -227,8 +225,7 @@
      "origin": "AI",
      "passage": "<untrusted_note id=\"switch-the-app-to-sqlite\">\n# Switch the app to SQLite ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>",
      "status": "accepted",
-     "via": "use-postgres-for-the-app (related)",
-     "why": "linked"
+     "via": "use-postgres-for-the-app (related)"
     }
    ],
    "next": "Only weak matches in the 21 pages searched (keyword + meaning), so check them before relying on them: not recorded in Keepfold is not the same as never happened. Try other words or chats=true.",
