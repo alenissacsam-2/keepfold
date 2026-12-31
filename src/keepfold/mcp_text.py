@@ -132,7 +132,7 @@ DESCRIPTIONS = {
     "clusters, old fleeting lines, hub splits). action=lint: up to 30 vault"
     " problems. action=split (write): hub, hash, "
     "children [{title (2-6 words), desc (12-30 words), members?}] from a "
-    "splits entry, one per cluster in order (a page in at most 2). Show the"
+    "splits entry, one per cluster in order (a page in ≤2). Show the"
     " user first.",
     "keepfold_chats": "Claude Code chats. action=list (newest first; flags `saved`, `learned`; "
     "unlearned=true: the rest) or read one by id in parts (who=user: user "
@@ -168,7 +168,7 @@ DESCRIPTIONS = {
     "void {event_id, reason} cancels it. Others: mode "
     "files.",
     "keepfold_patch": "Edit a note (or me/*): append under a heading, set a field "
-    "(a track's status done|dropped ends it), or tick a checklist item "
+    "(a track's status done|dropped ends a plan), or tick a checklist item "
     "(check_item: target = the section heading, text = the item). "
     "On me/* pages: user_confirmed="
     "true only for the user's own words, else saved as a guess (ask); a "
