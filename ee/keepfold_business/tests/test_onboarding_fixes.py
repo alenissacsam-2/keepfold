@@ -3,8 +3,6 @@ new-hire pack; a line a steward's edit added is credited to the steward only."""
 
 from __future__ import annotations
 
-import shutil
-
 from keepfold_business import access, onboarding, policy, queue, spaces
 from test_onboarding import Clock, seed_who, view  # noqa: F401
 from test_onboarding import w as w
@@ -24,7 +22,10 @@ def test_a_space_with_no_folder_is_skipped_not_a_failure(w):
     v = view(w, "c")
     with _as(w, "c", v):  # a pending proposal in hr is what made Home's queue read fail
         queue.propose(w.root, v, "ops", "keepfold_add", {"kind": "note", "title": "t"}, "app")
-    shutil.rmtree(spaces.space_root(w.root, "hr"))
+    # removed the way the app removes a space: the proposal above opened hr's index, and Windows
+    # refuses a bare rmtree over an open index.db (the refresher drops its watch, the file closes)
+    with seams.acting_as(access.SYSTEM):
+        spaces._remove_vault(spaces.space_root(w.root, "hr"))
     home = call(w, "a", "GET", "/api/team/home")
     pack = call(w, "a", "GET", "/api/team/onboarding")
     assert home.status_code == 200 and pack.status_code == 200, (home.text, pack.text)
