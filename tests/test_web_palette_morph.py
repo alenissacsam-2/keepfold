@@ -48,7 +48,8 @@ SAMPLE = """(() => {
   }
   return out;
 })()"""
-# watch the palette from the moment it exists, a frame at a time, until it has been there 500 ms
+# watch the palette from the moment it exists, a frame at a time, until it has been there 500 ms and drawn a few frames
+# (a loaded machine can stall one frame past 500 ms, which left only 2 frames to compare)
 WATCH = """(() => {
   const w = window.__watch = { frames: 0, rects: 0, moving: [], done: false }, seen = new Set(); let t0 = null;
   const tick = (now) => {
@@ -58,7 +59,7 @@ WATCH = """(() => {
       const r = b.getBoundingClientRect(); seen.add([r.left, r.top, r.width, r.height].map(Math.round).join());
       for (const a of b.getAnimations({ subtree: true })) for (const k of a.effect.getKeyframes()) for (const p of Object.keys(k)) if (/transform|translate|scale|rotate|clipPath|^(left|top|width|height)$/.test(p)) w.moving.push(p);
       w.rects = seen.size;
-      if (now - t0 > 500) { w.done = true; return; }
+      if (now - t0 > 500 && w.frames > 5) { w.done = true; return; }
     }
     requestAnimationFrame(tick);
   };
