@@ -873,11 +873,13 @@ class Engine:
 
     def _graded(
         self, fields: dict, answer: str, verdict: str | None, answer_key: str | None
-    ) -> dict:
+    ) -> bool:
         """Server grading: a normalised answer_key match counts as correct
         (a differing model verdict is kept as model_verdict); a mismatch never overrides the
-        model's verdict."""
-        if answer_key is not None and key_matches(answer_key, answer):
+        model's verdict. True when the model passed an answer its key does not match: the fold
+        counts it partial until the owner's click keeps it, so the reply must say so."""
+        matched = answer_key is not None and key_matches(answer_key, answer)
+        if matched:
             if verdict is not None and verdict != "correct":
                 fields["model_verdict"] = verdict
             verdict = "correct"
@@ -886,7 +888,7 @@ class Engine:
                 "verdict (correct, partial or wrong) is required for an item without an answer_key."
             )
         fields["verdict"] = verdict
-        return fields
+        return verdict == "correct" and answer_key is not None and not matched
 
     # ---- helpers two or more tool groups share ----------------------------
 

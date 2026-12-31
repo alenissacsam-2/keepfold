@@ -338,6 +338,40 @@ def test_ask_then_grade_with_answer_key(root):
     assert grades[1]["verdict"] == "wrong" and "model_verdict" not in grades[1]
 
 
+def test_a_passed_grade_its_key_does_not_match_says_it_awaits_the_learner(root):
+    """A weak key ("n") is not found in a hedged or competing answer: the model's pass stays
+    partial and the reply tells the AI app it waits for the learner's click."""
+
+    async def body(call):
+        await call("keepfold_start", {"model": "test-model"})
+        outs = []
+        for answer in ("about n over two on average, n at worst maybe", "n log n", "n"):
+            ask = await call(
+                "keepfold_ask",
+                {
+                    "concept": "two-pointers",
+                    "item_type": "recall",
+                    "question": f"Worst case on n items? ({answer})",
+                    "answer_key": "n",
+                },
+            )
+            outs.append(
+                await call(
+                    "keepfold_grade",
+                    {"item_id": ask["item_id"], "learner_answer": answer, "verdict": "correct"},
+                )
+            )
+        for out in outs[:2]:
+            assert out["awaiting_confirmation"] is True
+            assert "waiting for the learner" in out["display_line"]
+            assert "partial until the learner confirms" in out["next"]
+        assert "awaiting_confirmation" not in outs[2]  # exactly the key: a checked pass
+
+    run(root, body)
+    grades = [e for e in events(root) if e["kind"] == "grade"]
+    assert [g["verdict"] for g in grades] == ["correct"] * 3  # the model's word is kept as given
+
+
 def test_a_long_or_two_part_ask_gets_a_soft_focus_hint(root):
     """RR-20: the ask is still recorded; only `next` nudges toward one focused question."""
     from keepfold.tools.hints import ASK_FOCUS

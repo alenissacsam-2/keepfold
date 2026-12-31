@@ -153,6 +153,12 @@ def _home_next(unlearned: int, waiting: int) -> str:
     )
 
 
+DISPUTED_NEXT = (
+    "The answer did not match the item's answer_key, so it counts as partial until the learner "
+    "confirms it in the app (a spot check); do not tell them it is correct. "
+)
+
+
 def _grade_next(mode: str, verdict: str, unnamed_miss: bool) -> str:
     """The `next` line after one grade: what the tutor does with this verdict in this mode."""
     if mode == "mock":
@@ -623,7 +629,7 @@ class StudyTools(ToolHost):
         )
         cid = _concept_id(fields)
         fields["learner_answer"] = learner_answer
-        self._graded(fields, learner_answer, verdict, answer_key)
+        disputed = self._graded(fields, learner_answer, verdict, answer_key)
         fields["hints"] = hints
         if confidence is not None:
             fields["confidence"] = confidence
@@ -642,7 +648,9 @@ class StudyTools(ToolHost):
         p = levels.predicted_p(events, cid, self._now(), self._pc)
         ev = self._append("grade", fields, key, predicted_p=p)
         out |= self._released(problem_ref)
-        res = self._grade_result(cid, ev, events, item_id, out, unnamed_miss=unnamed_miss)
+        res = self._grade_result(
+            cid, ev, events, item_id, out, unnamed_miss=unnamed_miss, disputed=disputed
+        )
         if covered and self.live_session.mode != "mock":
             self._bisect_step(res, covered, ev["verdict"], ev["id"])
         return res
@@ -741,6 +749,7 @@ class StudyTools(ToolHost):
         out: dict,
         *,
         unnamed_miss: bool,
+        disputed: bool = False,
     ) -> dict[str, Any]:
         """The answer to a grade just written: the state before and after, a display line and
         the `next` line. `out` carries the mistake the call just made, if any."""
@@ -760,6 +769,11 @@ class StudyTools(ToolHost):
         if ev.get("model_verdict"):
             out["verdict"] = ev["verdict"]
         out["next"] = self._next(_grade_next(self.live_session.mode, ev["verdict"], unnamed_miss))
+        if disputed and (ev.get("grader") or {}).get("client") != levels.APP_CLIENT:
+            # the key did not match: partial in the fold until the owner's click says yes
+            out["awaiting_confirmation"] = True
+            out["display_line"] += " · waiting for the learner to confirm"
+            out["next"] = DISPUTED_NEXT + out["next"]
         if out.get("similar_mistakes"):
             out["next"] += (
                 f" Similar mistakes exist ({', '.join(out['similar_mistakes'])}); "
@@ -809,7 +823,8 @@ class StudyTools(ToolHost):
         if not 1 <= len(items) <= QUIZ_MAX:
             raise invalid(f"Send 1 to {QUIZ_MAX} items.")
         hide = self._hidden()
-        batch = [self._quiz_item(i, it, concept, hide) for i, it in enumerate(items, 1)]
+        disputed: list[int] = []  # numbers of the items a key did not match but the model passed
+        batch = [self._quiz_item(i, it, concept, hide, disputed) for i, it in enumerate(items, 1)]
         events = self._events()
         new = self._append_batch(batch, events, key)
         ids = {e["id"] for e in new}
@@ -834,14 +849,20 @@ class StudyTools(ToolHost):
         ):
             self.asked_confidence = True
             hint += " Next time, collect how sure (1-4) per question."
-        return {
+        out = {
             "recorded": len(batch),
             "per_concept": per,
             "display": self._quiz_card(right, len(batch), per, after),
             "next": self._next(_quiz_next(mode, right, len(batch))) + hint,
         }
+        if disputed and self.sessions.client != levels.APP_CLIENT:
+            out["awaiting_confirmation"] = disputed
+            out["next"] = DISPUTED_NEXT + f"Items: {disputed}. " + out["next"]
+        return out
 
-    def _quiz_item(self, i: int, it: Any, concept: str | None, hide: set) -> dict:
+    def _quiz_item(
+        self, i: int, it: Any, concept: str | None, hide: set, disputed: list[int]
+    ) -> dict:
         """The checked fields of batch item number `i`."""
         if not isinstance(it, dict):
             raise invalid(f"Item {i} must be an object.")
@@ -865,7 +886,8 @@ class StudyTools(ToolHost):
         verdict = it.get("verdict")
         if verdict is None and isinstance(it.get("correct"), bool):
             verdict = "correct" if it["correct"] else "wrong"
-        self._graded(fields, answer, verdict, answer_key)
+        if self._graded(fields, answer, verdict, answer_key):
+            disputed.append(i)
         for name in ("confidence", "hints", "mistakes"):
             if it.get(name) is not None:
                 fields[name] = it[name]

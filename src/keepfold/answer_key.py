@@ -12,6 +12,8 @@ from keepfold.events import norm_answer
 from keepfold.symkey import equivalent
 
 SHORT_ANSWER_WORDS = 12  # containment only for an answer this short; longer is free text
+WEAK_KEY_CHARS = 2  # a key this short ("n", "x", "nn") matches only as the whole answer
+_VARIABLES = "nxyzk"  # a unit-less number followed by one of these is a term ("2n"), not a unit
 _QUOTES = " \t\"'\u201c\u201d\u2018\u2019"
 _EDGE = _QUOTES + ".,;:!?"
 _OPTION_KEY = re.compile(r"(?:(?:option|choice|answer)\s+)?[(\[]?([a-j]|\d{1,2})[)\]]?")
@@ -20,6 +22,9 @@ _NUMBER = re.compile(rf"({_NUM})\s*([a-z%\u00b0/\u00b2\u00b3]*)")
 _NUM_TOKEN = re.compile(
     r"(?<![\w.,/])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:/\d+)?(?![\w/]|[.,]\d)"
 )
+# an operator, or a lone ASCII letter that is not a word ("n over 2", "x = 2", "n^2"): a number
+# found there belongs to an expression, not to a sentence that gives it as the answer
+_EXPR = re.compile(r"[\^*+=<>_\u00b2\u00b3\u221a]|(?<!\w)[b-hj-z](?!\w)", re.IGNORECASE)
 _NEGATION = re.compile(r"\b(?:not|no|never|none|neither|nor)\b|n't\b")
 
 
@@ -58,7 +63,9 @@ def _number_matches(key: tuple[Fraction, str], answer: str) -> bool:
     value, unit = key
     got = _number_parts(answer)
     if got is not None:
-        return got[0] == value and (not unit or not got[1] or got[1] == unit)
+        return got[0] == value and (
+            got[1] == unit or (not unit and got[1] not in tuple(_VARIABLES)) or not got[1]
+        )
     if unit:  # a key with a unit is matched whole only
         return False
     nums = [_value(t) for t in _NUM_TOKEN.findall(answer)]  # 'it is 12.' : exactly one number
@@ -66,12 +73,14 @@ def _number_matches(key: tuple[Fraction, str], answer: str) -> bool:
         len(answer.split()) <= SHORT_ANSWER_WORDS
         and nums == [value]
         and not _NEGATION.search(answer)
+        and not _EXPR.search(answer)
     )
 
 
 def _contained(key: str, answer: str) -> bool:
-    """The key as a whole word or phrase inside a short, non-negated answer."""
-    if len(key) < 2 or len(answer.split()) > SHORT_ANSWER_WORDS:
+    """The key as a whole word or phrase inside a short, non-negated answer. A weak key (one or
+    two characters) is never found inside a longer answer: it fits "n log n" and "n^2" alike."""
+    if len(key) <= WEAK_KEY_CHARS or len(answer.split()) > SHORT_ANSWER_WORDS:
         return False
     if not re.search(rf"(?<!\w){re.escape(key)}(?!\w)", answer):
         return False
