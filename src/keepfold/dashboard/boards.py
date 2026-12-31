@@ -168,12 +168,17 @@ def _count_events(events: list[dict], cut: str, out: dict, new: dict) -> None:
     """Add each event to its group's count in `out` (and in `new`, when dated after `cut`)."""
     asked: dict[str, bool] = {}  # client name -> a coding app's
     taught = recent_taught = 0  # study events, the most of them: plain counters, not dict items
+    opened: set[str] = set()  # a session adopted by keepfold_start has a second `open`: count one
     for e in events:
         if (kind := e.get("kind")) in STUDY_EVENTS:
             taught += 1
             if str(e.get("day") or "") > cut:
                 recent_taught += 1
             continue
+        if kind == "open" and (sid := e.get("session")):
+            if sid in opened:
+                continue
+            opened.add(sid)
         if (group := _event_group(e, kind, asked)) is None:
             continue
         out[group] += 1

@@ -73,6 +73,19 @@ def test_signals_count_each_kind_and_the_last_30_days_double():
     assert dashboard.signals([], [], "2026-11-13", True) == dict.fromkeys(dashboard.HOME_GROUPS, 0)
 
 
+def test_a_session_adopted_by_keepfold_start_counts_its_open_once():
+    """An adopted ambient session gets a second `open` event; it is still one chat of build."""
+    rows = [_row("p", "project")]
+    one = [{"kind": "open", "day": "2026-11-12", "session": "s1", "payload": {"client": "Cursor"}}]
+    adopted = one + [dict(one[0]), {**one[0], "session": "s2"}]  # s1 opened twice, s2 once
+
+    def build(events):
+        return dashboard.signals(rows, events, "2026-11-13", True)["build"]
+
+    assert build(one) - build([]) == 2  # a recent open counts twice
+    assert build(adopted) - build(one) == 2  # the repeat adds nothing; only s2 does
+
+
 def test_get_started_is_for_a_vault_with_under_10_pages_of_its_own():
     known = {"total": {"live": 0}}
     rows = [_row(f"me-{i}", "me") for i in range(9)] + [
