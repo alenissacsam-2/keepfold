@@ -51,7 +51,7 @@ class Grid(NamedTuple):
 
 def grid(canvas: Canvas) -> Grid:
     width = min(canvas.w - 4, MAX_CONTENT_W)
-    return Grid((canvas.w - width) // 2, width, 6, canvas.h - 6)
+    return Grid((canvas.w - width) // 2, width, 6, canvas.h - 7)  # row h-6 is the toast row
 
 
 def too_small(w: int, h: int) -> Canvas:

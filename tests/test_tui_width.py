@@ -366,3 +366,49 @@ def test_a_long_add_echo_ends_in_an_ellipsis():
     rows = ["".join(c[0] for c in line).rstrip() for line in canvas.cells]
     row = next(r for r in rows if r.strip().startswith("\u203a"))
     assert row.endswith("\u2026") and cells.text_width(row) <= 40
+
+
+# ---------- small screens: keys list, footer, toast, preview ----------
+
+
+def _rows(canvas: Canvas) -> list[str]:
+    return ["".join(c[0] or "" for c in line).rstrip() for line in canvas.cells]
+
+
+@pytest.mark.parametrize("code", ["en", "hi", "ml"])
+@pytest.mark.parametrize(("cols", "rows"), [(60, 20), (80, 24), (120, 40)])
+def test_keys_list_leaves_the_input_box_and_footer_alone(language, code, cols, rows):
+    language(code)
+    shell = _home_shell()
+    plain = _rows(shell.canvas(cols, rows, NOW))
+    shell.overlay = "keys"
+    shown = _rows(shell.canvas(cols, rows, NOW))
+    assert "ctrl+c" in "\n".join(shown)
+    assert shown[rows - 5 :] == plain[rows - 5 :]  # input box, blank row and status line
+
+
+@pytest.mark.parametrize("code", ["en", "hi", "ml"])
+def test_footer_keeps_help_and_quit_at_60_by_20(language, code):
+    language(code)
+    footer = _rows(_home_shell().canvas(60, 20, NOW))[-1]
+    assert "?" in footer and "ctrl+c" in footer
+
+
+@pytest.mark.parametrize("code", ["en", "hi", "ml"])
+@pytest.mark.parametrize(("cols", "rows"), [(60, 20), (80, 24), (120, 40)])
+def test_a_toast_never_sits_on_a_page_row(language, code, cols, rows):
+    language(code)
+    shell = _search_shell()
+    shell.toast_at("TOASTMARK", NOW)
+    shown = _rows(shell.canvas(cols, rows, NOW + 1))
+    toast_row = next(y for y, r in enumerate(shown) if "TOASTMARK" in r)
+    assert toast_row > chrome.grid(shell.canvas(cols, rows, NOW)).bot  # below every page row
+    assert chrome.grid(Canvas(cols, rows)).bot < rows - 6
+
+
+def test_a_toast_is_cleared_when_the_page_changes():
+    shell = _home_shell()
+    shell.toast_at("Saved", NOW)
+    shell.goto("search", NOW)
+    assert shell.toast is None
+

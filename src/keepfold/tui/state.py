@@ -157,6 +157,7 @@ class Shell:
         if self.page == "search":
             search.forget_index(self)  # the Index lives for one visit
         self.page = page
+        self.toast = None  # a toast belongs to the page it was shown on
         self.text, self.cur, self.sel, self.history_pos = "", 0, 0, None
         PAGES[page].enter(self, now)
         if page == "brain":
