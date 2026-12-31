@@ -366,3 +366,63 @@ def test_a_long_add_echo_ends_in_an_ellipsis():
     rows = ["".join(c[0] for c in line).rstrip() for line in canvas.cells]
     row = next(r for r in rows if r.strip().startswith("\u203a"))
     assert row.endswith("\u2026") and cells.text_width(row) <= 40
+
+
+# ---------- small screens: keys list, footer, toast, preview ----------
+
+
+def _rows(canvas: Canvas) -> list[str]:
+    return ["".join(c[0] or "" for c in line).rstrip() for line in canvas.cells]
+
+
+@pytest.mark.parametrize("code", ["en", "hi", "ml"])
+@pytest.mark.parametrize(("cols", "rows"), [(60, 20), (80, 24), (120, 40)])
+def test_keys_list_leaves_the_input_box_and_footer_alone(language, code, cols, rows):
+    language(code)
+    shell = _home_shell()
+    plain = _rows(shell.canvas(cols, rows, NOW))
+    shell.overlay = "keys"
+    shown = _rows(shell.canvas(cols, rows, NOW))
+    assert "ctrl+c" in "\n".join(shown)
+    assert shown[rows - 5 :] == plain[rows - 5 :]  # input box, blank row and status line
+
+
+@pytest.mark.parametrize("code", ["en", "hi", "ml"])
+def test_footer_keeps_help_and_quit_at_60_by_20(language, code):
+    language(code)
+    footer = _rows(_home_shell().canvas(60, 20, NOW))[-1]
+    assert "?" in footer and "ctrl+c" in footer
+
+
+@pytest.mark.parametrize("code", ["en", "hi", "ml"])
+@pytest.mark.parametrize(("cols", "rows"), [(60, 20), (80, 24), (120, 40)])
+def test_a_toast_covers_the_footer_only_while_it_shows(language, code, cols, rows):
+    language(code)
+    shell = _search_shell()
+    plain = _rows(shell.canvas(cols, rows, NOW))
+    shell.toast_at("TOASTMARK", NOW)
+    shown = _rows(shell.canvas(cols, rows, NOW + 1))
+    assert "TOASTMARK" in shown[-1]
+    assert shown[:-1] == plain[:-1]  # no page row, input row or popup row is touched
+    assert chrome.grid(Canvas(cols, rows)).bot == rows - 6  # pages keep their full height
+    later = _rows(shell.canvas(cols, rows, NOW + 10))  # past 2.5 s the toast clears itself
+    assert later == plain
+
+
+def test_a_toast_is_cleared_when_the_page_changes():
+    shell = _home_shell()
+    shell.toast_at("Saved", NOW)
+    shell.goto("search", NOW)
+    assert shell.toast is None
+
+
+def test_the_preview_of_a_long_note_is_capped(language, tmp_path):
+    language("en")
+    shell = _search_shell()
+    shell.ctx.root = tmp_path
+    st_ = search.state(shell)
+    st_.results = [Hit("a", "Long", None, "note", 10**18, 0, "word " * 400, "x")]
+    shown = _rows(shell.canvas(120, 40, NOW))
+    preview = [r for r in shown if "word word" in r.split("\u2502")[-1]]
+    assert 0 < len(preview) <= search.PREVIEW_LINES
+    assert preview[-1].rstrip().endswith("\u2026")

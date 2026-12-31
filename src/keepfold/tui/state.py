@@ -157,6 +157,7 @@ class Shell:
         if self.page == "search":
             search.forget_index(self)  # the Index lives for one visit
         self.page = page
+        self.toast = None  # a toast belongs to the page it was shown on
         self.text, self.cur, self.sel, self.history_pos = "", 0, 0, None
         PAGES[page].enter(self, now)
         if page == "brain":
@@ -372,9 +373,9 @@ class Shell:
         if head:
             chrome.page_head(canvas, grid, *head, page.hints(self))
         page.draw(canvas, self, grid, now)
-        overlays.draw_toast(canvas, self, height - 6, now)
         chrome.input_box(canvas, self, height - 5, page.placeholder(self), now)
         if self.text.startswith("/"):
             chrome.popup(canvas, self, height - 5)
         chrome.status_line(canvas, self)
+        overlays.draw_toast(canvas, self, height - 1, now)  # over the hints while it shows
         return overlays.draw(canvas, self) if self.overlay else canvas

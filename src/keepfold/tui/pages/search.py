@@ -35,6 +35,7 @@ FULL_PAUSE = 0.45  # seconds of no typing before the full (words + meaning) sear
 RESULTS = 20
 RECENT = 8  # the pages listed when the box is empty
 PREVIEW_CHARS = 4000
+PREVIEW_LINES = 12  # a long note shows its first lines and an ellipsis, not a wall
 SNIPPET_CHARS = 200
 ROW_H = 3  # one match: title line, snippet line, blank
 PREVIEW_W, PREVIEW_MIN_W = 46, 100
@@ -419,7 +420,10 @@ def _preview(canvas: Canvas, rect: tuple, hit: Hit, words: list[str], now: float
     links = say("search.links.one" if hit.links == 1 else "search.links.many", n=hit.links)
     when = ago(now, hit.mtime_ns)
     canvas.put(x, y + len(title), say("search.meta", kind=hit.kind, when=when, links=links), fg=DIM)
-    for i, line in enumerate(wrap(hit.text, width)):
+    lines = wrap(hit.text, width)
+    for i, line in enumerate(lines[:PREVIEW_LINES]):
         if y + len(title) + 2 + i > bottom:
             return
+        if i == PREVIEW_LINES - 1 and len(lines) > PREVIEW_LINES:
+            line = truncate(line, width - 1) + "\u2026"
         canvas.segs(x, y + len(title) + 2 + i, hot(line, words, CREASE))
