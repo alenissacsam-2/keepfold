@@ -115,3 +115,14 @@ def test_prime_puts_tomorrows_exam_first_for_kal_pariksha_hai(vault, query):
     related = got["context"].split("## Related")[1]
     assert related.index("[[ds-viva]]") < related.index("[[dsa-midterm]]")
     assert "Searched" not in got.get("explain", "")
+
+
+@pytest.mark.parametrize("word", ["امتحان", "परीक्षा", "pariksha", "imtihan", "exam"])
+def test_a_lone_kind_word_is_a_word_to_find_but_with_a_date_it_is_a_kind(word):
+    from datetime import date
+
+    from keepfold import query
+
+    today = date(2026, 12, 5)
+    assert not query.parse(word, today).bare
+    assert query.parse(f"{word} yesterday", today).bare
