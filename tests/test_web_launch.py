@@ -165,11 +165,12 @@ def test_a_desktop_window_back_from_the_tray_fades_and_scales_for_180_ms_and_a_b
         url,
         [
             until(READY),
-            wait(1100),
+            # the flag goes a timer after a frame (launch.ts play()): a loaded runner paints late, so wait for the flag to go, not a clock time
+            until("(" + LAUNCH + ") === null"),
             E("tab", show),
             E("desktop", "window.pywebview = {}; 1"),
             E("shown", show),
-            wait(400),
+            until("(" + LAUNCH + ") === null"),
             E("after", LAUNCH),
         ],
         init=PAGE,

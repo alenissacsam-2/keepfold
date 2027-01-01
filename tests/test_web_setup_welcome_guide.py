@@ -348,22 +348,36 @@ def test_the_mascot_is_whole_beside_the_title_on_every_step_plays_wake_and_savin
 ):
     p = wg_variant(base, vault=1)
     # the wake pose lasts 700 ms from the open: a read after the 500 ms wait, on a loaded runner, comes after it. The poses the mascot
-    # showed are recorded as they change, so "wakes on open" is read from what happened, not from when the test looked
+    # showed are recorded as they change, so "wakes on open" is read from what happened, not from when the test looked. The first read
+    # is of the pose itself, so the pose's 700 ms timer is held until that read is made (a release lets it end, as it would)
     seen = """(() => { window.__poses = []; const note = () => { const m = document.querySelector('#welcome .mascot'), s = m && m.dataset.state;
       if (s && window.__poses[window.__poses.length - 1] !== s) window.__poses.push(s); };
       new MutationObserver(note).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] }); })();"""
+    hold = """(() => { const real = window.setTimeout, held = []; let open = false;
+      window.setTimeout = function (f, ms, ...a) { return ms === 700 ? real.call(this, () => (open ? f(...a) : held.push(() => f(...a))), ms) : real.call(this, f, ms, ...a); };
+      window.__endWake = () => { open = true; held.splice(0).forEach((f) => f()); }; })();"""
     M = "(() => { const m = document.querySelector('#welcome .mascot'); return m && [m.dataset.crop, m.dataset.state, m.getAttribute('aria-hidden'), parseFloat(getComputedStyle(m).height), !!m.closest('.wg-top'), !!m.closest('#wg-title')]; })()"
     out = wg_page(
         tmp_path,
         url,
         p,
-        [ev(M), wait(1200), ev(M), NEXT, wait(500), ev(M), ev("window.__poses")],
+        [
+            ev(M),
+            act("window.__endWake()"),
+            wait(1200),
+            ev(M),
+            NEXT,
+            wait(500),
+            ev(M),
+            ev("window.__poses"),
+        ],
         seen,
+        hold,
     )
     clean(out)
     v = out["v"]
     assert (
-        v[0][:3] in (["full", "wake", "true"], ["full", "idle", "true"])
+        v[0][:3] == ["full", "wake", "true"]
         and v[0][3] == 112
         and v[0][4] is False
         and v[0][5] is True
@@ -396,6 +410,7 @@ def test_the_mascot_is_whole_beside_the_title_on_every_step_plays_wake_and_savin
         p,
         [
             ev(M),
+            act("window.__endWake()"),
             wait(300),
             ev(
                 "[...document.querySelectorAll('#welcome .mascot *')].every((e) => getComputedStyle(e).animationName === 'none')"
@@ -406,6 +421,7 @@ def test_the_mascot_is_whole_beside_the_title_on_every_step_plays_wake_and_savin
             ev("window.__poses"),
         ],
         seen,
+        hold,
         cfg={"reduced": True},
     )
     clean(out)

@@ -403,12 +403,10 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_while_the_windo
             until("!!document.querySelector('.ks-theme')"),
             ev(look),
             click(".ks-theme [aria-label='Dark']"),
-            # the change runs inside a root view transition (a 300 ms cross-fade, theme.ts): wait for the flip class to go
-            ev(
-                "new Promise((r) => { const t0 = performance.now(); const f = () => { const v = "
-                + look
-                + "; if (!v[2] || performance.now() - t0 > 4000) r(v); else setTimeout(f, 50); }; f(); })"
-            ),
+            # the change runs inside a root view transition (theme.ts): its callback waits for a frame, and a Mac runner with no GPU paints the first one
+            # late. Wait until the theme is applied and the flip class is gone, not for the class alone (it is off before the change starts, too)
+            looks(["dark", "night", False]),
+            ev(look),
             click(".ks-theme [aria-label='System']"),
             looks([None, None, False]),
             ev(look),

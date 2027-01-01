@@ -567,6 +567,8 @@ def test_the_look_menu_applies_live_is_kept_and_reset_and_the_galaxy_stars_follo
         return {"op": "click", "sel": f".bk-look-pop [data-row={name}] [data-id={value}]"}
 
     esc = {"op": "key", "key": "Escape", "code": "Escape", "vk": 27}
+    # what a step waits for is named, not timed: a slow runner paints the software-GL brain late (the whole run has the 240 s watchdog, each `until` 3x its time on CI)
+    stars = f"(() => {{ const g = {brain}.galaxyLook; return g ? g.drawn.stars : -1; }})()"
     out = run(
         tmp_path,
         snap(tmp_path, big),
@@ -583,15 +585,23 @@ def test_the_look_menu_applies_live_is_kept_and_reset_and_the_galaxy_stars_follo
             row("size", "less"),
             row("spread", "more"),
             {"op": "click", "sel": ".bk-look-pop [data-row=spin] [role=switch]"},
-            {"op": "wait", "ms": 600},
+            {
+                "op": "until",
+                "js": f"(() => {{ const b = {brain}, s = b.style; return s.nodeGlow > 0.3 && s.nodeScale < 1 && s.spread > 1 && b.spin === false; }})()",
+                "ms": 10000,
+            },
             {"op": "eval", "as": "set", "js": probe},
             {"op": "click", "sel": ".bk-look-head .k-btn"},
-            {"op": "wait", "ms": 600},
+            {
+                "op": "until",
+                "js": f"(() => {{ const b = {brain}, s = b.style; return s.nodeGlow === 0.3 && s.nodeScale === 1 && s.spread === 1 && b.spin === true; }})()",
+                "ms": 10000,
+            },
             {"op": "eval", "as": "reset", "js": probe},
             esc,
             {"op": "wait", "ms": 300},
             {"op": "click", "sel": ".bk-seg [data-id=galaxy]"},
-            {"op": "wait", "ms": 1500},
+            {"op": "until", "js": f"{stars} > 0", "ms": 10000},
             {"op": "eval", "as": "balanced", "js": probe},
             {"op": "click", "sel": ".bk-look-btn"},
             {"op": "wait", "ms": 400},
@@ -601,10 +611,11 @@ def test_the_look_menu_applies_live_is_kept_and_reset_and_the_galaxy_stars_follo
                 "js": "!document.querySelector('.bk-look-pop [data-row=spread]')",
             },
             row("quality", "low"),
-            {"op": "wait", "ms": 800},
+            {"op": "until", "js": f"{stars} === 0", "ms": 10000},
             {"op": "eval", "as": "low", "js": probe},
             esc,
         ],
+        limit=240,  # the watchdog spans the whole run: a slow runner once spent 120 s before the reset click
     )
     v = out["by"]
     ls = json.loads(v["set"]["ls"])
