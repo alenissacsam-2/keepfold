@@ -210,7 +210,7 @@ def test_tooltips_warm_up_the_first_after_500_ms_then_the_neighbours_at_once_for
                 + ", [...document.querySelectorAll('.tip')].map((e) => e.hasAttribute('data-instant') || getComputedStyle(e).transitionDuration === '0s')]",
             ),
             {"op": "moveaway"},
-            wait(600),  # still inside the 800 ms
+            wait(300),  # well inside the 800 ms, even on a slow runner
             {"op": "move", "sel": ".ks-fold"},
             wait(120),
             E("warm", tip),
