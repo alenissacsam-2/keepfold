@@ -19,10 +19,14 @@
 </div>
 
 <p align="center">
-  <img src="docs/images/keepfold-demo.webp" width="1000" alt="The real Keepfold app on a made-up demo vault. Home shows 9 reviews due. In Chat, the question 'What should I study today?' gets a plan built from the vault's own notes, marked 'Exact: counted or quoted from your pages'. The Brain page then shows the notes as a field of points.">
+  <img src="docs/images/keepfold-demo.webp" width="1000" alt="The real Keepfold app on a made-up demo vault. Home shows 9 reviews due and a rule waiting for a yes. The Study page lists the placement-prep path, the topics to explain back and the mistakes to retry. The Brain page then turns the notes, drawn as a field of points shaped like a brain, as the pointer drags it round.">
 </p>
 
 <p align="center"><b>Tell Claude once. Open Cursor, and it already knows.</b></p>
+
+**Keepfold is one memory for all your AI apps. What you tell them, your notes and your decisions are kept as plain files on your own computer, and Claude, Cursor, Codex, Gemini CLI and any other app you connect read from it and add to it. A new chat starts from what you already told the last one.**
+
+Studying? Keepfold Tutor uses the same memory to keep what you know and what you don't, pick your next question from what is due, and build reviews and study plans around your exams. The same Keepfold also works for a team. See [Who it is for](#who-it-is-for).
 
 <p align="center">
   <b><a href="https://github.com/alenissacsam-2/keepfold/releases/latest/download/KeepfoldSetup.exe">Download for Windows</a></b>
@@ -45,10 +49,6 @@ keepfold setup
 <p align="center">
   <img src="docs/images/hero-loop.webp" width="1000" alt="The Keepfold paper-box mascot on three legs: a paper slip flutters into the slot in its lid, and a folded card listing 2nd-year CS, prefers Python and exam 12 Jan slides out onto a short stack.">
 </p>
-
-**Keepfold is one memory for all your AI apps. What you tell them, your notes and your decisions are kept as plain files on your own computer, and Claude, Cursor, Codex, Gemini CLI and any other app you connect read from it and add to it. A new chat starts from what you already told the last one.**
-
-Studying? Keepfold Tutor uses the same memory to keep what you know and what you don't, pick your next question from what is due, and build reviews and study plans around your exams. The same Keepfold also works for a team. See [Who it is for](#who-it-is-for).
 
 Keepfold's maker uses it every day. Please [open an issue](https://github.com/alenissacsam-2/keepfold/issues) when something breaks. Questions, ideas and your setup go in [Discussions](https://github.com/alenissacsam-2/keepfold/discussions), which also has a Students section (Hindi, Malayalam and English welcome). Short films are on [YouTube](https://www.youtube.com/@Keepfold), and news goes out on [X](https://x.com/alenissacsam).
 
