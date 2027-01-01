@@ -47,11 +47,12 @@ def tracked_with_version():
 
 def test_every_file_with_the_version_is_covered():
     covered = {rel for rel, _, _ in bump100.SITES}
-    # docs/ holds dated records and tests/fixtures sample data, not the shipping version
+    # docs/ holds dated records and tests/fixtures sample data, not the shipping version;
+    # web/package-lock.json lists npm packages' own versions (get-nonce is "1.0.1"), never ours
     stray = {
         h
         for h in tracked_with_version() - covered - BY_HAND
-        if not h.startswith(("docs/", "tests/fixtures/"))
+        if not h.startswith(("docs/", "tests/fixtures/")) and h != "web/package-lock.json"
     }
     assert not stray, f"bump100.py misses {sorted(stray)}"
     assert covered <= tracked_with_version(), "a SITES file no longer carries the version"

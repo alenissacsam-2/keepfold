@@ -4,6 +4,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.0.1] - 2027-01-01
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v1.0.1)
+
 ### Added
 
 - `keepfold export proof` signs the file with this device's key, and `keepfold verify-proof FILE` checks it offline: it prints `valid` or `INVALID` with the key id, and `--kid ID` accepts only that key. It shows the file is unedited and who signed it, not that the learning is real (guide: "Signed proof").

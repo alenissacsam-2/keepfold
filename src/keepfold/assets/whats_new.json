@@ -1,4 +1,16 @@
 {
+  "1.0.1": {
+    "items": [
+      "Ask when a test or exam is and Keepfold leads with your dated tests, with no model needed. Hindi and Urdu kal and parson follow the tense.",
+      "`keepfold export proof` signs the file with this computer's key, and `keepfold verify-proof FILE` checks it offline.",
+      "Set KEEPFOLD_HOME to keep all of Keepfold's settings, backups and models in a folder you choose.",
+      "Replies to your AI apps are shorter, and the first answer after a start does about half the work.",
+      "The app's own clicks no longer count in the Brain total, Just kept or Wrap-up."
+    ],
+    "do": [
+      "Restart Claude and your other AI apps once after updating."
+    ]
+  },
   "1.0.0": {
     "items": [
       "Type `keepfold` alone in a terminal. It opens a full-screen shell with six tabs (Home, Today, Search, Brain, Hub, Settings) and slash commands. You can grade study cards there, and Ctrl+K opens a command palette. Without a terminal, the old help still prints.",
