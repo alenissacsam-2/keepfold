@@ -209,7 +209,17 @@ def test_a_forget_sweep_that_rewrites_the_log_sends_nothing_twice_and_loses_noth
 def test_marks_follow_the_files_append_order_and_read_a_lost_mark_whole(root, tmp_path):
     v = Vault(root)
     log = EventLog(v)
-    first = [log_event(v, f"t{i}")["id"] for i in range(3)]
+    # a fixed December stamp keeps all four events in events/2026/12 whatever today's date is
+    first = [
+        log.append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "touch", "topic": f"t{i}"}},
+            now=datetime(2026, 12, 20, tzinfo=UTC),
+        )["id"]
+        for i in range(3)
+    ]
     fresh, marks = evtail.read(v, None)
     assert set(first) <= fresh  # no marks: every line is new
     assert evtail.read(v, marks) == (set(), marks)
