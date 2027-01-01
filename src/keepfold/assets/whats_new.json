@@ -1,4 +1,13 @@
 {
+  "1.0.2": {
+    "items": [
+      "An unsure list for study topics. Mark a lesson Not sure or Skip for now in the Study tab, or tell your AI app \"not sure about X\". The topic stays on the list until you pass a checked answer on it.",
+      "An interrupted number roll no longer leaves the old digit stuck half-way out."
+    ],
+    "do": [
+      "Restart Claude and your other AI apps once after updating."
+    ]
+  },
   "1.0.1": {
     "items": [
       "Ask when a test or exam is and Keepfold leads with your dated tests, with no model needed. Hindi and Urdu kal and parson follow the tense.",

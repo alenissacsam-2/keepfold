@@ -4,9 +4,17 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.0.2] - 2027-01-01
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v1.0.2)
+
 ### Added
 
 - An unsure list for study topics (issue #15, asked for by @easycvbd). Mark a lesson or concept "Not sure / Skip for now" from the Study tab, or tell your AI app "skip this" or "not sure about X" and it logs `keepfold_log(kind="unsure")` and says "Added to your unsure list" with an Undo. The Study tab shows an "Unsure and skipped" list beside a plan's progress, with Remove on each topic, and prime's Teacher card names the open topics in one line so the app offers to return to them. The list is a fold over the log: marking moves no level and no progress, and a topic stays until you pass a checked answer on it after the mark (a click or a matching answer key, not an AI verdict alone) or undo or remove it. Hindi and Malayalam strings are machine drafts.
+
+### Fixed
+
+- An interrupted number roll in the app no longer leaves the old digit stuck half-way out.
 
 ## [1.0.1] - 2027-01-01
 
