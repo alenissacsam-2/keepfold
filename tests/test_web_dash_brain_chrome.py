@@ -246,12 +246,16 @@ def test_a_pick_moves_no_header_control_and_the_card_keeps_clear_of_the_key_and_
                 "as": "stack",
                 "js": f"[({box})('#bk-drawer'), ({box})('.bk-legend'), ({box})('.bk-tools')]",
             },
-            {"op": "click", "sel": "#bk-drawer .bk-x"},
             {
+                # the exit lasts a fraction of a second and the runner's round trip between two ops can
+                # outlast it (Windows CI): an observer records the card the moment it starts to leave
                 "op": "eval",
-                "as": "leaving",
-                "js": "(() => { const d = document.querySelector('#bk-drawer'); return d ? [d.hasAttribute('data-leaving'), d.inert, d.getAnimations().length] : null; })()",
+                "as": "watch",
+                "js": "(() => { window.__leaving = null; new MutationObserver((_, o) => { const d = document.querySelector('#bk-drawer[data-leaving]'); if (d) { window.__leaving = [d.hasAttribute('data-leaving'), d.inert, d.getAnimations().length]; o.disconnect(); } }).observe(document.body, { subtree: true, attributes: true, childList: true, attributeFilter: ['data-leaving'] }); return true; })()",
             },
+            {"op": "click", "sel": "#bk-drawer .bk-x"},
+            {"op": "until", "js": "window.__leaving !== null", "ms": 3000},
+            {"op": "eval", "as": "leaving", "js": "window.__leaving"},
             {"op": "wait", "ms": 500},
             {"op": "eval", "as": "gone", "js": "!document.querySelector('#bk-drawer')"},
         ],

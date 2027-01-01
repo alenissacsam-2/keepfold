@@ -77,6 +77,10 @@ class Net:
         return a.pop(0) if len(a) > 1 else a[0]
 
     def connect(self, address, timeout=None, source_address=None):
+        if address[0] == "127.0.0.1":
+            # a stray thread's probe (the app's Ollama check, :11434; a fetch is never sent to a
+            # loopback address) must not reach this test's server: its path would show in `hits`
+            return _REAL_CONNECT(address, timeout, source_address)
         self.connected.append(address)
         return _REAL_CONNECT(self.srv.server_address, timeout)
 

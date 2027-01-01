@@ -5,7 +5,7 @@ import threading
 import pytest
 from conftest import events, run
 
-from keepfold import share
+from keepfold import share, tombstone
 from keepfold.cli import ME_PAGES
 from keepfold.events import EventLog
 from keepfold.tools.hints import AS_ME_NEXT
@@ -31,6 +31,9 @@ def test_as_me_serves_act_grade_voice_person_and_logs_access(root, monkeypatch):
     goals.write_text(goals.read_text("utf-8").replace("---\n", "---\nshare: work\n", 1), "utf-8")
     prefs = root / "me/preferences.md"
     prefs.write_text("---\nshare: work\n---\n# Preferences\n\n## Communication\n", encoding="utf-8")
+    # an append reads the forget ledger again once it is RESTAT_S old, and a slow box (Windows CI)
+    # passes that between the calls: that read is no part of what the test counts
+    monkeypatch.setattr(tombstone, "RESTAT_S", 3600.0)
     calls = []
     real = EventLog.iter_events
 
