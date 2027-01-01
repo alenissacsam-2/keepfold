@@ -1,7 +1,8 @@
 {
   "1.0.2": {
     "items": [
-      "An unsure list for study topics. Mark a lesson Not sure or Skip for now in the Study tab, or tell your AI app \"not sure about X\". The topic stays on the list until you pass a checked answer on it.",
+      "An unsure list for study topics. Mark a lesson Not sure or Skip for now in the Study tab, and the topic stays on the list until you pass a checked answer on it.",
+      "Tell your AI app \"skip this\" or \"not sure about X\" and it adds the topic, with an Undo. Its study card names your open topics so it can offer to come back to them.",
       "An interrupted number roll no longer leaves the old digit stuck half-way out."
     ],
     "do": [
