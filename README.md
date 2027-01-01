@@ -11,27 +11,18 @@
 
 <div align="center">
 
-[![Latest release](https://img.shields.io/github/v/release/alenissacsam-2/keepfold?label=release)](https://github.com/alenissacsam-2/keepfold/releases/latest)
-[![CI](https://github.com/alenissacsam-2/keepfold/actions/workflows/ci.yml/badge.svg)](https://github.com/alenissacsam-2/keepfold/actions/workflows/ci.yml)
-[![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#install)
-[![macOS 14+ on Apple silicon](https://img.shields.io/badge/macOS-14%2B%20Apple%20silicon-555555)](#on-a-mac-from-keepfold-070)
-[![Ubuntu 24.04+](https://img.shields.io/badge/Ubuntu-24.04%2B-E95420)](#on-ubuntu-from-keepfold-070)
-[![Works through MCP](https://img.shields.io/badge/MCP-Claude%20%7C%20Cursor%20%7C%20Codex%20%7C%20Gemini%20CLI-BA4E36)](#using-it)
+[![PyPI](https://img.shields.io/pypi/v/keepfold)](https://pypi.org/project/keepfold/)
 [![License: MIT](https://img.shields.io/github/license/alenissacsam-2/keepfold)](LICENSE)
-[![alenissacsam-2/keepfold MCP server](https://glama.ai/mcp/servers/alenissacsam-2/keepfold/badges/score.svg)](https://glama.ai/mcp/servers/alenissacsam-2/keepfold)
-[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-alenissacsam-2-keepfold-5ccffc21/badge.svg)](https://www.tensorblock.co/mcp/servers/github-alenissacsam-2-keepfold-5ccffc21)
+[![Python](https://img.shields.io/pypi/pyversions/keepfold)](https://pypi.org/project/keepfold/)
+[![GitHub stars](https://img.shields.io/github/stars/alenissacsam-2/keepfold?style=flat&logo=github)](https://github.com/alenissacsam-2/keepfold/stargazers)
 
 </div>
 
 <p align="center">
-  <img src="docs/images/hero-loop.webp" width="1000" alt="The Keepfold paper-box mascot on three legs: a paper slip flutters into the slot in its lid, and a folded card listing 2nd-year CS, prefers Python and exam 12 Jan slides out onto a short stack.">
+  <img src="docs/images/keepfold-demo.webp" width="1000" alt="The real Keepfold app on a made-up demo vault. Home shows 9 reviews due. In Chat, the question 'What should I study today?' gets a plan built from the vault's own notes, marked 'Exact: counted or quoted from your pages'. The Brain page then shows the notes as a field of points.">
 </p>
 
 <p align="center"><b>Tell Claude once. Open Cursor, and it already knows.</b></p>
-
-**Keepfold is one memory for all your AI apps. What you tell them, your notes and your decisions are kept as plain files on your own computer, and Claude, Cursor, Codex, Gemini CLI and any other app you connect read from it and add to it. A new chat starts from what you already told the last one.**
-
-Studying? Keepfold Tutor uses the same memory to keep what you know and what you don't, pick your next question from what is due, and build reviews and study plans around your exams. The same Keepfold also works for a team. See [Who it is for](#who-it-is-for).
 
 <p align="center">
   <b><a href="https://github.com/alenissacsam-2/keepfold/releases/latest/download/KeepfoldSetup.exe">Download for Windows</a></b>
@@ -42,9 +33,30 @@ Studying? Keepfold Tutor uses the same memory to keep what you know and what you
   Free. One file. No account. Windows 10 and 11, macOS 14+ on Apple silicon, Ubuntu 24.04+.
 </p>
 
-<p align="center">Or in a terminal: <code>uv tool install keepfold</code>, then <code>keepfold setup</code> (<a href="#install-on-macos-and-linux">details</a>).</p>
+<p align="center">Or in a terminal (<a href="#install-on-macos-and-linux">details</a>):</p>
+
+```
+uv tool install keepfold
+keepfold setup
+```
+
+<p align="center">If Keepfold saves you from re-explaining yourself, a star helps other people find it.</p>
+
+<p align="center">
+  <img src="docs/images/hero-loop.webp" width="1000" alt="The Keepfold paper-box mascot on three legs: a paper slip flutters into the slot in its lid, and a folded card listing 2nd-year CS, prefers Python and exam 12 Jan slides out onto a short stack.">
+</p>
+
+**Keepfold is one memory for all your AI apps. What you tell them, your notes and your decisions are kept as plain files on your own computer, and Claude, Cursor, Codex, Gemini CLI and any other app you connect read from it and add to it. A new chat starts from what you already told the last one.**
+
+Studying? Keepfold Tutor uses the same memory to keep what you know and what you don't, pick your next question from what is due, and build reviews and study plans around your exams. The same Keepfold also works for a team. See [Who it is for](#who-it-is-for).
 
 Keepfold's maker uses it every day. Please [open an issue](https://github.com/alenissacsam-2/keepfold/issues) when something breaks. Questions, ideas and your setup go in [Discussions](https://github.com/alenissacsam-2/keepfold/discussions), which also has a Students section (Hindi, Malayalam and English welcome). Short films are on [YouTube](https://www.youtube.com/@Keepfold), and news goes out on [X](https://x.com/alenissacsam).
+
+<p align="center">
+  <a href="https://github.com/alenissacsam-2/keepfold/actions/workflows/ci.yml"><img src="https://github.com/alenissacsam-2/keepfold/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://glama.ai/mcp/servers/alenissacsam-2/keepfold"><img src="https://glama.ai/mcp/servers/alenissacsam-2/keepfold/badges/score.svg" alt="alenissacsam-2/keepfold MCP server"></a>
+  <a href="https://www.tensorblock.co/mcp/servers/github-alenissacsam-2-keepfold-5ccffc21"><img src="https://mcp-index.tensorblock.co/v1/servers/github-alenissacsam-2-keepfold-5ccffc21/badge.svg" alt="Indexed on TensorBlock MCP Index"></a>
+</p>
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
