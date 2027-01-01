@@ -36,6 +36,7 @@ from setup_theme import (
     PAPER_INK,
     SIZE,
     apply_style,
+    load_logo,
     make_dpi_aware,
     place_centred,
     set_chrome,
@@ -136,7 +137,12 @@ class SetupWindow:
         main.pack_propagate(False)
         head = tk.Frame(main, bg=c["ground"])
         head.pack(fill="x", padx=px(24), pady=(px(18), 0))
-        label(head, "Keepfold", "lit", ("Segoe UI Semibold", 13)).pack(anchor="w")
+        brand = tk.Frame(head, bg=c["ground"])
+        brand.pack(anchor="w", pady=(0, px(16)))
+        self.logo = load_logo(self.scale)  # kept here: Tk drops an image nothing holds
+        if self.logo:
+            tk.Label(brand, image=self.logo, bg=c["ground"], bd=0).pack(side="left")
+        label(brand, "Keepfold", "lit", ("Segoe UI Semibold", 15)).pack(side="left", padx=px(12))
         label(head, self._subtitle(), "ink2").pack(anchor="w")
         self.foot = tk.Frame(main, bg=c["ground"])
         self.foot.pack(side="bottom", fill="x", padx=px(24), pady=(0, px(18)))

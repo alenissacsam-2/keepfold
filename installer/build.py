@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PYINSTALLER = "pyinstaller==6.22.3"
 # the icon app_exe stamps on Keepfold.exe (the wheel's keepfold/assets/keepfold.ico): the
 # setup's too
+ASSETS = ROOT / "installer" / "assets"
 ICON = ROOT / "src" / "keepfold" / "assets" / "keepfold.ico"
 
 
@@ -31,6 +32,9 @@ def data(payload: Path) -> list[str]:
         f"{ICON}{os.pathsep}.",
         "--add-data",
         f"{ROOT / 'src' / 'keepfold' / 'appdata.py'}{os.pathsep}.",
+        # the mark in the window (setup_theme.logo_path): installer/assets's PNGs
+        "--add-data",
+        f"{ASSETS}{os.pathsep}.",
         "--icon",
         str(ICON),
     ]

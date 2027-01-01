@@ -32,6 +32,7 @@ from _installer_helpers import (
     setup_names,
     setup_processes,
     setup_registry,
+    setup_theme,
     setup_uninstall,
     windows,
 )
@@ -353,6 +354,25 @@ def test_install_pins_dependencies_and_survives_a_shortcut_failure(
     assert said[-1] == "Keepfold is installed."
     env = calls[0][2]
     assert env["UV_NATIVE_TLS"] == "1" and env["UV_COMPILE_BYTECODE"] == "1"
+
+
+def test_window_logo_follows_the_scale_and_a_missing_one_is_skipped(monkeypatch):
+    """The window's mark is the PNG nearest to 48 logical px at the screen's scale; setup goes on
+    (None) when the file is missing or Tk cannot read it."""
+    for scale, height in ((1, 48), (1.5, 72), (2, 96), (3, 96)):
+        assert setup_theme.logo_path(scale).name == f"keepfold-mark-{height}.png"
+    loaded = []
+    monkeypatch.setattr(setup_theme.tk, "PhotoImage", lambda file: loaded.append(file) or "img")
+    assert setup_theme.load_logo(1) == "img" and loaded[0].endswith("keepfold-mark-48.png")
+    monkeypatch.setattr(setup_theme, "logo_path", lambda scale: None)
+    assert setup_theme.load_logo(1) is None
+
+    def broken(file):
+        raise setup_theme.tk.TclError("bad image")
+
+    monkeypatch.undo()
+    monkeypatch.setattr(setup_theme.tk, "PhotoImage", broken)
+    assert setup_theme.load_logo(1) is None
 
 
 def test_install_drops_old_pythons_and_retries_a_locked_one(tmp_path, payload, calls, monkeypatch):

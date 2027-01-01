@@ -1,11 +1,12 @@
 """The setup window's look: the dark colours (the redesign's night tokens), the window sizes, the
-ttk styles, per-monitor DPI, the dark title bar and Keepfold's icon. Pure setup of Tk; it starts
-no install step.
+ttk styles, per-monitor DPI, the dark title bar, Keepfold's icon and its mark. Pure setup of Tk;
+it starts no install step.
 """
 
 from __future__ import annotations
 
 import sys
+import tkinter as tk
 from contextlib import suppress
 from pathlib import Path
 from tkinter import ttk
@@ -27,7 +28,7 @@ NIGHT = {
 }
 LIT_HOVER, BAND_HOVER, PAPER_INK = "#FAF7F0", "#35312C", "#141414"  # lighter; button text
 # the window (install has the About lines too) and the open log, in 96-dpi pixels
-SIZE, DETAILS = {"update": (560, 380), "install": (560, 420)}, 190
+SIZE, DETAILS = {"update": (560, 424), "install": (560, 464)}, 190
 
 
 def icon_path() -> Path | None:
@@ -39,6 +40,25 @@ def icon_path() -> Path | None:
     ):
         if p.is_file():
             return p
+    return None
+
+
+def logo_path(scale: float) -> Path | None:
+    """Keepfold's mark as a PNG (installer/assets; beside the payload in the exe): the one of 48,
+    72 or 96 px tall nearest to 48 logical pixels at `scale`."""
+    here = Path(__file__).resolve().parent
+    height = min((48, 72, 96), key=lambda n: abs(n - 48 * scale))
+    for folder in (Path(getattr(sys, "_MEIPASS", here)), here / "assets"):
+        if (p := folder / f"keepfold-mark-{height}.png").is_file():
+            return p
+    return None
+
+
+def load_logo(scale: float) -> tk.PhotoImage | None:
+    """The mark for the window (after the Tk root exists), or None: setup goes on without it."""
+    if p := logo_path(scale):
+        with suppress(Exception):
+            return tk.PhotoImage(file=str(p))
     return None
 
 
