@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { onAnimationDone } from './animDone';
 import { still, useEntered } from './enter';
 
 /** A number whose digits roll to the new value (the premium pass, 4.4): the Home counts, the readiness gauge, the wrap-up figures. The old digit leaves up
@@ -32,7 +33,7 @@ function Digit({ ch, from0, place }: { ch: string; from0: boolean; place: number
   }, [ch]);
   return (
     <span className="k-roll-d" aria-hidden="true" data-entry={shown.entry || undefined} style={shown.entry ? { ['--rp' as string]: Math.min(place, 3) } : undefined}>
-      {shown.old !== null && <span key={`o${shown.n}`} className="k-roll-out" onAnimationEnd={() => setShown((s) => ({ ...s, old: null }))}>{shown.old}</span>}
+      {shown.old !== null && <span key={`o${shown.n}`} className="k-roll-out" ref={(el) => (el ? onAnimationDone(el, () => setShown((s) => ({ ...s, old: null }))) : undefined)}>{shown.old}</span>}
       <span key={`i${shown.n}`} className={shown.n ? 'k-roll-in' : undefined}>{shown.ch}</span>
     </span>
   );
