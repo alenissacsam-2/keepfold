@@ -152,9 +152,19 @@ def test_a_hang_falls_back_to_the_nudge_inside_the_cap(joined, capsys, monkeypat
         return spawned[-1]
 
     monkeypatch.setattr(transport.subprocess, "Popen", spy)
+    caps, real_run = [], transport.run
+
+    def run(cfg, tokens, stdin_bytes, cap_s):
+        caps.append(cap_s)
+        return real_run(cfg, tokens, stdin_bytes, cap_s)
+
+    monkeypatch.setattr(transport, "run", run)
     start = time.monotonic()
     out = prime(capsys)
-    assert time.monotonic() - start < 3.6
+    # The cap is what the code promises; an elapsed bound near it failed on a stalled Windows
+    # runner (3.78 s, 30 Dec). The fake hangs 60 s, so a wait that ignored the cap shows here.
+    assert caps == [remote.HOOK_CAP_S]
+    assert time.monotonic() - start < 30
     assert json.loads(out)["hookSpecificOutput"]["additionalContext"].startswith(
         prime_hook.NUDGE[:40]
     )

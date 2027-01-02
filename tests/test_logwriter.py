@@ -158,13 +158,22 @@ def test_process_exit_flushes_queued_rows(tmp_path):
     assert [r["id"] for r in recall_log.rows(v)] == [str(n) for n in range(5)]
 
 
-def test_a_hook_row_waits_out_this_process_own_short_lock(root):  # noqa: F811
+def test_a_hook_row_waits_out_this_process_own_short_lock(root, monkeypatch):  # noqa: F811
     """The cold prompt hook writes its outcome row right after its answer, while this process's
-    writer may hold the vault lock for the answer's X-ray rows: the row waits, not skips."""
+    writer may hold the vault lock for the answer's X-ray rows: the row waits, not skips.
+    The lock is let go when the row's first try has failed, not after a timer: a timer a stalled
+    runner ran late (CI Windows, 13 and 27 Dec) outlived the row's 0.2 s wait."""
     from keepfold import prime_hook
     from keepfold.vault import Vault
 
     v, held, go = Vault(root), threading.Event(), threading.Event()
+    real = Vault._steal_if_stale  # asked after each failed try to take the lock file
+
+    def refused(self, path):
+        go.set()
+        return real(self, path)
+
+    monkeypatch.setattr(Vault, "_steal_if_stale", refused)
 
     def hold():
         with v.lock():
@@ -174,7 +183,6 @@ def test_a_hook_row_waits_out_this_process_own_short_lock(root):  # noqa: F811
     t = threading.Thread(target=hold)
     t.start()
     held.wait(5)
-    threading.Timer(0.05, go.set).start()  # a short write, as the writer's
     prime_hook.ring_add(root, {"c": "cold", "ms": 5})
     t.join()
     assert [r["c"] for r in prime_hook.ring(root)][-1:] == ["cold"]
