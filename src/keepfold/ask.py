@@ -416,9 +416,9 @@ def _held(
     `claims.written_days`, where a line has no `(since …)` stamp), any me/ page with a
     line whose since or until days meet it (`_spans`, which reads a hand-edited line too), and a
     decision made by `hi` that was in force at `lo`: not replaced, or replaced (a STALE status)
-    by a later decision dated `lo` or after (one whose page names it, or that it names, as chat_pages reads a reversal),
-    with that later decision, which says when it changed. `spans` gets a replaced
-    decision's path -> {"held": (made, replaced)} and its replacement's path ->
+    by a later decision dated `lo` or after (one whose page names it, or that it names, as
+    chat_pages reads a reversal), with that later decision, which says when it changed. `spans`
+    gets a replaced decision's path -> {"held": (made, replaced)} and its replacement's path ->
     {"made": day} when that is after `hi`, the labels of `header`."""
     decs = {
         i: page_date(i, n["fields"], n["body"])
