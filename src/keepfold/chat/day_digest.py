@@ -11,8 +11,9 @@ import threading
 import time
 from datetime import date
 
-from keepfold import ask, chat_study, seams, semantic
+from keepfold import ask, chat_study, claims, seams, semantic
 from keepfold.dates import _monday
+from keepfold.events import EventLog
 from keepfold.index import aliases
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault
 
@@ -40,6 +41,7 @@ __all__ = [
     "_horizon",
     "_month_name",
     "_nothing",
+    "claim_held",
     "digest",
 ]
 
@@ -240,6 +242,21 @@ def _nothing(lo: date, hi: date, days: list[str], today: date) -> str | None:
     if days and (a > days[-1] or b < days[0]):
         out += f" Your data covers {_month_name(days[0][:7])} – {_month_name(days[-1][:7])}."
     return out
+
+
+def claim_held(vault: Vault, lo: date, hi: date, sources: dict, today: date) -> bool:
+    """Whether a claim line on a me/ page was true at some day in [lo, hi] (`claims.held_pages`,
+    as the dated search reads it: a closed line counts for the days it held). No page is dated
+    then, yet "what was my rent in March" has its answer; `_nothing` says nothing only when this
+    is False too. False with Chat's notes switch off."""
+    if not sources.get("notes"):
+        return False
+    with _INDEX_LOCK:
+        notes = _index(vault, FRESH)._notes
+    written = claims.written_days(EventLog(vault).iter_events())
+    return bool(
+        claims.held_pages(notes, written, lo.isoformat(), hi.isoformat(), today.isoformat())
+    )
 
 
 def digest(

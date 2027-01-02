@@ -24,7 +24,7 @@ from pathlib import Path, PurePosixPath
 
 import numpy as np
 
-from keepfold import created, harvest, localllm, semantic
+from keepfold import claims, created, harvest, localllm, semantic
 from keepfold import origin as trust
 from keepfold.ask_orders import REMOVED, unordered  # noqa: F401  REMOVED is read as ask.REMOVED
 from keepfold.browse import items, vectors
@@ -403,11 +403,20 @@ def _label_spans(spans: dict, paths: tuple[str, str], held: tuple[str, str], hi:
         spans.setdefault(replacement, {})["made"] = held[1]
 
 
-def _held(idx: Index, paths: dict, lo: str, hi: str, spans: dict | None = None) -> set[str]:
-    """The paths of pages not dated in [lo, hi] that held then: a me/ page with a line
-    whose since or until days meet it (`_spans`), and a decision made by `hi` that was in
-    force at `lo`: not replaced, or replaced (a STALE status) by a later decision dated `lo`
-    or after (one whose page names it, or that it names, as chat_pages reads a reversal),
+def _held(
+    idx: Index,
+    paths: dict,
+    lo: str,
+    hi: str,
+    spans: dict | None = None,
+    written: dict | None = None,
+) -> set[str]:
+    """The paths of pages not dated in [lo, hi] that held then: a me/ claim page with a line
+    that was true then (`claims.held_pages`, as keepfold_recall's as_of reads it; `written`:
+    `claims.written_days`, where a line has no `(since …)` stamp), any me/ page with a
+    line whose since or until days meet it (`_spans`, which reads a hand-edited line too), and a
+    decision made by `hi` that was in force at `lo`: not replaced, or replaced (a STALE status)
+    by a later decision dated `lo` or after (one whose page names it, or that it names, as chat_pages reads a reversal),
     with that later decision, which says when it changed. `spans` gets a replaced
     decision's path -> {"held": (made, replaced)} and its replacement's path ->
     {"made": day} when that is after `hi`, the labels of `header`."""
@@ -416,7 +425,11 @@ def _held(idx: Index, paths: dict, lo: str, hi: str, spans: dict | None = None) 
         for i, n in idx._notes.items()
         if n["kind"] == "decision" and i in paths
     }
+    today = local_day(datetime.now(UTC))
     out = {
+        paths[i] for i in claims.held_pages(idx._notes, written or {}, lo, hi, today) if i in paths
+    }
+    out |= {
         paths[i]
         for i, n in idx._notes.items()
         if paths.get(i, "").startswith("me/") and _spans(n["body"], lo, hi)
@@ -670,7 +683,7 @@ def _finish(out: list[dict], ex: dict, spans: dict) -> None:
 # What the searches of one question found: the recalled pages (`_Recalled`), recall's own hits,
 # the private browse pages, the visit items (not yet cut to the range), the recalled notes as
 # passages, the private notes as passages and the keyword-search state `semantic.linked` reads.
-_Found = namedtuple("_Found", "pool hits browse visits notes private quiet")
+_Found = namedtuple("_Found", "pool hits browse visits notes private quiet events")
 # The passages of each source after the range cut: the arms in fusion order (browse, notes,
 # private, time, links), the pages from other days (`far`), the visits, every passage searched
 # (the coverage count), the paths that held in the range and when each replaced decision held.
@@ -681,7 +694,8 @@ def _search(vault: Vault, question: str, seek: str, want: int, *, src: dict, bet
     """Run the searches of every source for `seek` (recall's words for `question`), up to
     `want` hits each, as `_Found`."""
     idx = Index(vault, Catalog.load(vault))
-    quiet, ex = harvest.quiet(EventLog(vault).iter_events()), {}
+    events = list(EventLog(vault).iter_events())
+    quiet, ex = harvest.quiet(events), {}
     hits = semantic.search(idx, seek, want, quiet=quiet, explain=ex)[0]
     pool = _Recalled(vault, idx, {i: v[0] for i, v in semantic._pages(idx).items()}, ex)
     browse = _browse_arm(vault, seek, want, src=src, public=set(pool.paths.values()))
@@ -701,7 +715,7 @@ def _search(vault: Vault, question: str, seek: str, want: int, *, src: dict, bet
         if h["id"] in pool.paths
     ]
     private = _private_hits(vault, idx, seek, want) if src["private"] else []
-    return _Found(pool, hits, browse, visits, notes, private, quiet)
+    return _Found(pool, hits, browse, visits, notes, private, quiet, events)
 
 
 def _cut_to_range(found: _Found, *, src: dict, between, reading) -> _Arms:
@@ -709,7 +723,11 @@ def _cut_to_range(found: _Found, *, src: dict, between, reading) -> _Arms:
     the time arm (pages that held in it) and the links arm added."""
     pool = found.pool
     spans: dict = {}  # when a replaced decision held, and its replacement's day
-    held = _held(pool.idx, pool.paths, *between, spans) if between is not None else set()
+    held = (
+        _held(pool.idx, pool.paths, *between, spans, claims.written_days(found.events))
+        if between is not None
+        else set()
+    )
     inside = partial(_inside, between=between, held=held)
     sources = (found.browse, found.notes, found.private)
     arms = [inside(arm) for arm in sources]

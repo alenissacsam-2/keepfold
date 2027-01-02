@@ -493,6 +493,19 @@ def valid_between(rows: list[dict], written: dict, lo: str, hi: str, today: str)
     return out
 
 
+def held_pages(notes: dict, written: dict, lo: str, hi: str, today: str) -> set[str]:
+    """The ids of the claim pages (`PAGES`) among the indexed `notes` with a line that held at
+    some day in [lo, hi] (`valid_between`: a closed line counts for the days it held, an open
+    one from its start).
+    Chat's dated search and its no-data answer read the same days keepfold_recall's `as_of`
+    does."""
+    rows = []
+    for page in PAGES:
+        if (n := notes.get(page)) and n["kind"] == "me":
+            rows += parse(page, n["body"])
+    return {r["page"] for r in valid_between(rows, written, lo, hi, today)}
+
+
 def bare(text: str) -> str:
     """A claim line's words as written: no ids and no `(until …)`, `(since …)` or
     `(confirmed …)`-style stamps."""

@@ -153,7 +153,9 @@ def _nothing_stored(t) -> None:
         return
     t.days = day_digest._horizon_days(t.vault, t.s["sources"])
     end = min(got[1], today)
-    if none := day_digest._nothing(got[0], end, t.days, today):
+    if (none := day_digest._nothing(got[0], end, t.days, today)) and not day_digest.claim_held(
+        t.vault, got[0], end, t.s["sources"], today
+    ):  # a claim true then is a page "held" in the range, though none was written in it
         span = turn_context._span(got[0], end, today)
         step = f"Searching your notes and browsing from {span}"
         t.codes, t.listed, t.passages = [routing.Route(step, lambda: none)], "", False
