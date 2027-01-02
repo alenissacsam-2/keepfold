@@ -4,6 +4,22 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- The setup window shows the Keepfold mark and name at the top.
+- The README opens with a real-app demo clip, four badges and a copy-paste install block.
+
+### Changed
+
+- A date question in chat ("what was my rent in March") now finds claims that held during that range, not only pages written then.
+- INSTALL.md gives the measured Windows install: about 80 MB and about 25 seconds on a fast connection, instead of "a few minutes".
+- The claims list has rows for the numbers PRIVACY.md states (360 MB, 20 min, 90 days, paste guard, 30 days, 72 h, 3 s).
+
+### Fixed
+
+- `keepfold_recall` with `as_of` no longer prints a line twice when an import or hand edit left it twice.
+- Grading: an answer that cancels to zero (such as x-x) now matches an answer key of 0 instead of reading as partial.
+
 ## [1.0.2] - 2027-01-01
 
 [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v1.0.2)
