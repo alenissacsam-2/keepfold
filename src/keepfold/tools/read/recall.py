@@ -494,12 +494,13 @@ class RecallTools(ToolHost):
             ((len(want & _as_of_words(claims.bare(r["text"]))), r) for r in found),
             key=lambda x: (-x[0], x[1]["start"] or "", x[1]["page"]),
         )
-        return "\n".join(
+        lines = (  # a line an import or hand edit left twice is said once
             f"- [[{r['page']}]] {origin.neutral(claims.bare(r['text']))} "
             f"({r['start'] or 'earlier'} to {r['end'] or 'now'})"
-            for hit, r in found[:AS_OF_MAX]
+            for hit, r in found
             if hit
         )
+        return "\n".join(list(dict.fromkeys(lines))[:AS_OF_MAX])
 
     def _visible_claim_rows(self) -> list[dict]:
         """The claim lines (live and `## Past`) of the me/ pages this client may see, without the

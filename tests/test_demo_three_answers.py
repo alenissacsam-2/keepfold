@@ -57,3 +57,14 @@ def test_blood_group_is_claimed_nowhere(demo):
     # returns no hit and says "not recorded"; a vault with a weak keyword match would not pass
     out = ask(demo, "what is my blood group")
     assert not out["hits"] and "not recorded" in out["next"]
+
+
+def test_the_same_line_twice_is_said_once_in_the_as_of_block(demo):
+    # an import or a hand edit can leave the old rent on a page twice, with the same days
+    page = demo.root / "me" / "profile.md"
+    text = page.read_text(encoding="utf-8")
+    old = next(ln for ln in text.splitlines() if "18,000" in ln)
+    twin = old.rsplit(" ^", 1)[0] + " (since 2026-01-10) ^c-aaaaa"
+    page.write_text(text.replace(old, old + "\n" + twin), encoding="utf-8")
+    lines = ask(demo, "what was my rent", as_of="2026-03")["as_of"].splitlines()
+    assert sum("18,000" in ln for ln in lines) == 1, lines
