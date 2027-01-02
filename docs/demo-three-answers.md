@@ -16,7 +16,7 @@ You ask your AI app three things:
 | 0-8 | A chat window, the Keepfold vault open beside it on `me/profile.md`: the line "My rent is 21,000 rupees a month (since 2026-04-01)" and, under it, the closed line "18,000 ... (until 2026-04-01)". | "I told my AI app my rent in January. In April it went up, and I told it that too. Keepfold kept both, each with its dates." |
 | 8-22 | Type "what is my rent". The reply shows the 21,000 line, with the page it came from. | "Asked today, it answers with the new rent. It does not blend the two." |
 | 22-40 | Type "what was my rent", with the month set to March 2026. The reply adds an "as of" block with the 18,000 line and the range "2026-01-10 to 2026-04-01". | "Asked about March, it shows the line that was true in March, and the days it held." |
-| 40-55 | Type "what is my blood group". The reply is empty and says: not found in the 13 pages searched; not recorded is not the same as never happened. | "I never told it my blood group. It has no hit to offer, and it says it searched and found nothing. It does not guess." |
+| 40-55 | Type "what is my blood group". The reply is empty and says: not found in the 11 pages searched; not recorded is not the same as never happened. | "I never told it my blood group. It has no hit to offer, and it says it searched and found nothing. It does not guess." |
 | 55-60 | The vault folder, plain Markdown files. | "All of this is files on my own disk." |
 
 ## Reproduce it
@@ -79,10 +79,10 @@ This run had no embedding model installed, so ranking was by keyword (`"match": 
 {
   "hits": [],
   "text": "",
-  "searched": {"pages": 13, "kinds": "all", "by": "keyword",
+  "searched": {"pages": 11, "kinds": "all", "by": "keyword",
                "excluded": ["private pages", "private browsing"],
                "ranked_lower": "imported chats (chats=true lifts them)"},
-  "next": "Not found in the 13 pages searched (keyword): not recorded in Keepfold is not the same as never happened. Try other words or chats=true."
+  "next": "Not found in the 11 pages searched (keyword): not recorded in Keepfold is not the same as never happened. Try other words or chats=true."
 }
 ```
 
