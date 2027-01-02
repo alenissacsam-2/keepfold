@@ -237,7 +237,7 @@ class _Parser:
     def primary(self) -> _Poly:
         kind, val = self.next()
         if kind == "n":
-            return {(): Fraction(val)}
+            return {(): Fraction(val)} if Fraction(val) else {}  # 0 is the empty sum, as x-x is
         if kind == "v":
             return {((("v", val), Fraction(1)),): Fraction(1)}
         if kind == "f":

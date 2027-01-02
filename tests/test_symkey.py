@@ -119,3 +119,11 @@ def test_alg_distributes_and_commutes(a, b, c):
 def test_bool_double_negation_and_idempotent_or(e):
     assert equivalent(f"not not {e} and a or a", f"a or ({e} and a) or a")
     assert canon(f"{e} or {e} or a", "bool") == canon(f"a or {e}", "bool")
+
+
+def test_an_answer_that_cancels_to_zero_matches_the_key_zero():
+    """x-x is 0 and x^2+0*x is x^2: the literal 0 is the empty sum, as a cancelled one is, so a
+    right answer written another way is not marked partial (found by the idempotence property)."""
+    assert equivalent("x-x", "0") and equivalent("x^2+0*x", "x^2") and equivalent("x+0=5", "x=5")
+    assert canon("(x-(x+x))+x", "alg") == canon("0", "alg")
+    assert not equivalent("x-x", "1")
